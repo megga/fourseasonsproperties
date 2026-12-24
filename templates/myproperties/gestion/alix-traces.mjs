@@ -69,6 +69,12 @@ export async function tracesDe(env, compte, cible) {
   return results.map((l) => ({ genre: l.genre, texte: l.texte, quand: l.quand }));
 }
 
+/** Une recherche effacée : ses traces partent avec elle, quel que soit le compte. Lève. */
+export async function oublierTraces(env, cible) {
+  const db = await baseTraces(env);
+  await db.prepare("DELETE FROM alix_traces WHERE cible = ?").bind(cible).run();
+}
+
 export async function tracesRoute(request, env, route, session) {
   if (session.via || session.role !== "admin") return json({ erreur: "Réservé à l'administrateur de l'agence." }, 403);
   if (request.method !== "GET") return json({ erreur: "Introuvable." }, 404);

@@ -33,20 +33,30 @@ Object.assign(A, {
   "c-trier": () => fenetre({ titre: "Trier", cls: "feuille", corps: `<div class="champ c4 filtres-feuille"><select class="saisie" id="ct-tri" aria-label="Trier">${options(S.contacts.tri, TRIS_CONTACTS)}</select></div>`,
     pied: `<button type="button" class="btn" id="ct-ok" data-a="fermer">${afficherContacts()}</button>` }),
   "c-plus": () => { S.contacts.n += 30; $("#contacts-liste").innerHTML = listeContacts(); },
-  "c-ouvrir": (v) => { S.ouverte = v; S.contacts.depuisMatch = null; S.contacts.depuisEnvois = null; rendre(); window.scrollTo(0, 0); },
-  // Le retour mène là d'où la page client a été ouverte : Match, les Envois, sinon les contacts.
+  "c-ouvrir": (v) => { oublierDOuVient(); S.ouverte = v; Object.assign(S.contacts, { nBiens: 30, y: $("#plan").scrollTop }); rendre(); remonter(); },
+  // Le retour mène là d'où la page client a été ouverte (Match, les Envois, un bien, sinon les contacts), à l'endroit où
+  // on l'avait laissée.
   "c-retour": () => {
-    if (S.contacts.depuisMatch === S.ouverte) S.vue = "match";
-    else if (S.contacts.depuisEnvois === S.ouverte) S.vue = "envois";
-    S.ouverte = null; S.contacts.depuisMatch = null; S.contacts.depuisEnvois = null; rendre();
+    const c = S.contacts, bien = c.depuisBien?.client === S.ouverte && bienDe(c.depuisBien.slug) ? c.depuisBien : null;
+    if (bien) Object.assign(S, { vue: "fiche", bien: bien.slug, depuis: bien.depuis, yDepuis: bien.yDepuis, ouverte: bien.ouverte });
+    else { if (c.depuisMatch === S.ouverte) S.vue = "match"; else if (c.depuisEnvois === S.ouverte) S.vue = "envois"; S.ouverte = null; }
+    oublierDOuVient();
+    // Le client d'où ce bien avait été ouvert retrouve son propre retour et sa liste de biens.
+    const y = bien ? bien.y : c.y;
+    if (bien) Object.assign(c, bien.contacts);
+    rendre();
+    $("#plan").scrollTop = y;
+    if (bien) recherchesDuBien(bien.slug);
   },
+  // Les biens d'un client viennent trente à la fois, comme les listes.
+  "c-biens-plus": () => { S.contacts.nBiens += 30; rendreGarder(); },
   deplier: (v) => { S.ouverte = S.ouverte === v ? null : v; rendreGarder(); anim(".rech-corps > *", { opacity: [0, 1], y: [-10, 0] }, { ...DOUX, delay: echelonne(0.04) }); },
   // La fiche d'une recherche, avec les colonnes de Greg (vocal du 22.11.2026) : le client, le bien, le budget, les
   // critères et le suivi. Les choix se font d'un appui ; un second appui sur le choix pressé le retire.
   "recherche-form": (v) => {
     const r = (RECHERCHES.find((x) => x.id === v) || {}).brut || { client: {}, criteres: { transaction: "vente", devise: DEVISE_SITE[S.site] || "CHF" }, suivi: { statut: "active" } };
     const cl = r.client || {}, c = r.criteres || {}, sv = r.suivi || {};
-    S.rech = { trans: c.transaction || "vente", devise: c.devise || "CHF", direct: cl.direct ?? null, reno: c.renovation ?? null, delai: c.delai || null,
+    S.rech = { civ: cl.civilite || null, trans: c.transaction || "vente", devise: c.devise || "CHF", direct: cl.direct ?? null, reno: c.renovation ?? null, delai: c.delai || null,
       piscine: c.piscineVoulue || null, fin: c.financement || null, off: c.offMarket ?? null, statut: sv.statut || "active", types: [...(c.types || [])],
       communes: [...(c.communes || [])], quartiers: [...(c.quartiers || [])] };
     const choix = (k, val, opts, multi = false) => `<div class="choix-groupe">${opts.map(([o, l]) => `<button type="button" data-a="${multi ? "r-multi" : "r-choix"}" data-k="${k}" data-v="${o}" aria-pressed="${multi ? val.includes(o) : val === o}">${l}</button>`).join("")}</div>`;
@@ -58,7 +68,8 @@ Object.assign(A, {
     const date = (id, label, val, cls = "c1") => `<div class="champ ${cls}"><label for="${id}">${label}</label><input class="saisie" type="date" id="${id}" value="${esc(val || "")}"></div>`;
     S.rech.plus = false;
     fenetre({ titre: v ? "Modifier le contact" : "Nouveau contact", large: true, cls: "fenetre-contact",
-      corps: `${champP("r-prenom", "Prénom", cl.prenom || "", "c1")}${champP("r-nom", "Nom", cl.nom || "", "c1")}
+      // La civilité (lot 6 du panneau d'Alix) : les comptes du panneau seulement.
+      corps: `${allume("alix-panneau") ? groupe("Civilité", "civ", S.rech.civ, [["madame", "Madame"], ["monsieur", "Monsieur"]], "c4") : ""}${champP("r-prenom", "Prénom", cl.prenom || "", "c1")}${champP("r-nom", "Nom", cl.nom || "", "c1")}
         ${champP("r-tel", "Téléphone", cl.telephone || "", "c1")}${date("r-relance", "Relance", sv.relance)}
         ${groupe("Transaction", "trans", S.rech.trans, [["vente", "Achat"], ["location", "Location"]], "c2 r-trans")}
         ${champPropose("r-communes", "Où", "", "c1 r-ou", { multi: S.rech.communes, ph: "Cologny, Vandœuvres" })}${champP("r-max", "Budget maximum", nb(c.budgetMax), "c1")}
@@ -86,7 +97,7 @@ Object.assign(A, {
     renovation();
   },
   "r-choix": (v, el) => {
-    const k = el.dataset.k, libre = ["direct", "reno", "delai", "fin", "off", "piscine"].includes(k), pris = libre && S.rech[k] === (v === "oui" ? true : v === "non" ? false : v);
+    const k = el.dataset.k, libre = ["civ", "direct", "reno", "delai", "fin", "off", "piscine"].includes(k), pris = libre && S.rech[k] === (v === "oui" ? true : v === "non" ? false : v);
     S.rech[k] = pris ? null : v === "oui" ? true : v === "non" ? false : v;
     el.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", !pris && x.dataset.v === v));
     if (k === "reno" || k === "delai") renovation();
@@ -107,7 +118,8 @@ Object.assign(A, {
     const avant = RECHERCHES.find((x) => x.id === v), reno = S.rech.reno;
     // Sans « notes » : le serveur garde la note de la fiche telle qu'elle est (le panneau Notes l'écrit).
     const corps = {
-      client: { prenom: val("r-prenom"), nom: val("r-nom"), telephone: val("r-tel"), email: val("r-email"), direct: S.rech.direct, apporteur: S.rech.direct === true ? "" : val("r-apporteur") },
+      client: { prenom: val("r-prenom"), nom: val("r-nom"), telephone: val("r-tel"), email: val("r-email"), direct: S.rech.direct, apporteur: S.rech.direct === true ? "" : val("r-apporteur"),
+        ...(allume("alix-panneau") ? { civilite: S.rech.civ } : {}) },
       criteres: { transaction: S.rech.trans, offMarket: S.rech.off, types: S.rech.types, communes: lieux("r-communes", "communes"), quartiers: lieux("r-quartiers", "quartiers"),
         surface: n("r-surface"), terrain: n("r-terrain"), chambres: ch.min, chambresMax: ch.max, sdb: n("r-sdb"), parking: n("r-parking"), garage: n("r-garage"),
         // Plus de budget minimum dans la fiche (concept A) : un ancien minimum s'efface, sinon il bloquait un maximum plus bas.
@@ -121,6 +133,7 @@ Object.assign(A, {
       BROUILLON.effacer("contact:" + (v || "nouveau"));
       const r = rechercheDepuis(brut), i = RECHERCHES.findIndex((x) => x.id === r.id);
       if (i >= 0) RECHERCHES[i] = r; else RECHERCHES.unshift(r);
+      if (!v) S.contacts.y = 0;
       S.ouverte = r.id; fermer(); fondre(".rech-item"); rendreGarder(); toast("Contact enregistré.");
     });
   },
@@ -128,8 +141,8 @@ Object.assign(A, {
   "recherche-suppr-ok": (v) => agir(() => API.supprimerRecherche(v), () => { BROUILLON.effacer("contact:" + v); RECHERCHES.splice(RECHERCHES.findIndex((x) => x.id === v), 1); fermer(); fondre(".rech-item"); rendreGarder(); toast("Contact supprimé."); }),
 
   // Les partenaires (Greg, vocal du 09.12.2026) : les mêmes gestes que les clients, sur une fiche courte.
-  "pt-ouvrir": (v) => { S.partenaires.ouvert = v; rendre(); window.scrollTo(0, 0); },
-  "pt-retour": () => { S.partenaires.ouvert = null; rendre(); },
+  "pt-ouvrir": (v) => { S.partenaires.y = $("#plan").scrollTop; S.partenaires.ouvert = v; rendre(); remonter(); },
+  "pt-retour": () => { S.partenaires.ouvert = null; rendre(); $("#plan").scrollTop = S.partenaires.y; },
   "pt-plus": () => { S.partenaires.n += 30; $("#partenaires-liste").innerHTML = listePartenaires(); },
   "pt-trier": () => fenetre({ titre: "Trier", cls: "feuille", corps: `<div class="champ c4 filtres-feuille"><select class="saisie" id="pt-tri" aria-label="Trier">${options(S.partenaires.tri, TRIS_CONTACTS)}</select></div>`,
     pied: `<button type="button" class="btn" id="pt-tri-ok" data-a="fermer">${afficherPartenaires()}</button>` }),
@@ -150,6 +163,7 @@ Object.assign(A, {
       BROUILLON.effacer("partenaire:" + (v || "nouveau"));
       const p = partenaireDepuis(brut), i = PARTENAIRES.findIndex((x) => x.id === p.id);
       if (i >= 0) PARTENAIRES[i] = p; else PARTENAIRES.unshift(p);
+      if (!v) S.partenaires.y = 0;
       S.partenaires.ouvert = p.id; fermer(); rendreGarder(); toast("Partenaire enregistré.");
     });
   },
@@ -233,7 +247,7 @@ Object.assign(A, {
 });
 // Après une erreur, « Activité » recliqué dans le menu relit aussi le journal (app/vues.js, chargerJournal).
 const allerAvantJournal = A.aller;
-A.aller = (v) => { if (v === "alix" && JOURNAL.erreur) JOURNAL.jours = ""; return allerAvantJournal(v); };
+A.aller = (v, el) => { if (v === "alix" && JOURNAL.erreur) JOURNAL.jours = ""; return allerAvantJournal(v, el); };
 
 // Un mot de passe de site ou du cadenas, généré ou saisi : enregistré tout de suite.
 function enregistrerMdp(v, m) {

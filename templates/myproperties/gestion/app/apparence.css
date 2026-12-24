@@ -39,6 +39,8 @@ html[data-mode="sombre"]{
   /* Alix (alix.css) */
   --ax-glace-fonce:color-mix(in srgb,var(--g-sombre) 82%,var(--a-texte));
 }
+/* Alix : une carte bleue survolée s'éclaircit, son petit texte aussi. */
+@media (hover:hover) and (pointer:fine){html[data-mode="sombre"] button.ax-carte:hover :is(.ax-carte-s,.ax-carte-prix s){color:var(--nuit-clair)}}
 /* Une fenêtre, un menu ou une feuille monte d'un palier ; ses champs montent avec elle (refactoring-ui : l'élévation par la clarté). */
 html[data-mode="sombre"] :is(.fenetre,.suggestions,.menu-deroulant,.menu-pdf,.nf-menu,.nf-sugg,.n-feuille,.fp-pdf,.fp-ile-barre){--blanc:var(--eleve);--sable:#303236}
 /* Les groupes de Notes */
@@ -52,7 +54,7 @@ html[data-mode="sombre"] .n-t5{--g-fond:rgba(236,237,239,.07);--g-fort:rgba(236,
 html[data-mode="sombre"] :is(.fp-pg,.fp-ile-part,.tuile-page,.pdf-page){
   color-scheme:light;
   --blanc:#ffffff; --nuit:#0c1836; --nuit-clair:#242f4a; --sable:#f6f1ea; --carte:#f6f1ea; --trait:#e2ddd5; --brume:#efeff3; --fond-photo:#efeff3;
-  --gris:#787887; --gris-texte:#51515c; --rouge:#a3262a;
+  --gris:#6b6b79; --gris-texte:#51515c; --rouge:#a3262a;
   --accent:var(--a-clair); --glace:var(--g-clair); --accent-rgb:var(--a-rgb); --nuit-rgb:12,24,54; --blanc-rgb:255,255,255;
 }
 /* L'aperçu plein écran en sombre : Télécharger et Enregistrer au bleu des boutons pleins, comme la planche 48. */
@@ -238,7 +240,7 @@ html.a-teinte,html.a-teinte *,html.a-teinte *::before,html.a-teinte *::after{tra
    elle-même, en sombre, sans coupe (une copie inerte dans un cadre de 1280 px, mis à l'échelle). ─── */
 html .nv-voile .fenetre.nv-fen{
   color-scheme:light;
-  --blanc:#ffffff; --nuit:#0c1836; --nuit-clair:#242f4a; --sable:#f6f1ea; --gris:#787887; --gris-texte:#51515c; --trait:#e2ddd5;
+  --blanc:#ffffff; --nuit:#0c1836; --nuit-clair:#242f4a; --sable:#f6f1ea; --gris:#6b6b79; --gris-texte:#51515c; --trait:#e2ddd5;
   --btn:#0c1836; --btn-survol:#242f4a; --btn-encre:#ffffff; --accent:var(--a-clair,#2a5db0); --accent-rgb:var(--a-rgb,42,93,176);
   --ombre-fen:0 24px 64px rgba(12,24,54,.14);
   max-width:960px;color:var(--nuit)

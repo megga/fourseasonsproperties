@@ -23,37 +23,37 @@
   /* ─── Les icônes (maquette, gen.py) ─── */
   const svg = (d, w = 18, extra = "") => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${extra}>${d}</svg>`;
   const I = {
-    poignee: '<svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.4"></circle><circle cx="9" cy="3" r="1.4"></circle><circle cx="3" cy="8" r="1.4"></circle><circle cx="9" cy="8" r="1.4"></circle><circle cx="3" cy="13" r="1.4"></circle><circle cx="9" cy="13" r="1.4"></circle></svg>',
-    p: svg('<path d="M4 7h16M4 12h16M4 17h10"></path>'),
-    titre: svg('<path d="M6 5v14M16 5v14M6 12h10"></path><path d="M19 13l2-1v7"></path>'),
-    puce: svg('<path d="M10 7h10M10 12h10M10 17h10"></path><rect x="4" y="6" width="2" height="2"></rect><rect x="4" y="11" width="2" height="2"></rect><rect x="4" y="16" width="2" height="2"></rect>'),
-    det: svg('<rect x="4" y="5" width="16" height="14" rx="2"></rect><path d="M4 10h16M4 15h16M11 5v14"></path>'),
-    equip: svg('<rect x="4" y="4" width="6" height="6" rx="1"></rect><rect x="14" y="4" width="6" height="6" rx="1"></rect><rect x="4" y="14" width="6" height="6" rx="1"></rect><rect x="14" y="14" width="6" height="6" rx="1"></rect>'),
-    couv: svg('<rect x="5" y="3" width="14" height="18" rx="1.5"></rect><path d="M5 12h14"></path><path d="M8 16h8"></path>'),
-    photos: svg('<rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="9" cy="10" r="1.6"></circle><path d="M21 16l-5-5-8 8"></path>'),
-    annuler: svg('<path d="M9 14L4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path>', 20),
-    retablir: svg('<path d="M15 14l5-5-5-5"></path><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"></path>', 20),
+    poignee: fa("grip-vertical", 14),
+    p: fa("align-left", 18),
+    titre: fa("heading", 18),
+    puce: fa("list-ul", 18),
+    det: fa("table", 18),
+    equip: fa("table-cells", 18),
+    couv: fa("file-image", 18),
+    photos: fa("image", 18),
+    annuler: fa("rotate-left", 20),
+    retablir: fa("rotate-right", 20),
     gauche: svg('<path d="M15 6l-6 6 6 6"></path>', 20),
     droite: svg('<path d="M9 6l6 6-6 6"></path>', 20),
-    coche: svg('<path d="M5 12.5l4.5 4.5L19 7.5"></path>', 16),
-    fermer: svg('<path d="M6 6l12 12M18 6L6 18"></path>', 18),
-    lire: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg>',
-    lireGrand: '<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg>',
-    lirePetit: '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg>',
-    pause: '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"></path></svg>',
-    crayon: svg('<path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path>', 18),
-    haut: svg('<path d="M12 19V5M6 11l6-6 6 6"></path>', 18),
-    bas: svg('<path d="M12 5v14M6 13l6 6 6-6"></path>', 18),
-    page: svg('<path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"></path><path d="M14 3v4h4"></path><path d="M12 11v6M9 14h6"></path>', 18),
-    fusion: svg('<path d="M5 6h14M5 10h14M5 14h14M5 18h9"></path>', 18),
-    couper: svg('<circle cx="6" cy="6" r="2.5"></circle><circle cx="6" cy="18" r="2.5"></circle><path d="M8 7.5L20 18M8 16.5L20 6"></path>', 18),
-    ciseau: svg('<circle cx="6" cy="6" r="2.5"></circle><circle cx="6" cy="18" r="2.5"></circle><path d="M8 7.5L20 18M8 16.5L20 6"></path>', 13, ' stroke-width="2"'),
-    cochePetit: svg('<path d="M5 12.5l4.5 4.5L19 7.5"></path>', 14),
-    plusPetit: svg('<path d="M12 5v14M5 12h14"></path>', 18),
-    saut: svg('<path d="M6 3v5h12V3"></path><path d="M6 21v-5h12v5"></path><path d="M3 12h2M8 12h3M13 12h3M19 12h2"></path>', 18),
-    corbeille: svg('<path d="M4 7h16"></path><path d="M10 11v6M14 11v6"></path><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"></path><path d="M9 7V4h6v3"></path>', 20),
-    plus: '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>',
-    grand: svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path>', 18),
+    coche: fa("check", 16),
+    fermer: fa("xmark", 18),
+    lire: fa("play", 22),
+    lireGrand: fa("play", 30),
+    lirePetit: fa("play", 18),
+    pause: fa("pause", 18),
+    crayon: fa("pencil", 18),
+    haut: fa("arrow-up", 18),
+    bas: fa("arrow-down", 18),
+    page: fa("file-circle-plus", 18),
+    fusion: fa("align-justify", 18),
+    couper: fa("scissors", 18),
+    ciseau: fa("scissors", 13),
+    cochePetit: fa("check", 14),
+    plusPetit: fa("plus", 18),
+    saut: fa("grip-lines", 18),
+    corbeille: fa("trash", 20),
+    plus: fa("plus", 26),
+    grand: fa("expand", 18),
     etoile: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.5 4.9 2.6 7 9.5 9.5-6.9 2.5-9 4.6-9.5 9.5-.5-4.9-2.6-7-9.5-9.5 6.9-2.5 9-4.6 9.5-9.5z" fill="currentColor"></path></svg>',
   };
   const ALIX = `<span class="fp-alix" role="img" aria-label="Créé par Alix" title="Créé par Alix">${I.etoile}</span>`;
@@ -273,12 +273,18 @@
     const q = plat(FP.q).trim();
     return (FP.liste || []).filter((f) => !q || plat([f.titre, f.localite, f.reference].join(" ")).includes(q));
   };
-  const ligneFiche = (f) => `<div class="fp-lb-ligne"><button type="button" class="fp-lb" data-a="fp-ouvrir" data-v="${esc(f.slug)}"><span class="fp-lb-vign"><span class="fp-lb-photo">${photo(f.vignette)}</span>${f.alix ? ALIX : ""}</span><span class="fp-lb-texte"><span class="fp-lb-t">${esc(f.titre)}</span><span class="fp-lb-s">${f.localite ? `<span>${esc(f.localite)}</span>` : ""}${f.reference ? `<span>${esc(f.reference)}</span>` : ""}${f.brouillon ? BROUILLON_PUCE : ""}</span></span></button><button type="button" class="fp-lb-suppr" data-a="fp-supprimer" data-v="${esc(f.slug)}" aria-label="Supprimer la fiche" title="Supprimer la fiche">${I.corbeille}</button></div>`;
+  const titreSansCommune = (f) => { const t = f.titre || "", n = communeEnTete(t, f.localite); return n ? t[n].toUpperCase() + t.slice(n + 1) : t; };
+  // Une vente et une location portent souvent le même titre dans la même commune : au téléphone, où la ligne coupe le
+  // titre, ces fiches-là gardent leur référence (fiches.css), et la fenêtre de suppression la donne.
+  const cleFiche = (f) => plat(titreSansCommune(f)).slice(0, 20) + "|" + f.localite;
+  const jumelles = () => { const n = {}; for (const f of FP.liste || []) n[cleFiche(f)] = (n[cleFiche(f)] || 0) + 1; return (f) => n[cleFiche(f)] > 1; };
+  const ligneFiche = (f, jumelle) => `<div class="fp-lb-ligne${jumelle ? " fp-lb-jumelle" : ""}"><button type="button" class="fp-lb" data-a="fp-ouvrir" data-v="${esc(f.slug)}"><span class="fp-lb-vign"><span class="fp-lb-photo">${photo(f.vignette)}</span>${f.alix ? ALIX : ""}</span><span class="fp-lb-texte"><span class="fp-lb-t">${esc(titreSansCommune(f))}</span><span class="fp-lb-s">${f.localite ? `<span>${esc(f.localite)}</span>` : ""}${f.reference ? `<span class="fp-lb-ref">${esc(f.reference)}</span>` : ""}${f.brouillon ? BROUILLON_PUCE : ""}</span></span></button><button type="button" class="fp-lb-suppr" data-a="fp-supprimer" data-v="${esc(f.slug)}" aria-label="Supprimer la fiche" title="Supprimer la fiche">${I.corbeille}</button></div>`;
   function lignesListe() {
     if (FP.erreur && !FP.liste) return `<div class="fp-erreur" role="alert"><span>${esc(FP.erreur)}</span><button type="button" class="btn" data-a="fp-relire-liste">Réessayer</button></div>`;
-    if (!FP.liste) return "";
+    if (!FP.liste) return squelettes(5);
     const l = trouvees();
-    return l.length ? l.map(ligneFiche).join("") : '<p class="fp-vide">Aucun bien</p>';
+    const jumelle = jumelles();
+    return l.length ? l.map((f) => ligneFiche(f, jumelle(f))).join("") : '<p class="fp-vide">Aucun bien</p>';
   }
   const vueListe = () => `<div class="fp-ecran"><div class="fp-liste"><h1 class="titre-page">Fiches PDF</h1>
     <div class="fp-liste-l"><input class="fp-q" id="fp-q" type="search" placeholder="Chercher un bien" aria-label="Chercher un bien" value="${esc(FP.q)}" autocomplete="off"><button type="button" class="fp-nouveau" data-a="fp-nouvelle" aria-label="Nouvelle fiche" title="Nouvelle fiche">${I.plus}</button></div>
@@ -2495,7 +2501,7 @@
     "fp-supprimer": (v) => {
       const f = (FP.liste || []).find((x) => x.slug === v);
       FP.aSupprimer = v;
-      fenetre({ titre: "Supprimer la fiche ?", sous: f ? f.titre : "", cls: "fp-fen", pied: `${btnAnnuler}<button type="button" class="btn" data-a="fp-supprimer-ok">Supprimer</button>` });
+      fenetre({ titre: "Supprimer la fiche ?", sous: f ? f.titre + (f.reference && jumelles()(f) ? `, réf. ${f.reference}` : "") : "", cls: "fp-fen", pied: `${btnAnnuler}<button type="button" class="btn" data-a="fp-supprimer-ok">Supprimer</button>` });
     },
     "fp-supprimer-ok": () => {
       const slug = FP.aSupprimer;
@@ -2519,13 +2525,13 @@
   });
   // Quitter l'écran par la barre de gauche ou le menu du bas : ce qui n'est pas enregistré d'abord.
   const allerAvantFiches = A.aller;
-  A.aller = (v) => {
+  A.aller = (v, el) => {
     if (S.vue === "fiches" && FP.ed) {
       if (v === "fiches") return avantDeQuitter(fermerEditeur);
-      return avantDeQuitter(() => { const ed = FP.ed; if (ed) clearTimeout(ed.tCompo); FP.ed = null; FP.vis = null; lacherCouche(); allerAvantFiches(v); });
+      return avantDeQuitter(() => { const ed = FP.ed; if (ed) clearTimeout(ed.tCompo); FP.ed = null; FP.vis = null; lacherCouche(); allerAvantFiches(v, el); });
     }
     if (v === "fiches" && S.vue !== "fiches") chargerListe(true);
-    allerAvantFiches(v);
+    allerAvantFiches(v, el);
   };
   // Le retour arrière du navigateur (app/historique.js) : un calque se ferme, puis l'éditeur revient à la liste.
   window.fichesArriere = () => {

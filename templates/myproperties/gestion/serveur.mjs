@@ -70,8 +70,10 @@ import { estUneRelecture } from "./notes.mjs";
 import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from "./signature.mjs";
 import { allumes, indexAvecModules, moduleDe } from "./modules.mjs";
 import { estUneRelectureDuPanneau, FICHIERS_DU_PANNEAU, MODULE_PANNEAU, panneauOuvert } from "./alix-panneau.mjs";
+import { comptesDesEnvois, FICHIERS_DES_ENVOIS, MODULE_ENVOIS, ROUTES_DE_LA_LISTE } from "./envois-comptes.mjs";
 import { TOUR, noterAction, prixRange } from "./alix-actions.mjs";
 import { alixLitUnDepot } from "./alix-pieces.mjs";
+import { libererEssai, reserverEssai } from "./essais.mjs";
 import { CLIENT } from "../site.mjs";
 export { empreinte, fabriquerHash, signer } from "./signature.mjs";
 
@@ -119,10 +121,11 @@ export async function gestion(request, env, { github = appelGithub, attendre, mo
   else attendre = () => {};
 
   // Les polices, la page de connexion et de quoi poser la gestion sur l'écran d'accueil (icônes, manifeste) se servent
-  // sans session : le téléphone les lit avant toute connexion. motion-mini.js fait flotter les bulles de la connexion.
-  if (chemin.startsWith(PREFIXE_GESTION + "/polices/") || chemin.startsWith(PREFIXE_GESTION + "/icones/") || chemin === PREFIXE_GESTION + "/manifest.webmanifest" || chemin === PREFIXE_GESTION + "/motion-mini.js") {
+  // sans session : le téléphone les lit avant toute connexion. decor/ : le dessin et la vidéo de la page de connexion.
+  if (chemin.startsWith(PREFIXE_GESTION + "/polices/") || chemin.startsWith(PREFIXE_GESTION + "/icones/") || chemin === PREFIXE_GESTION + "/manifest.webmanifest") {
     return env.ASSETS.fetch(request);
   }
+  if (chemin.startsWith(PREFIXE_GESTION + "/decor/")) return decor(request, env);
   if (chemin === PREFIXE_GESTION + "/connexion") {
     return request.method === "POST"
       ? connexion(request, env, config)
@@ -171,6 +174,21 @@ export async function gestion(request, env, { github = appelGithub, attendre, mo
     });
   }
 
+  // Le module envois allumé ne s'ouvre qu'aux comptes de sa liste (gestion/envois-comptes.mjs) : pour les autres, il
+  // quitte les modules de cette requête, et tout ce qui suit répond comme s'il était éteint. La liste ne se lit que
+  // pour les routes et les fichiers qui en dépendent.
+  if (config.modules.has(MODULE_ENVOIS)) {
+    const route = chemin.startsWith(PREFIXE_API + "/") ? chemin.slice(PREFIXE_API.length) : null;
+    const utile = route ? ROUTES_DE_LA_LISTE.test(route)
+      : PAGES_DES_MODULES.includes(chemin) || FICHIERS_DES_ENVOIS.includes(chemin);
+    config.comptesEnvois = utile ? await comptesDesEnvois(env) : new Set();
+    if (!config.comptesEnvois.has(session.courtier)) {
+      config.modules = new Set([...config.modules].filter((m) => m !== MODULE_ENVOIS));
+      config.envoisFermes = true;
+      if (route && moduleDe(route) === MODULE_ENVOIS) return json({ erreur: "Introuvable." }, 404);
+    }
+  }
+
   // Le module alix-panneau allumé ne s'ouvre qu'aux comptes de sa liste (gestion/alix-panneau.mjs) : pour les autres,
   // sa route répond comme celle d'un module éteint, plus haut, sans prolonger la session. Une seule exception : Alix lit
   // un dépôt du panneau (GET /alix/pieces/<id>) au nom d'un compte dont le panneau est ouvert (gestion/alix-pieces.mjs).
@@ -208,26 +226,29 @@ export async function gestion(request, env, { github = appelGithub, attendre, mo
   }
   // Le panneau d'Alix fermé à ce compte, ou éteint : ses fichiers sont introuvables, et la page, gestion/client.json
   // répondent comme le déploiement du module éteint (gestion/alix-panneau.mjs).
-  // La liste n'est lue que pour ces chemins, pas pour chaque script de app/.
-  const fermePanneau = (FICHIERS_DU_PANNEAU.includes(chemin) || (config.modules.has(MODULE_PANNEAU) && PAGES_DU_PANNEAU.includes(chemin)))
+  // La liste n'est lue que pour ces chemins, pas pour chaque script de app/. Les envois fermés à ce compte : de même.
+  const fermeEnvois = config.envoisFermes === true;
+  const fermePanneau = (FICHIERS_DU_PANNEAU.includes(chemin) || (config.modules.has(MODULE_PANNEAU) && PAGES_DES_MODULES.includes(chemin)))
     && !(await panneauOuvert(env, config, session));
-  if (fermePanneau && FICHIERS_DU_PANNEAU.includes(chemin)) {
+  if ((fermePanneau && FICHIERS_DU_PANNEAU.includes(chemin)) || (fermeEnvois && FICHIERS_DES_ENVOIS.includes(chemin))) {
     return new Response("Introuvable", { status: 404, headers: { "Cache-Control": "no-store" } });
   }
-  const page = pagePrivee(fermePanneau ? await sansPanneau(request, env, config, chemin) : await env.ASSETS.fetch(request));
+  const page = pagePrivee(fermePanneau || (fermeEnvois && PAGES_DES_MODULES.includes(chemin))
+    ? await sansModules(request, env, config, chemin, [...(fermePanneau ? [MODULE_PANNEAU] : []), ...(fermeEnvois ? [MODULE_ENVOIS] : [])])
+    : await env.ASSETS.fetch(request));
   // Les scripts et styles de app/ se gardent, mais le navigateur redemande s'ils ont changé (un 304 sans
   // corps sinon) : environ 250 Ko de moins à chaque ouverture (audit du 17.12.2026). Les pages, jamais.
   if (chemin.startsWith(PREFIXE_GESTION + "/app/")) page.headers.set("Cache-Control", "private, no-cache");
   return prolonger(page, session, config);
 }
 
-/** Ce que le module alix-panneau change dans le déploiement, hors de ses fichiers : la page et gestion/client.json. */
-const PAGES_DU_PANNEAU = [PREFIXE_GESTION + "/", PREFIXE_GESTION + "/index.html", PREFIXE_GESTION + "/client.json"];
+/** Ce qu'un module fermé à un compte (alix-panneau, envois) change, hors de ses fichiers : la page et gestion/client.json. */
+const PAGES_DES_MODULES = [PREFIXE_GESTION + "/", PREFIXE_GESTION + "/index.html", PREFIXE_GESTION + "/client.json"];
 
-/** La réponse du déploiement telle que le module alix-panneau éteint la donnerait : la page HTML sans la ligne de
- *  app/alix.js (indexAvecModules, comme scripts/site-config.mjs), gestion/client.json sans le module, écrit comme
+/** La réponse du déploiement telle que ces modules éteints la donneraient : la page HTML sans leurs lignes
+ *  (indexAvecModules, comme scripts/site-config.mjs), gestion/client.json sans eux, écrit comme
  *  site-config.mjs l'écrit. Sans les en-têtes conditionnels : un 304 rendrait la page gardée d'un compte de la liste. */
-async function sansPanneau(request, env, config, chemin) {
+async function sansModules(request, env, config, chemin, fermes) {
   const entetes = new Headers(request.headers);
   for (const e of ["If-None-Match", "If-Modified-Since"]) entetes.delete(e);
   const reponse = await env.ASSETS.fetch(new Request(request, { headers: entetes }));
@@ -235,11 +256,11 @@ async function sansPanneau(request, env, config, chemin) {
   const client = chemin === PREFIXE_GESTION + "/client.json";
   if (reponse.status !== 200 || (!html && !client)) return reponse;
   let corps = await reponse.text();
-  if (html) corps = indexAvecModules(corps, [...config.modules].filter((m) => m !== MODULE_PANNEAU));
+  if (html) corps = indexAvecModules(corps, [...config.modules].filter((m) => !fermes.includes(m)));
   else {
     try {
       const lu = JSON.parse(corps);
-      if (Array.isArray(lu?.modules)) lu.modules = lu.modules.filter((m) => m !== MODULE_PANNEAU);
+      if (Array.isArray(lu?.modules)) lu.modules = lu.modules.filter((m) => !fermes.includes(m));
       corps = JSON.stringify(lu, null, 2) + "\n";
     } catch {}
   }
@@ -338,6 +359,18 @@ async function connexion(request, env, config) {
   // formulaire de /gestion/connexion, sans JavaScript, garde ses redirections.
   const enJson = (request.headers.get("Accept") || "").includes("application/json");
 
+  // L'essai est compté avant d'être vérifié (gestion/essais.mjs) : cinq échecs en quinze minutes sur un compte depuis
+  // une adresse, ou dix depuis une adresse, ferment la connexion à cette adresse. Jamais à un compte entier : un tiers
+  // ne ferme pas la gestion à Greg.
+  const essai = await reserverEssai(request, env, "gestion", { qui: email });
+  if (!essai) {
+    if (enJson) return json({ erreur: "Trop d'essais. Réessayez plus tard." }, 429);
+    return new Response(null, {
+      status: 303,
+      headers: { Location: PREFIXE_GESTION + "/connexion?erreur=1", "Cache-Control": "no-store" },
+    });
+  }
+
   // On vérifie même sans compte, contre une empreinte factice : la durée de
   // la réponse ne doit pas dire si l'adresse existe.
   const ok = await verifierMotDePasse(
@@ -350,6 +383,7 @@ async function connexion(request, env, config) {
       headers: { Location: PREFIXE_GESTION + "/connexion?erreur=1", "Cache-Control": "no-store" },
     });
   }
+  await libererEssai(env, essai);
   const cookie = await cookieSession(compte.courtier, config);
   if (enJson) {
     const r = json({ ok: true, suite: PREFIXE_GESTION + "/" });
@@ -954,6 +988,27 @@ export function json(objet, statut = 200) {
 
 function texte(message, statut) {
   return new Response(message, { status: statut, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
+/** Un fichier de decor/. Safari ne lit une vidéo que par morceaux (Range, 206), que les fichiers du déploiement ne
+ *  donnent pas : elle est coupée ici (1 Mo, lue en entier). Une plage illisible rend le fichier entier. */
+async function decor(request, env) {
+  const plage = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("Range") || "");
+  if (request.method !== "GET" || !plage || !(plage[1] || plage[2])) return env.ASSETS.fetch(request);
+  const entier = await env.ASSETS.fetch(new Request(request.url));
+  if (entier.status !== 200) return entier;
+  const octets = await entier.arrayBuffer(), poids = octets.byteLength;
+  const debut = plage[1] ? Number(plage[1]) : Math.max(0, poids - Number(plage[2]));
+  const fin = plage[1] && plage[2] ? Math.min(Number(plage[2]), poids - 1) : poids - 1;
+  const entetes = new Headers(entier.headers);
+  entetes.set("Accept-Ranges", "bytes");
+  entetes.delete("Content-Length");
+  if (debut > fin) {
+    entetes.set("Content-Range", `bytes */${poids}`);
+    return new Response(null, { status: 416, headers: entetes });
+  }
+  entetes.set("Content-Range", `bytes ${debut}-${fin}/${poids}`);
+  return new Response(octets.slice(debut, fin + 1), { status: 206, headers: entetes });
 }
 
 function pagePrivee(reponse) {

@@ -1,5 +1,5 @@
 // Les envois (lot 5), dans un vrai navigateur (Playwright, Chromium) : le vrai worker sert la gestion avec la fausse API
-// GitHub et le faux R2 des essais, module envois allumé (comme il le sera chez Four Seasons à la fin du lot) puis coupé.
+// GitHub et le faux R2 des essais, module envois allumé et ouvert au compte (gestion/envois-comptes.mjs), puis coupé.
 // La vue, la saisie à la main (homonymes, titres en double, nouveau client), « Répondu » avec et sans texte et son
 // « Annuler », le rappel déplacé, un envoi retiré, le retour à la vue, en clair et en Graphite, sur ordinateur et sur
 // l'iPhone (390 et 320 px). Avec CAPTURES=<dossier>, les captures de la vue et de chaque fenêtre y sont écrites.
@@ -28,7 +28,7 @@ fauxGemini();
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".jpg": "image/jpeg",
   ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json" };
 const client = lireClient("fourseasons");
-const ALLUME = [...new Set([...client.modules, "envois"])], COUPE = client.modules;
+const ALLUME = client.modules, COUPE = client.modules.filter((m) => m !== "envois");
 const copies = [];
 async function workerDe(modules) {
   const copie = siteDeTest(SITE);
@@ -57,6 +57,7 @@ const env = {
     },
   },
 };
+await env.PHOTOS.put("acces/envois-comptes.json", JSON.stringify({ comptes: ["gregory-lyonnet"] }));
 const serveur = http.createServer(async (req, res) => {
   const morceaux = [];
   for await (const m of req) morceaux.push(m);
@@ -131,6 +132,8 @@ try {
   console.log("Module envois allumé, sur ordinateur");
   {
     const { page, ctx, erreurs } = await entrer();
+    // Le nombre arrive avec les recherches, un instant après la page.
+    await page.waitForFunction(() => document.querySelector('.nav [data-v="envois"] sup'), null, { timeout: 5000 }).catch(() => {});
     cas("le menu a Envois, avec le nombre à relancer", (await textes(page, '.nav [data-v="envois"]')).join() === "Envois1");
     await page.click('.nav [data-v="envois"]');
     cas("la vue s'ouvre sur « À relancer »", await page.evaluate(() => document.querySelector('.env-filtres [aria-pressed="true"]')?.dataset.v === "relancer")

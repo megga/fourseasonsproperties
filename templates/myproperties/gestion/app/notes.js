@@ -484,29 +484,29 @@
   const P_REMETTRE = '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>';
   const P_DUPLIQUER = '<rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>';
   const IC = {
-    sortir: (t = 16) => svg('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>', t, 2),
-    epingle: svg(P_EPINGLE, 16, 2, true), cloche: (t = 13) => svg(P_CLOCHE, t, 2.4), coche: (t = 13) => svg(P_COCHE, t, 3),
-    corbeille: (t = 16) => svg(P_CORBEILLE, t, 2), cases: (t = 17) => svg(P_CASES, t, 2), remettre: (t = 15) => svg(P_REMETTRE, t, 2),
-    croix: (t = 15, w = 2.2) => svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', t, w), dupliquer: svg(P_DUPLIQUER, 16, 2),
-    plusRond: svg('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>', 17, 2.4),
-    calendrier: (t = 16) => svg('<path d="M8 2v4"/><path d="M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/>', t, 2),
+    sortir: (t = 16) => fa("right-from-bracket", t),
+    epingle: fa("thumbtack", 16), cloche: (t = 13) => fa("bell", t), coche: (t = 13) => fa("check", t),
+    corbeille: (t = 16) => fa("trash", t), cases: (t = 17) => fa("list-check", t), remettre: (t = 15) => fa("rotate-left", t),
+    croix: (t = 15) => fa("xmark", t), dupliquer: fa("copy", 16),
+    plusRond: fa("ellipsis", 17),
+    calendrier: (t = 16) => fa("calendar", t),
     chevron: svg('<path d="m9 18 6-6-6-6"/>', 15, 2), gauche: svg('<path d="m15 18-6-6 6-6"/>', 18, 2.2), droite: svg('<path d="m9 18 6-6-6-6"/>', 18, 2.2),
-    moins: svg('<path d="M5 12h14"/>', 14, 2.4), plus: svg('<path d="M5 12h14"/><path d="M12 5v14"/>', 14, 2.4), nouvelle: svg('<path d="M5 12h14"/><path d="M12 5v14"/>', 16, 2.2),
-    plein: (on) => svg(`<path d="${on ? "M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3" : "M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"}"/>`, 18, 2),
+    moins: fa("minus", 14), plus: fa("plus", 14), nouvelle: fa("plus", 16),
+    plein: (on) => fa(on ? "compress" : "expand", 18),
     retour: '<svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>',
-    loupe: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 17, 2.2),
-    ecrire: svg('<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4z"/>', 23, 1.9),
-    options: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="7.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="16.5" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg>',
-    arobase: svg('<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>', 22, 2),
-    bas: svg('<path d="m6 9 6 6 6-6"/>', 14, 2.4), points: '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
-    versGroupe: (t = 16) => svg('<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 12h8M12 8v8"/>', t, 2), horsGroupe: (t = 16) => svg('<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 12h8"/>', t, 2),
-    renommer: (t = 16) => svg('<path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>', t, 2), plier: (t = 16) => svg('<path d="m7 15 5-5 5 5"/><path d="M5 20h14"/>', t, 2),
-    degrouper: (t = 16) => svg('<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>', t, 2),
-    supprimerG: (t = 16) => svg('<path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/>', t, 2),
+    loupe: fa("magnifying-glass", 17),
+    ecrire: fa("pen-to-square", 23),
+    options: fa("ellipsis", 24),
+    arobase: fa("at", 22),
+    bas: svg('<path d="m6 9 6 6 6-6"/>', 14, 2.4), points: fa("ellipsis", 15),
+    versGroupe: (t = 16) => fa("square-plus", t), horsGroupe: (t = 16) => fa("square-minus", t),
+    renommer: (t = 16) => fa("pen", t), plier: (t = 16) => svg('<path d="m7 15 5-5 5 5"/><path d="M5 20h14"/>', t, 2),
+    degrouper: (t = 16) => fa("object-ungroup", t),
+    supprimerG: (t = 16) => fa("trash", t),
     // La dictée (toile « Notes, la dictée ») : le micro, le micro barré, l'arrêt, la roue de la mise au propre.
-    micro: (t = 17) => svg('<path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>', t, 2),
-    microBarre: (t = 17) => svg('<path d="M12 19v3"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M16.95 16.95A7 7 0 0 1 5 12v-2"/><path d="M18.89 13.23A7 7 0 0 0 19 12v-2"/><path d="m2 2 20 20"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/>', t, 2),
-    stop: (t = 14) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg>`,
+    micro: (t = 17) => fa("microphone", t),
+    microBarre: (t = 17) => fa("microphone-slash", t),
+    stop: (t = 14) => fa("stop", t),
     roue: (t = 16) => `<svg class="n-tourne" width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>`,
     petitChevron: '<svg width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1 1 6 6-6 6"/></svg>',
   };
@@ -517,11 +517,11 @@
   const P_BIEN = '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v11h14V9"/>';
   const P_CLIENT = '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>';
   Object.assign(IC, {
-    dossier: (t = 16) => svg(P_DOSSIER, t, 2), bien: (t = 16) => svg(P_BIEN, t, 2), client: (t = 16) => svg(P_CLIENT, t, 2),
-    rappel: (t = 16) => svg(P_CLOCHE, t, 2), at: (t = 16) => svg('<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>', t, 2),
-    vocal: svg('<path d="M3 12h1"/><path d="M7 8v8"/><path d="M11 5v14"/><path d="M15 8v8"/><path d="M19 11v2"/>', 15, 2),
-    message: svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>', 15, 2),
-    fiche: (t = 16) => svg('<path d="M7 17 17 7"/><path d="M8 7h9v9"/>', t, 2),
+    dossier: (t = 16) => fa("folder", t), bien: (t = 16) => fa("house", t), client: (t = 16) => fa("user", t),
+    rappel: (t = 16) => fa("bell", t), at: (t = 16) => fa("at", t),
+    vocal: fa("microphone-lines", 15),
+    message: fa("message", 15),
+    fiche: (t = 16) => fa("arrow-up-right-from-square", t),
   });
   const DOSSIERS = [["tout", "Toutes les notes", "dossier"], ["rappel", "Avec rappel", "rappel"], ["bien", "Biens", "bien"], ["client", "Clients", "client"]];
   // Liée à une fiche : un lien actif vers elle (comme ?bien= et ?client= du serveur), ou la note en cours d'écriture.
@@ -613,7 +613,7 @@
   function ligneL(n) {
     const tel = telephone(), corb = NOTES.dossier === "corb", g = !corb && groupeDe(n), oui = NOTES.sel && NOTES.choisies.includes(n.id);
     const on = !tel && !NOTES.sel && NOTES.choix === n.id, ap = apercu(n);
-    const icones = corb ? "" : (n.epinglee_le ? `<span class="n-ln-i" role="img" aria-label="Épinglée">${svg(P_EPINGLE, 13, 2)}</span>` : "") + (rappelDe(n) ? `<span class="n-ln-i" role="img" aria-label="Avec rappel">${svg(P_CLOCHE, 13, 2)}</span>` : "");
+    const icones = corb ? "" : (n.epinglee_le ? `<span class="n-ln-i" role="img" aria-label="Épinglée">${fa("thumbtack", 13)}</span>` : "") + (rappelDe(n) ? `<span class="n-ln-i" role="img" aria-label="Avec rappel">${fa("bell", 13)}</span>` : "");
     return `<button type="button" class="n-ln${on ? " on" : ""}" data-a="${tel ? "n-ouvrir" : "n-choisir"}" data-v="${n.id}" data-carte="${n.id}"${NOTES.sel ? ` aria-pressed="${oui}"` : on ? ' aria-current="true"' : ""}>
       ${NOTES.sel ? `<span class="n-rond-sel${oui ? " oui" : ""}" aria-hidden="true">${IC.coche(12)}</span>` : ""}<span class="n-ln-c"><span class="n-ln-t"><span class="n-ln-nom">${esc(titreL(n))}</span>${icones}</span>
         <span class="n-ln-s"><span class="n-ln-d">${esc(dateCourte(corb ? ts(n.supprimee_le) : ts(n.modifie_le)))}</span><span class="n-ln-a">${esc(ap)}</span></span>
@@ -680,7 +680,7 @@
       <div class="n-pale"><div class="n-titre-lu">${esc(d.titre || "Sans titre")}</div><div class="${tel ? "n-page-lignes" : "n-lignes"}">${d.lignes.map((l, i) => ligneHtml(n.id, l, i + d.decal, tel)).join("")}</div></div></div></div>`;
   }
   const choixDeplacer = (id) => ({ g0: groupeDe(note(id)), groupes: NOTES.groupes.filter((g) => membres(g.id).length).sort((a, b) => ts(a.cree_le) - ts(b.cree_le)) });
-  const teintesHtml = (g, tel) => `<div class="n-teintes${tel ? " t" : ""}" role="group" aria-label="Couleur du groupe">${TEINTES.map((t, i) => `<button type="button" class="n-teinte n-t${i}" role="menuitemradio" aria-checked="${(g.teinte || 0) === i}" aria-label="${t}" title="${t}" data-a="n-g-teinte" data-v="${g.id}|${i}"><span>${(g.teinte || 0) === i ? svg(P_COCHE, 11, 3.5) : ""}</span></button>`).join("")}</div>`;
+  const teintesHtml = (g, tel) => `<div class="n-teintes${tel ? " t" : ""}" role="group" aria-label="Couleur du groupe">${TEINTES.map((t, i) => `<button type="button" class="n-teinte n-t${i}" role="menuitemradio" aria-checked="${(g.teinte || 0) === i}" aria-label="${t}" title="${t}" data-a="n-g-teinte" data-v="${g.id}|${i}"><span>${(g.teinte || 0) === i ? fa("check", 11) : ""}</span></button>`).join("")}</div>`;
   const champNom = (tel) => `<input class="n-g-nomedit${tel ? " t" : ""}" id="n-g-nom" aria-label="Nom du groupe" value="${esc(NOTES.nomEdit ? NOTES.nomEdit.val : "")}" maxlength="80" autocomplete="off" enterkeyhint="done">`;
 
   /* L'écran du bureau : trois colonnes, les dossiers, la liste, la note (maquette « Notes façon Mac »). */
@@ -716,7 +716,7 @@
       <button type="button" class="n-ic${rap ? " on" : ""}" data-a="n-panneau" data-v="rappel" aria-label="Me rappeler" title="Me rappeler" aria-expanded="${rap}">${IC.rappel(16)}</button>
       <button type="button" class="n-ic${NOTES.mention ? " on" : ""}" data-a="n-arobase" aria-label="Lier un bien ou un client" title="Lier un bien ou un client">${IC.at(16)}</button>
       ${microHtml(n.id, false)}<span class="n-sep-v"></span>
-      <button type="button" class="n-ic${n.epinglee_le ? " on" : ""}" data-a="n-epingler" data-v="${n.id}" aria-label="${pin}" title="${pin}" aria-pressed="${!!n.epinglee_le}">${svg(P_EPINGLE, 16, 2)}</button>
+      <button type="button" class="n-ic${n.epinglee_le ? " on" : ""}" data-a="n-epingler" data-v="${n.id}" aria-label="${pin}" title="${pin}" aria-pressed="${!!n.epinglee_le}">${fa("thumbtack", 16)}</button>
       <button type="button" class="n-ic${plus ? " on" : ""}" data-a="n-panneau" data-v="plus" aria-label="Plus d’options" title="Plus d’options" aria-expanded="${plus}">${IC.points}</button></div>`;
   }
   function noteHtml() {
@@ -727,7 +727,7 @@
     if (!ed) return "";
     return `${barreNote(n)}<div class="n-note-defile" id="n-note-defile"><div class="n-note-int">
       <div class="n-long">${esc(quandLong(ts(n.modifie_le)))}</div><div class="n-orig-place">${origHtml(n)}</div>
-      <input class="n-titre-in" id="n-titre" aria-label="Titre de la note" placeholder="Titre de la note" value="${esc(ed.titre)}" autocomplete="off">
+      <textarea class="n-titre-in" id="n-titre" rows="1" aria-label="Titre de la note" placeholder="Titre de la note" autocomplete="off">${esc(ed.titre)}</textarea>
       ${corpsHtml(n, ed, false)}<div class="n-conflit-place">${conflitHtml(ed)}</div><div class="n-puces-place">${pucesHtml(n)}</div></div></div>`;
   }
   // Les menus près de la note : le rappel, le calendrier, Plus d'options, Déplacer vers un groupe, les noms à lier ;
@@ -771,7 +771,7 @@
     if (p === "plus") {
       const f = ficheDe(n);
       return `<div class="n-pop" role="menu" aria-label="Plus d’options" data-pour="plus">
-        <button type="button" class="n-ligne-m" role="menuitem" data-a="n-epingler" data-v="${id}">${svg(P_EPINGLE, 16, 2)}${n.epinglee_le ? "Désépingler" : "Épingler"}</button>
+        <button type="button" class="n-ligne-m" role="menuitem" data-a="n-epingler" data-v="${id}">${fa("thumbtack", 16)}${n.epinglee_le ? "Désépingler" : "Épingler"}</button>
         <button type="button" class="n-ligne-m" role="menuitem" data-a="n-panneau-aller" data-v="deplacer">${IC.versGroupe()}<span class="nom">Déplacer vers un groupe</span><span class="fin">${IC.chevron}</span></button>
         ${f ? `<button type="button" class="n-ligne-m" role="menuitem" data-a="n-fiche" data-v="${f.genre}|${esc(f.cible)}">${IC.fiche()}Ouvrir la fiche</button>` : ""}
         <button type="button" class="n-ligne-m" role="menuitem" data-a="n-dupliquer" data-v="${id}">${IC.dupliquer}Dupliquer</button>
@@ -888,7 +888,7 @@
         <button type="button" class="n-btn-t n-avec-clavier fort" data-a="n-ok">OK</button></div>
       <div class="n-page-defile">
         <div class="n-long">${esc(quandLong(ts(n.modifie_le)))}</div><div class="n-orig-place">${origHtml(n)}</div>
-        <input class="n-page-titre" id="n-titre" aria-label="Titre de la note" placeholder="Titre de la note" value="${esc(ed.titre)}" autocomplete="off">
+        <textarea class="n-page-titre" id="n-titre" rows="1" aria-label="Titre de la note" placeholder="Titre de la note" autocomplete="off">${esc(ed.titre)}</textarea>
         <div class="n-dictee-puce">${dicteePuce(ed)}</div>
         ${corpsHtml(n, ed, true)}<div class="n-conflit-place">${conflitHtml(ed)}</div><div class="n-puces-place">${pucesHtml(n)}</div>
       </div>
@@ -905,10 +905,10 @@
     const f = ficheDe(n);
     return `<button type="button" class="n-menu-fond" data-a="n-menu-fermer" aria-label="Fermer le menu"></button>
     <div class="n-menu" role="menu">
-      <button type="button" class="n-item" role="menuitem" data-a="n-epingler" data-v="${n.id}"><span>${n.epinglee_le ? "Désépingler" : "Épingler"}</span>${svg(P_EPINGLE, 18, 2)}</button>
+      <button type="button" class="n-item" role="menuitem" data-a="n-epingler" data-v="${n.id}"><span>${n.epinglee_le ? "Désépingler" : "Épingler"}</span>${fa("thumbtack", 18)}</button>
       <button type="button" class="n-item" role="menuitem" data-a="n-feuille" data-v="deplacer"><span>Déplacer vers un groupe</span>${IC.versGroupe(18)}</button>
       ${f ? `<button type="button" class="n-item" role="menuitem" data-a="n-fiche" data-v="${f.genre}|${esc(f.cible)}"><span>Ouvrir la fiche</span>${IC.fiche(18)}</button>` : ""}
-      <button type="button" class="n-item" role="menuitem" data-a="n-dupliquer" data-v="${n.id}"><span>Dupliquer</span>${svg(P_DUPLIQUER, 18, 2)}</button>
+      <button type="button" class="n-item" role="menuitem" data-a="n-dupliquer" data-v="${n.id}"><span>Dupliquer</span>${fa("copy", 18)}</button>
       <div class="n-sep"></div>
       ${effacement(n) === "retirer" ? `<button type="button" class="n-item" role="menuitem" data-a="n-retirer-notes" data-v="${n.id}"><span>Retirer de Notes</span>${IC.sortir(18)}</button>`
         : `<button type="button" class="n-item rouge" role="menuitem" data-a="n-supprimer" data-v="${n.id}"><span>Mettre à la corbeille</span>${IC.corbeille(18)}</button>`}</div>`;
@@ -935,7 +935,7 @@
       const c = choixDeplacer(n.id);
       titre = "Déplacer vers un groupe";
       corps = `<div class="n-f-liste">${c.groupes.map((g) => { const ici = !!c.g0 && c.g0.id === g.id; return `<button type="button" class="n-ligne-f n-t${(g.teinte || 0) % 6}" data-a="n-g-entrer" data-v="${n.id}|${g.id}"${ici ? " disabled" : ""}><span class="n-rond t"></span><span class="nom">${esc(nomGroupe(g))}</span><span class="fin">${ici ? "Ici" : membres(g.id).length}</span></button>`; }).join("")}
-        <button type="button" class="n-ligne-f bleu" data-a="n-g-nouveau" data-v="${n.id}">${svg('<path d="M12 5v14"/><path d="M5 12h14"/>', 19, 2.2)}<span class="nom">Nouveau groupe</span></button>
+        <button type="button" class="n-ligne-f bleu" data-a="n-g-nouveau" data-v="${n.id}">${fa("plus", 19)}<span class="nom">Nouveau groupe</span></button>
         ${c.g0 ? `<button type="button" class="n-ligne-f rouge" data-a="n-g-retirer" data-v="${n.id}">Retirer du groupe</button>` : ""}</div>`;
     } else return "";
     return `<button type="button" class="n-voile" data-a="n-feuille-fermer" aria-label="Fermer"></button>
@@ -1118,6 +1118,14 @@
     pop.style.top = Math.max(8, Math.min(y, rb.height - h - 8)) + "px";
   }
   addEventListener("resize", () => { if (S.vue === "notes" && !telephone()) placerCalque(); });
+  // Le titre d'une note a la hauteur de son texte : une fenêtre rétrécie, un iPhone tourné ou le panneau d'Alix ouvert
+  // changent ses lignes.
+  let largeurVue = 0;
+  new ResizeObserver(([e]) => {
+    const l = Math.round(e.contentRect.width), t = document.getElementById("n-titre");
+    if (l !== largeurVue && t) requestAnimationFrame(() => ajuster(t));
+    largeurVue = l;
+  }).observe($("#vue"));
   // Passé sous 1 099 px, l'écran montre la liste du dossier ouvert au bureau.
   matchMedia("(max-width:1099px)").addEventListener("change", () => { if (S.vue === "notes") { terminer(true); Object.assign(NOTES, { ouverte: null, feuille: "", choix: null, menuG: null, nomEdit: null, panneau: "", mention: null }); if (telephone()) NOTES.ecran = "liste"; rendreGarder(); } });
 
@@ -1144,7 +1152,7 @@
     if (NOTES.ed && !tel && !NOTES.ed.lecture) focusEditeur();
   };
   const allerAvantNotes = A.aller;
-  A.aller = (v) => { if (v === "notes" && S.vue !== "notes") NOTES.precedente = S.vue === "fiche" ? "portefeuille" : S.vue; allerAvantNotes(v); };
+  A.aller = (v, el) => { if (v === "notes" && S.vue !== "notes") NOTES.precedente = S.vue === "fiche" ? "portefeuille" : S.vue; allerAvantNotes(v, el); };
   // Le retour arrière de l'iPhone (app/historique.js) : il ferme la note, puis ramène de la liste aux dossiers.
   window.notesArriere = () => {
     if (S.vue !== "notes" || !telephone()) return false;
@@ -1159,8 +1167,8 @@
     const el = document.getElementById((champ || ed.champ) === "titre" ? "n-titre" : "n-texte") || document.getElementById("n-titre");
     if (!el || document.activeElement === el) return;
     el.focus({ preventScroll: true });
-    if (el.tagName === "TEXTAREA" && ed.pos == null) { const p = el.value.length; el.setSelectionRange(p, p); }
-    else if (el.tagName === "TEXTAREA" && ed.pos != null) { el.setSelectionRange(ed.pos, ed.pos); ed.pos = null; }
+    if (el.id === "n-titre" || ed.pos == null) { const p = el.value.length; el.setSelectionRange(p, p); }
+    else { el.setSelectionRange(ed.pos, ed.pos); ed.pos = null; }
   }
   // Passer de la lecture à l'écriture : le curseur au bout de la ligne touchée (au bout du texte sinon).
   function editer(e) {
@@ -1230,7 +1238,8 @@
     }
     const ed = NOTES.ed;
     if (!ed || (t.id !== "n-texte" && t.id !== "n-titre")) return;
-    if (t.id === "n-titre") ed.titre = t.value; else { ed.corps = t.value; verifierMention(t); }
+    // Le titre passe à la ligne tout seul ; un texte collé n'y laisse pas de saut de ligne.
+    if (t.id === "n-titre") { if (/\n/.test(t.value)) t.value = t.value.replace(/\s*\n\s*/g, " "); ed.titre = t.value; ajuster(t); } else { ed.corps = t.value; verifierMention(t); }
     majPuces(); majLigne(ed.id); planifier(ed);
   });
   document.addEventListener("keyup", (e) => { if (e.target.id === "n-texte" && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) verifierMention(e.target); });
@@ -1971,7 +1980,7 @@
     const mode = effacement(n);
     return {
       gauche: { libelle: mode === "corbeille" ? "Corbeille" : "Retirer", ic: mode === "retirer" ? IC.sortir(18) : IC.corbeille(18), teinte: "rouge", part: true, faire: () => { NOTES.panneau = ""; NOTES.feuille = ""; effacerSelon(id); } },
-      droite: { libelle: n.epinglee_le ? "Désépingler" : "Épingler", ic: svg(P_EPINGLE, 18, 2), teinte: "bleu", faire: () => A["n-epingler"](id) },
+      droite: { libelle: n.epinglee_le ? "Désépingler" : "Épingler", ic: fa("thumbtack", 18), teinte: "bleu", faire: () => A["n-epingler"](id) },
     };
   }
   function glPoser(g, dx, anime) {

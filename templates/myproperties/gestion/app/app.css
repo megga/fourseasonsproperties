@@ -1,7 +1,7 @@
 /* La base de la gestion actuelle : rail bleu nuit, plan de travail blanc, titres en grand, cartes photo. Une seule échelle de tailles. */
 :root{
   --nuit:#0c1836; --nuit-clair:#242f4a; --accent:#2a5db0; --glace:#e3efff; --sable:#f6f1ea;
-  --gris:#787887; --gris-texte:#51515c; --gris-onglet:#a3a3ad; --rail-gris:#a9b4cf; --trait:#e2ddd5; --blanc:#ffffff; --fond-photo:#efeff3;
+  --gris:#6b6b79; --gris-texte:#51515c; --gris-onglet:#a3a3ad; --rail-gris:#a9b4cf; --trait:#e2ddd5; --blanc:#ffffff; --fond-photo:#efeff3;
   --ambre:#8a5a00; --ambre-fond:#fff4d6; --rouge:#a3262a; --rouge-fond:#ffe9ec; --brume:#efeff3; --brume-encre:#51515c;
   --voile:rgba(255,255,255,.7);
   /* Les couleurs en clair, une par rôle (lot 1 de l'Apparence, maquette du 18.12.2026). Le sombre et les teintes sont dans
@@ -40,7 +40,7 @@ em{font-style:normal;color:var(--accent)}
 .grand{font-size:var(--t-30);line-height:1.1;letter-spacing:-.01em}
 
 .app{display:grid;grid-template-columns:250px minmax(0,1fr);height:100%}
-.rail{color:var(--rail-encre);padding:32px 0 22px 36px;display:flex;flex-direction:column;min-height:0;overflow:auto;scrollbar-width:none}
+.rail{color:var(--rail-encre);padding:32px 0 0 36px;display:flex;flex-direction:column;min-height:0;overflow:auto;scrollbar-width:none;scroll-padding-bottom:166px}
 .rail .logo{height:26px;width:auto;max-width:100%;display:block;align-self:flex-start}
 .nav{display:flex;flex-direction:column;padding:var(--e1) 0}
 .nav-tete{padding:var(--e3) 0 6px;font-size:var(--t-11);letter-spacing:.14em;text-transform:uppercase;color:var(--rail-gris)}
@@ -52,7 +52,19 @@ em{font-style:normal;color:var(--accent)}
 .nav .barre-active{display:block;width:0;height:1px;background:var(--barre-active);transition:width .5s ease-in-out,margin .5s ease-in-out}
 .nav button[aria-current="page"] .barre-active{width:12px;margin-right:var(--e1)}
 .nav sup{font-size:var(--t-11);margin-left:var(--e1);align-self:flex-start;margin-top:5px;color:var(--rail-gris);vertical-align:baseline;line-height:1}
-.rail-pied{margin-top:auto;padding-top:var(--e2);display:flex;flex-direction:column;gap:14px}
+/* Le pied reste à l'écran quand la fenêtre est basse : le menu défile dessous et s'y fond. */
+.rail-pied{position:sticky;bottom:0;margin-top:auto;padding:var(--e2) 0 22px;background:var(--rail);display:flex;flex-direction:column;gap:14px}
+.rail-pied::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:var(--e3);background:linear-gradient(to top,var(--rail),transparent);pointer-events:none}
+/* Le menu entier tient sur un écran de portable : il se resserre en deux temps, puis il défile. */
+@media (max-height:980px){.nav-tete{padding-top:var(--e2)}.nav button.nav-groupe{margin-top:var(--e2)}}
+@media (max-height:910px){
+  /* L'écart entre les groupes prend la place qui reste : 12 px à 800 de haut, 24 px à 900. */
+  .rail{--ecart:clamp(12px,calc(12px + (100vh - 800px) * .12),24px);padding-top:24px}
+  .nav button{font-size:20px}
+  .nav-tete{padding-top:var(--ecart)}
+  .nav button.nav-groupe{margin-top:var(--ecart)}
+  .rail-pied{padding:10px 0 14px;gap:8px}
+}
 .moi{display:flex;align-items:center;gap:12px;font-weight:500}
 .moi img{width:40px;height:40px;border-radius:50%;object-fit:cover;object-position:top;background:var(--nuit-clair)}
 .rail-liens{display:flex;gap:18px;font-size:var(--t-13)}
@@ -61,10 +73,95 @@ em{font-style:normal;color:var(--accent)}
 /* Le numéro de version, en petit sous Réglages et Déconnexion : il ouvre la page des versions. */
 .version{align-self:flex-start;background:none;border:0;padding:0;font-size:var(--t-11);letter-spacing:.04em;color:var(--rail-gris);opacity:.7;transition:opacity .3s,color .3s}
 .version:hover{opacity:1;color:var(--rail-encre)}
-.version-bloc{max-width:760px;padding-bottom:var(--e4)}
-.version-tete{display:flex;align-items:baseline;gap:var(--e2);margin-bottom:var(--e2)}
-.nouveautes{margin:0;padding-left:1.1em;display:grid;gap:10px;list-style-type:"- "}
-.nouveautes .genre{font-size:var(--t-13);padding:2px 8px;border-radius:6px;background:var(--glace);color:var(--nuit);margin-right:4px;white-space:nowrap}
+
+/* La page Versions (maquette validée par Julien le 24.12.2026) : un journal par mois et par jour, le dernier jour ouvert. */
+.vs{container:vs / inline-size;max-width:1010px}
+/* Ordinateur : la liste s'arrête avant le bouton d'Alix, à toutes les largeurs. */
+@media (min-width:1100px){.vs{max-width:min(1010px,calc(100% - 56px))}}
+.vs-filtres{margin-bottom:var(--e2)}
+.vs-mois>h2{font-size:var(--t-15);line-height:1.5;font-weight:500;color:var(--gris-texte);padding:var(--e3) 0 12px}
+.vs-mois + .vs-mois>h2{padding-top:var(--e4)}
+.vs-jour{position:relative;display:grid;grid-template-columns:minmax(0,1fr);border-top:1px solid var(--trait)}
+.vs-tete{position:relative;z-index:1;font-size:var(--t-23);line-height:1.25;letter-spacing:-.01em}
+.vs-tete button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0;border:0;background:none;text-align:left;white-space:nowrap;letter-spacing:inherit;border-radius:6px;-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:color .2s ease}
+/* Fermé, toute la ligne ouvre le jour. */
+.vs-jour:not(.ouvert) .vs-tete{position:static}
+.vs-jour:not(.ouvert) .vs-tete button::after{content:"";position:absolute;inset:0;z-index:1}
+.vs-fleche{flex:none;color:var(--gris);transition:transform .2s cubic-bezier(.23,1,.32,1)}
+.ouvert>.vs-tete .vs-fleche{transform:rotate(90deg);transition-duration:.28s}
+.vs-tete button:active{color:var(--accent)}
+@media (hover:hover) and (pointer:fine){.vs-tete button:hover{color:var(--accent)}}
+/* Le résumé et le détail partagent la même case : l'un s'efface où l'autre se déplie, sans saut. */
+.vs-apercu,.vs-pli{grid-column:1;grid-row:2}
+.vs-apercu{display:flex;gap:var(--e3);min-width:0;font-size:var(--t-15);line-height:1.5;color:var(--gris-texte);transition:opacity .2s ease}
+.vs-extrait{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.vs h4,.vs h5{margin:0}
+.vs-num{font-weight:400;font-size:var(--t-13);line-height:24px;color:var(--gris);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ouvert>.vs-apercu{opacity:0}
+.vs-pli{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .2s cubic-bezier(.23,1,.32,1),visibility 0s linear .2s}
+.ouvert>.vs-pli{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .28s cubic-bezier(.23,1,.32,1),visibility 0s}
+.vs-int{min-height:0;overflow:hidden}
+.vs-version{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--e2)}
+.vs-version + .vs-version{margin-top:var(--e4)}
+.vs-version>.vs-num{grid-column:-2;grid-row:1}
+.vs-genre{grid-column:1;font-size:var(--t-15);line-height:1.6;font-weight:500}
+.vs-version ul{grid-column:1 / -1;margin:4px 0 0;padding-left:1.1em;list-style-type:"- ";display:grid;grid-template-columns:minmax(0,1fr);gap:12px;line-height:1.6;max-width:600px;overflow-wrap:anywhere;text-wrap:pretty}
+.vs-version>.vs-num + ul{grid-column:1;margin-top:0}
+.vs-version ul + .vs-genre{margin-top:var(--e3)}
+/* Un seul genre choisi : le filtre le dit déjà. */
+.vs-un .vs-genre{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.vs-un .vs-version ul{grid-column:1;grid-row:1;margin:0}
+
+/* Téléphone et tablette : les filtres restent en haut et gardent sa place au bouton d'Alix ; rien ne passe dessous. */
+@media (max-width:1099px){
+  #vue.sans-barre > .vs-titre:first-child{padding:20px 60px var(--e1) 0}
+  .vs-filtres{position:sticky;top:0;z-index:5;margin:0 -16px;padding:calc(var(--e2) + env(safe-area-inset-top,0px)) 68px var(--e2) 16px;background:var(--blanc)}
+  .vs-filtres::after{content:"";position:absolute;left:0;right:0;top:100%;height:var(--e2);background:linear-gradient(to bottom,var(--blanc),transparent);pointer-events:none}
+  /* Le doigt a sa marge dans chaque mot : 44 px au moins, et le même écart entre tous. */
+  .vs-filtres .onglets{gap:0;margin-left:-12px}
+  .vs-filtres .onglets button{flex:none;min-width:44px;padding:0 12px}
+}
+@media (max-width:767px){
+  .vs-filtres .onglets{margin-left:-10px}
+  .vs-filtres .onglets button{padding:0 10px;font-size:var(--t-15);letter-spacing:0}
+  .vs-mois:first-child>h2{padding-top:var(--e1)}
+}
+/* 390 px : une dizaine de pixels de marge avant le bouton d'Alix, car les lettres n'ont pas la même largeur partout. */
+@media (max-width:409px){
+  .vs-filtres .onglets{margin-left:-8px}
+  .vs-filtres .onglets button{padding:0 8px}
+}
+@media (max-width:389px){
+  .vs-filtres .onglets{margin-left:-7px}
+  .vs-filtres .onglets button{padding:0 7px}
+}
+@container vs (max-width:639.98px){
+  .vs-tete{padding-top:10px}
+  .vs-tete button{min-height:44px}
+  .vs-apercu{padding-bottom:18px}
+  .vs-apercu .vs-num{display:none}
+  .vs-int>div{padding:6px 0 var(--e4)}
+}
+@container vs (min-width:640px){
+  .vs-jour{grid-template-columns:184px minmax(0,1fr)}
+  .vs-tete{grid-column:1;grid-row:1;padding:10px 0}
+  .vs-apercu,.vs-pli{grid-column:2;grid-row:1}
+  .vs-apercu{padding:20px 0}
+  .vs-int>div{padding:20px 0 var(--e4)}
+  .ouvert>.vs-tete{position:sticky;top:0;align-self:start}
+}
+@media (max-width:1099px){@container vs (min-width:640px){.ouvert>.vs-tete{top:76px}}}
+@container vs (min-width:900px){
+  .vs-version{grid-template-columns:136px minmax(0,1fr) auto;column-gap:0}
+  .vs-version ul,.vs-version>.vs-num + ul{grid-column:2;margin:0}
+  .vs-genre{grid-column:1}
+  .vs-version ul + .vs-genre,.vs-version ul + .vs-genre + ul{margin-top:var(--e3)}
+  .vs-version>.vs-num{grid-column:3}
+  .vs-un .vs-version{grid-template-columns:minmax(0,1fr) auto}
+  .vs-un .vs-version ul{grid-column:1}
+  .vs-un .vs-version>.vs-num{grid-column:2}
+}
+@media (prefers-reduced-motion:reduce){.vs-pli,.ouvert>.vs-pli,.vs-fleche,.vs-apercu{transition:none}}
 
 .plan{background:var(--blanc);margin:var(--e2) var(--e2) var(--e2) 0;border-radius:6px;overflow:auto;min-width:0;position:relative}
 .barre{height:80px;box-sizing:border-box;display:flex;align-items:center;padding:0 48px}
@@ -78,7 +175,7 @@ em{font-style:normal;color:var(--accent)}
 .onglets button:hover{color:var(--nuit)}
 .onglets button[aria-pressed="true"]{color:var(--accent)}
 .vues{display:flex;gap:var(--e2)}
-.vues button{background:none;border:0;padding:0;color:var(--gris-onglet);transition:color .3s}
+.vues button{background:none;border:0;padding:0;color:var(--gris);transition:color .3s}
 .vues button[aria-pressed="true"],.vues button:hover{color:var(--nuit)}
 .ligne-compte{display:flex;align-items:center;justify-content:space-between;gap:var(--e3);flex-wrap:wrap;margin-bottom:28px}
 .compte{font-size:var(--t-30);line-height:1.1;letter-spacing:-.01em;white-space:nowrap}
@@ -124,8 +221,11 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 
 .liste-tete,.liste-ligne{display:grid;grid-template-columns:minmax(0,2.8fr) 1.3fr 1fr;gap:20px;align-items:center}
 .liste-tete{padding:10px 0;font-size:var(--t-11);letter-spacing:.1em;text-transform:uppercase;color:var(--gris)}
-.liste-ligne{width:100%;padding:var(--e2) 0;border:0;background:none;text-align:left;transition:opacity .3s ease-in-out}
-.liste-ligne:hover{opacity:.72}
+.liste-ligne{width:100%;padding:var(--e2) 0;border:0;background:none;text-align:left}
+/* Au survol, la ligne se pose sur un fond, comme les biens d'un client ; elle ne pâlit plus. */
+.liste-ligne,.fp-lb{position:relative;isolation:isolate}
+.liste-ligne::before,.fp-lb::before{content:"";position:absolute;inset:0 -12px;z-index:-1;border-radius:14px;background:var(--survol);opacity:0;transition:opacity .15s ease;pointer-events:none}
+@media (hover:hover) and (pointer:fine){.liste-ligne:hover::before,.fp-lb:hover::before{opacity:1}}
 .liste-bien{display:flex;align-items:center;gap:18px;min-width:0}
 .liste-photo{position:relative;overflow:hidden;width:104px;height:76px;border-radius:10px;flex:none;background:var(--fond-photo) center/cover no-repeat}
 .liste-titre{display:block;font-size:var(--t-23);line-height:1.1;letter-spacing:-.01em}
@@ -138,6 +238,20 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .liste-mdp .lien{white-space:normal;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .liste-mdp-tel{display:none}
 .vide{padding:60px 0;text-align:center;color:var(--gris)}
+/* En attendant les données : la place des lignes à venir. Elles paraissent après un instant, pour ne pas clignoter quand
+   la réponse est rapide. */
+.squelettes{animation:squelette-vient .2s ease .12s backwards}
+.squelettes i{display:block;border-radius:8px;background:var(--fond-photo);animation:squelette 1.6s ease-in-out infinite}
+.squelette{display:flex;align-items:center;gap:18px;padding:var(--e2) 0}
+.squelette span{flex:1;min-width:0}
+.squelettes .sq-photo{flex:none;width:104px;height:76px;border-radius:10px}
+.squelettes .sq-titre{width:min(340px,70%);height:20px}
+.squelettes .sq-sous{width:min(220px,45%);height:12px;margin-top:10px}
+.squelettes .sq-onglets{width:min(420px,80%);height:33px;margin-bottom:22px}
+.squelettes .sq-compte{width:160px;height:var(--h);margin-bottom:28px}
+@keyframes squelette-vient{from{opacity:0}}
+@keyframes squelette{50%{opacity:.5}}
+@media (prefers-reduced-motion:reduce){.squelettes,.squelettes i{animation:none}}
 
 .f-haut{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:var(--e3)}
 .f-haut .espace{flex:1}
@@ -181,7 +295,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .texte .accroche{color:var(--nuit)}
 .texte h3{color:var(--nuit);font-size:var(--t-15);font-weight:500;padding-top:var(--e1)}
 .texte ul{margin:0;padding-left:1.1em}
-.non{color:var(--gris-onglet)}
+.non{color:var(--gris)}
 
 .rech-item{padding:var(--e2) 0}
 .rech-tete{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;width:100%;border:0;background:none;padding:0;text-align:left}
@@ -549,6 +663,7 @@ textarea.saisie{height:auto;border-radius:14px;padding:10px 14px;resize:vertical
 .cp-date{display:flex;justify-content:flex-end;min-width:104px}
 .puce-date .cp-i,.cp-nb .cp-i{color:currentColor}
 .cp-haut{display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--e2)}
+.cp-haut .retour{display:block;max-width:min(420px,100%);line-height:calc(var(--h) - 2px);overflow:hidden;text-overflow:ellipsis}
 .cp-modifier-tel,.cp-ronds{display:none}
 .cp-tete{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:var(--e2) var(--e3)}
 .cp-nom{display:flex;align-items:center;flex-wrap:wrap;gap:var(--e1) var(--e2);min-width:0}
@@ -593,8 +708,8 @@ button.cp-bien:active{transform:scale(.99)}
 .cp-notes .nf-saisie{border-radius:21px;background:var(--sable);margin-bottom:12px;transition:box-shadow .2s}
 .cp-notes .nf-saisie:focus-within{box-shadow:0 0 0 2px var(--accent)}
 .cp-notes .nf-saisie::before{content:"";position:absolute;left:16px;top:12px;width:18px;height:18px;background:var(--gris-texte);pointer-events:none;
-  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6z'/%3E%3Cpath d='M14 3v5h5M9 13h7M9 17h5'/%3E%3C/svg%3E") center/contain no-repeat;
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6z'/%3E%3Cpath d='M14 3v5h5M9 13h7M9 17h5'/%3E%3C/svg%3E") center/contain no-repeat}
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-104.0 -40 592 592'%3E%3Cpath d='M64 0C28.7 0 0 28.7 0 64v384c0 35.3 28.7 64 64 64h256c35.3 0 64-28.7 64-64V160H256c-17.7 0-32-14.3-32-32V0zm192 0v128h128zM112 256h160c8.8 0 16 7.2 16 16s-7.2 16-16 16H112c-8.8 0-16-7.2-16-16s7.2-16 16-16m0 64h160c8.8 0 16 7.2 16 16s-7.2 16-16 16H112c-8.8 0-16-7.2-16-16s7.2-16 16-16m0 64h160c8.8 0 16 7.2 16 16s-7.2 16-16 16H112c-8.8 0-16-7.2-16-16s7.2-16 16-16'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-104.0 -40 592 592'%3E%3Cpath d='M64 0C28.7 0 0 28.7 0 64v384c0 35.3 28.7 64 64 64h256c35.3 0 64-28.7 64-64V160H256c-17.7 0-32-14.3-32-32V0zm192 0v128h128zM112 256h160c8.8 0 16 7.2 16 16s-7.2 16-16 16H112c-8.8 0-16-7.2-16-16s7.2-16 16-16m0 64h160c8.8 0 16 7.2 16 16s-7.2 16-16 16H112c-8.8 0-16-7.2-16-16s7.2-16 16-16m0 64h160c8.8 0 16 7.2 16 16s-7.2 16-16 16H112c-8.8 0-16-7.2-16-16s7.2-16 16-16'/%3E%3C/svg%3E") center/contain no-repeat}
 .cp-notes .nf-compose{min-height:42px;padding:9px 16px 9px 44px}
 .cp-notes .nf-compose:focus-visible{box-shadow:none}
 .cp-notes .nf-client .nf-cartes{display:flex;flex-direction:column;gap:8px;margin:0}
@@ -616,7 +731,10 @@ button.cp-bien:active{transform:scale(.99)}
   .cp-haut{height:44px;margin:0}
   #vue.sans-barre > .cp-haut:first-child{margin-top:calc(var(--e1) + env(safe-area-inset-top,0px))}
   .cp-haut .retour,.cp-modifier-tel{display:inline-flex;align-items:center;height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--accent);font-size:17px}
+  .cp-haut .retour{display:block;flex:0 1 auto;min-width:0;line-height:44px}
   .cp-haut .retour:hover{background:none}
+  .cp-haut{gap:var(--e2)}
+  .cp-modifier-tel{display:block;flex:none;line-height:44px}
   .cp-actions{display:none}
   .cp-tete .titre-contact{font-size:34px;line-height:1.1;letter-spacing:-.01em;margin:12px 0 4px}
   .cp-ronds{display:flex;gap:var(--e1);margin:var(--e3) 0 0}
@@ -778,7 +896,7 @@ a.rangee{color:inherit;text-decoration:none}
 .m-bien.petit .m-vignette{width:48px;height:48px;border-radius:10px}
 .m-vignette .photo,.m-photo .photo{width:100%;height:100%;object-fit:cover;display:block}
 .m-bien-texte{flex:1;min-width:0}
-.m-bien-titre{display:block;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m-bien-titre{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3;overflow:hidden}
 .m-bien.petit .m-bien-titre{font-size:var(--t-13)}
 .m-point{width:8px;height:8px;flex:none;border-radius:50%;background:var(--accent);opacity:0;transition:opacity .3s}
 .m-point.allume{opacity:1}
@@ -813,9 +931,11 @@ a.rangee{color:inherit;text-decoration:none}
 .m-valide{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:var(--t-13);color:var(--gris-texte);white-space:nowrap}
 .m-valide svg{color:var(--accent)}
 .nav .m-compte{color:var(--barre-active)}
-/* Le message d'un geste qui se défait : une pilule sur une ligne, « Validé » puis Annuler (maquette MatchD). */
-.toast:has(.toast-action){display:flex;align-items:center;gap:var(--e2);padding:10px 10px 10px 20px;border-radius:99px;white-space:nowrap}
-.toast-action{height:32px;padding:0 14px;border:0;border-radius:99px;background:var(--nuit-clair);color:var(--blanc);font-size:var(--t-13)}
+/* Le message d'un geste qui se défait : une pilule, « Validé » puis Annuler (maquette MatchD). Un message long passe à la
+   ligne, son bouton reste dans la pilule. */
+.toast:has(.toast-action){display:flex;align-items:center;gap:var(--e2);max-width:min(680px,calc(100% - 32px));padding:10px 10px 10px 20px;border-radius:26px;text-align:left}
+.toast-action{flex:none;height:32px;padding:0 14px;border:0;border-radius:99px;background:var(--nuit-clair);color:var(--blanc);font-size:var(--t-13)}
+@media (max-width:1099px){.toast:has(.toast-action){padding:6px 6px 6px 20px;border-radius:28px}.toast-action{height:44px;padding:0 18px}}
 .occupe .m-valider,.occupe .m-ecarter{opacity:.55;pointer-events:none}
 .m-fini{display:flex;flex-direction:column;align-items:center;gap:var(--e2);padding-top:140px}
 .m-fini svg{color:var(--accent)}

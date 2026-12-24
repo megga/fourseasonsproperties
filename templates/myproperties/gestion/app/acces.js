@@ -25,7 +25,7 @@ function chargerAcces(force = false) {
 // La liste se relit à chaque arrivée sur la page : une entrée sur un site, un accès créé par Alix.
 const allerAvantAcces = A.aller;
 // Le lien Accès du menu ramène toujours à la liste.
-A.aller = (v) => { if (v === "acces") Object.assign(ACCES, { charge: false, ouvert: null, defile: 0 }); fermerMenuAc(); allerAvantAcces(v); };
+A.aller = (v, el) => { if (v === "acces") Object.assign(ACCES, { charge: false, ouvert: null, defile: 0 }); fermerMenuAc(); allerAvantAcces(v, el); };
 
 // Une date en secondes, en « 2026-12-13 » local, pour dateLongue et le champ date.
 const isoLocal = (t) => { const d = new Date(t * 1000), z = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
@@ -43,28 +43,12 @@ const nomDeSite = (s) => NOM_SITE[s] || s;
 // les révoqués repliés en bas. Toute la carte ouvre la personne ; le « … » donne les gestes sans l'ouvrir (une feuille
 // en bas sur iPhone). L'identifiant ne s'affiche qu'au moment de transmettre le mot de passe.
 const TELEPHONE_AC = matchMedia("(max-width:767px)");
-const svgAc = (d, t = 18) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const IC_AC = {
-  entree: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l4-4-4-4M14 12H3"/>',
-  sortie: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M16 16l4-4-4-4M20 12H9"/>',
-  cle: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M16.5 6.5l2.5 2.5M14 9l2 2"/>',
-  cadenas: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
-  infini: '<path d="M12 12c-2-2.7-3.6-4-5.5-4a4 4 0 0 0 0 8c1.9 0 3.5-1.3 5.5-4zm0 0c2 2.7 3.6 4 5.5 4a4 4 0 0 0 0-8c-1.9 0-3.5 1.3-5.5 4z"/>',
-  sablier: '<path d="M7 3h10M7 21h10M8 3v3l4 6 4-6V3M8 21v-3l4-6 4 6v3"/>',
-  masque: '<path d="M3 3l18 18M10.6 5.1A9.8 9.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.6 3.4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/>',
-  maison: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v11h14V9"/>',
-  lieu: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
-  delai: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
-  oui: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-  non: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
-  crayon: '<path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
-  poubelle: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
-  retablir: '<path d="M4 12a8 8 0 1 0 2.3-5.7L4 8.6M4 4v4.6h4.6"/>',
-  copier: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
-  droite: '<path d="m9 6 6 6-6 6"/>', bas: '<path d="m6 9 6 6 6-6"/>',
-};
-const POINTS_AC = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>';
-const icAc = (k, t) => `<span class="ac-i" aria-hidden="true">${svgAc(IC_AC[k], t)}</span>`;
+// Les icônes de la page, prises dans app/icones.js ; les deux chevrons restent en trait, comme ailleurs.
+const IC_AC = { entree: "right-to-bracket", sortie: "right-from-bracket", cle: "key", cadenas: "lock", sablier: "hourglass-half", maison: "house", lieu: "location-dot", delai: "calendar", oui: "check", non: "ban", crayon: "pen", poubelle: "trash", retablir: "rotate-left", copier: "copy" };
+const faAc = (k, t = 18) => fa(IC_AC[k], t);
+const chevronAc = (bas) => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${bas ? "m6 9 6 6 6-6" : "m9 6 6 6-6 6"}"/></svg>`;
+const POINTS_AC = fa("ellipsis", 18);
+const icAc = (k, t) => `<span class="ac-i" aria-hidden="true">${faAc(k, t)}</span>`;
 
 // L'avatar : deux initiales, et une teinte des groupes de Notes (n-t0 à n-t3) qui suit la personne, pas sa place.
 const initialesAc = (n) => String(n || "").split(/[\s-]+/).filter((m) => m && m[0] === m[0].toLocaleUpperCase("fr") && /\p{L}/u.test(m[0])).map((m) => m[0]).join("").slice(0, 2) || String(n || "?").slice(0, 1).toUpperCase();
@@ -78,11 +62,11 @@ function bientotAc(p) {
   const ce = d.getTime() / 1000;
   return p.echeance <= ce ? "Expire aujourd’hui" : p.echeance <= ce + JOUR ? "Expire demain" : "";
 }
-const puceFinieAc = (p) => `<span class="ac-etat ac-termine">${p.etat === "revoquee" ? svgAc(IC_AC.non, 14) + "Révoqué" : svgAc(IC_AC.delai, 14) + "Expiré"}</span>`;
+const puceFinieAc = (p) => `<span class="ac-etat ac-termine">${p.etat === "revoquee" ? faAc("non", 14) + "Révoqué" : faAc("delai", 14) + "Expiré"}</span>`;
 // Le seul repère d'une carte.
 function repereAc(p) {
   if (p.etat !== "active") return puceFinieAc(p);
-  return `<span class="ac-mini">${svgAc(IC_AC.entree, 14)}${p.derniere ? `<span class="num">${heure(p.derniere)}</span>` : "Jamais connecté"}</span>`;
+  return `<span class="ac-mini">${faAc("entree", 14)}${p.derniere ? `<span class="num">${heure(p.derniere)}</span>` : "Jamais connecté"}</span>`;
 }
 const carteAc = (p) => `<div class="ac-carte${p.etat === "active" ? "" : " ac-fini"}" data-id="${p.id}">
   <button type="button" class="ac-ouvrir" data-a="acces-ouvrir" data-v="${p.id}">${avatarAc(p)}<span class="ac-corps"><span class="ac-nom">${esc(p.nom)}</span>${sitesAc(p)}${repereAc(p)}</span></button>
@@ -100,7 +84,7 @@ function listeAc() {
   // Une recherche montre aussi les expirés et révoqués qui répondent, sans toucher au pli.
   const ouvert = ACCES.pli || !!ACCES.q.trim();
   return `${actifs.length ? `<div class="ac-cartes">${actifs.map(carteAc).join("")}</div>` : ""}
-    ${finis.length ? `<button type="button" class="ac-pli" data-a="acces-plier" aria-expanded="${ouvert}"${ACCES.q.trim() ? " disabled" : ""}>Expirés et révoqués<sup class="num">${finis.length}</sup>${svgAc(ouvert ? IC_AC.bas : IC_AC.droite, 14)}</button>
+    ${finis.length ? `<button type="button" class="ac-pli" data-a="acces-plier" aria-expanded="${ouvert}"${ACCES.q.trim() ? " disabled" : ""}>Expirés et révoqués<sup class="num">${finis.length}</sup>${chevronAc(ouvert)}</button>
       ${ouvert ? `<div class="ac-cartes">${finis.map(carteAc).join("")}</div>` : ""}` : ""}`;
 }
 function redessinerListeAc() {
@@ -143,8 +127,8 @@ function communsAc(d) {
 // à l'écart, en bas. Sur iPhone, Modifier passe en haut à droite et Mot de passe et Biens deviennent deux grands boutons.
 function validiteAc(p) {
   if (p.etat !== "active") return puceFinieAc(p);
-  if (bientotAc(p)) return `<span class="ac-etat ac-bientot">${svgAc(IC_AC.sablier, 14)}${bientotAc(p)}${heureDeFin(p.echeance)}</span>`;
-  return p.type === "permanent" ? `<span>${icAc("infini")}Permanent</span>` : `<span>${icAc("delai")}${echeanceTexte(p)}</span>`;
+  if (bientotAc(p)) return `<span class="ac-etat ac-bientot">${faAc("sablier", 14)}${bientotAc(p)}${heureDeFin(p.echeance)}</span>`;
+  return p.type === "permanent" ? `<span>${icAc("delai")}Permanent</span>` : `<span>${icAc("delai")}${echeanceTexte(p)}</span>`;
 }
 function connexionsAc(p) {
   if (!p.connexions) return `<section class="ac-bloc"><h2>Connexions</h2><p class="ac-resume">Jamais connecté</p></section>`;
@@ -154,13 +138,13 @@ function connexionsAc(p) {
     ${p.sept !== p.connexions ? `<p class="ac-resume">${pluriel(p.sept, "connexion", "connexions")} ces 7 derniers jours</p>` : ""}
     <div class="ac-hist">${p.recentes.map(([t, s]) => `<div class="ac-h">${icAc("entree", 16)}<span class="num">${jour(t)}</span><span class="h num">${h(t)}</span><span>${esc(nomDeSite(s))}</span></div>`).join("")}</div></section>`;
 }
-const REGLE_AC = { ouvert: ["oui", "Ouvert"], cadenas: ["cadenas", "Carte avec cadenas"], masquee: ["masque", "Carte masquée"] };
+const REGLE_AC = { ouvert: ["oui", "Ouvert"], cadenas: ["cadenas", "Carte avec cadenas"], masquee: ["non", "Carte masquée"] };
 function biensAc(p) {
   if (!p.biens) return "";
   const l = biensDeLAcces(p);
   return `<section class="ac-bloc"><h2>Biens</h2><p class="ac-resume">${esc(ouvertsTexte(p))}</p><div class="ac-biens">${l.map((b) => {
     const r = regleDe(p.biens, b.slug), k = r === "ouvert" ? "ouvert" : r.carte;
-    return `<div class="ac-bien${k === "ouvert" ? "" : " ac-bloque"}"><span class="ac-bien-photo">${photo(vignette(b))}</span><span class="ac-bien-texte"><span class="ac-bien-t">${esc(b.titre)}</span><span class="ac-regle">${svgAc(IC_AC[REGLE_AC[k][0]], 16)}${REGLE_AC[k][1]}</span></span></div>`;
+    return `<div class="ac-bien${k === "ouvert" ? "" : " ac-bloque"}"><span class="ac-bien-photo">${photo(vignette(b))}</span><span class="ac-bien-texte"><span class="ac-bien-t">${esc(b.titre)}</span><span class="ac-regle">${faAc(REGLE_AC[k][0], 16)}${REGLE_AC[k][1]}</span></span></div>`;
   }).join("")}</div></section>`;
 }
 function vuePersonneAc(p) {
@@ -184,7 +168,7 @@ TELEPHONE_AC.addEventListener?.("change", () => { if (S.vue === "acces" && ACCES
 // révoqué. Un expiré a les gestes d'un actif. Échap et un clic dehors le ferment. Sur iPhone, une feuille en bas.
 const gestesAc = (p) => p.etat === "revoquee" ? [[["acces-retablir", "retablir", "Rétablir"]], [["acces-effacer", "poubelle", "Supprimer", true]]]
   : [[["acces-voir", "cle", "Mot de passe"], ["acces-biens", "maison", "Biens"], ["acces-form", "crayon", "Modifier"]], [...(p.etat === "active" ? [["acces-fermer-sessions", "sortie", "Fermer les sessions"]] : []), ["acces-revoquer", "non", "Révoquer"], ["acces-effacer", "poubelle", "Supprimer", true]]];
-const gestesHtmlAc = (p, cls) => gestesAc(p).map((g) => `<div class="${cls}-groupe"${cls === "ac-menu" ? ' role="group"' : ""}>${g.map(([a, i, l, rouge]) => `<button type="button"${cls === "ac-menu" ? ' role="menuitem" tabindex="-1"' : ""} class="${cls}-l${rouge ? " rouge" : ""}" data-a="acces-geste" data-k="${a}" data-v="${p.id}">${svgAc(IC_AC[i])}${l}</button>`).join("")}</div>`).join("");
+const gestesHtmlAc = (p, cls) => gestesAc(p).map((g) => `<div class="${cls}-groupe"${cls === "ac-menu" ? ' role="group"' : ""}>${g.map(([a, i, l, rouge]) => `<button type="button"${cls === "ac-menu" ? ' role="menuitem" tabindex="-1"' : ""} class="${cls}-l${rouge ? " rouge" : ""}" data-a="acces-geste" data-k="${a}" data-v="${p.id}">${faAc(i)}${l}</button>`).join("")}</div>`).join("");
 function fermerMenuAc(rendreFocus) {
   const m = ACCES.menu;
   if (!m) return;
@@ -275,19 +259,19 @@ function fenetreAccesForm(p) {
   const f = ACCES.form;
   // 24 h et 7 jours : la fin calculée s'écrit sous la durée.
   const t = ["24h", "7j"].includes(f.duree) ? echeanceChoisie(f) : null;
-  const fin = t ? `<span class="ac-fin" role="status">${svgAc(IC_AC.delai, 16)}Jusqu’au ${dateLongue(isoLocal(t))}${heureDeFin(t)}</span>` : "";
+  const fin = t ? `<span class="ac-fin" role="status">${faAc("delai", 16)}Jusqu’au ${dateLongue(isoLocal(t))}${heureDeFin(t)}</span>` : "";
   const dates = f.duree === "date" ? `<div class="champ c2"><label for="p-echeance">Expire le</label><input class="saisie" type="date" id="p-echeance" value="${esc(f.echeance)}" min="${isoLocal(Date.now() / 1000 + JOUR)}"></div>` : "";
   // L'identifiant a son champ : plus de sous-titre qui le répète. Sur téléphone, Prénom et Nom côte à côte : la fenêtre
   // reste au-dessus de la barre du bas.
   fenetre({ titre: p ? "Modifier l’accès" : "Nouvel accès", cls: "fenetre-acces",
     corps: `${champP("p-prenom", "Prénom", f.prenom, "c2 duo")}${champP("p-nom", "Nom", f.nom, "c2 duo")}${champP("p-identifiant", "Identifiant", f.identifiant, "c4")}
       ${p ? "" : `<div class="champ c4"><label for="p-mdp">Mot de passe</label>${champMdpAc(f.mdp)}</div>`}
-      <div class="champ c4"><span class="lab">Sites</span><div class="choix-groupe ac-coches">${SITES.map(([s, n]) => `<button type="button" data-a="acces-site" data-v="${s}" aria-pressed="${f.sites.includes(s)}">${svgAc(IC_AC.oui, 16)}${n}</button>`).join("")}</div></div>
+      <div class="champ c4"><span class="lab">Sites</span><div class="choix-groupe ac-coches">${SITES.map(([s, n]) => `<button type="button" data-a="acces-site" data-v="${s}" aria-pressed="${f.sites.includes(s)}">${faAc("oui", 16)}${n}</button>`).join("")}</div></div>
       <div class="champ c4"><span class="lab">Durée</span><div class="choix-groupe">${DUREES.map(([k, l]) => `<button type="button" data-a="acces-duree" data-v="${k}" aria-pressed="${f.duree === k}">${l}</button>`).join("")}</div>${fin}</div>${dates}`,
     pied: `<span class="manque au-dessus" id="manque" role="status"></span>${btnAnnuler}<button type="button" class="btn" data-a="acces-ok" data-v="${p ? p.id : ""}">${p ? "Enregistrer" : "Créer"}</button>` });
 }
 // Le mot de passe d'un accès, avec « Générer » dans le champ.
-const champMdpAc = (v) => `<div class="ac-mdp"><input class="saisie" id="p-mdp" value="${esc(v)}" spellcheck="false" autocomplete="off"><button type="button" class="ac-copier-mdp" data-a="acces-copier-mdp" aria-label="Copier le mot de passe">${svgAc(IC_AC.copier, 16)}</button><button type="button" class="ac-generer" data-a="acces-generer">Générer</button></div>`;
+const champMdpAc = (v) => `<div class="ac-mdp"><input class="saisie" id="p-mdp" value="${esc(v)}" spellcheck="false" autocomplete="off"><button type="button" class="ac-copier-mdp" data-a="acces-copier-mdp" aria-label="Copier le mot de passe">${faAc("copier", 16)}</button><button type="button" class="ac-generer" data-a="acces-generer">Générer</button></div>`;
 // Ce qu'on a saisi reste quand la fenêtre se redessine (un site, la durée).
 function garderSaisie() {
   const f = ACCES.form, val = (id) => ($("#" + id) ? $("#" + id).value : null);

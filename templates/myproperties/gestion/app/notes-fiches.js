@@ -127,7 +127,7 @@
       alix ? `<span class="nf-puce nf-alix">${o.IC.coche(11)}<span>Alix</span></span>` : "",
       `<span class="nf-date">${esc(dateCarte(n))}</span>`,
     ].join("");
-    const epingle = n.epinglee_le ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="Épinglée">${o.P_EPINGLE.replace('<path d="M12 17v5"/>', '<path d="M12 17v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>')}</svg>` : "";
+    const epingle = n.epinglee_le ? fa("thumbtack", 15, 'role="img" aria-label="Épinglée"') : "";
     const titre = esc(d.titre || "Sans titre"), id = esc(n.id), ouvert = P.menu === n.id;
     const bouton = `<button type="button" class="nf-carte${P.neuves.has(n.id) && Date.now() - o.ts(n.modifie_le) < 2000 ? " nf-neuve" : ""}" data-a="nf-ouvrir" data-v="${id}" aria-label="Ouvrir ${titre}">
       <span class="nf-tete"><span class="nf-titre">${titre}</span>${epingle}</span>
@@ -135,7 +135,7 @@
       <span class="nf-pied">${pied}</span></button>`;
     if (!client) return bouton;
     return `<div class="nf-c">${bouton}
-      <button type="button" class="nf-plus${ouvert ? " ouvert" : ""}" data-a="nf-menu" data-v="${id}" aria-label="Actions de ${titre}" aria-haspopup="menu" aria-expanded="${ouvert}"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+      <button type="button" class="nf-plus${ouvert ? " ouvert" : ""}" data-a="nf-menu" data-v="${id}" aria-label="Actions de ${titre}" aria-haspopup="menu" aria-expanded="${ouvert}">${fa("ellipsis", 18)}</button>
       ${ouvert ? `<div class="nf-menu" role="menu" aria-label="Actions">
         <button type="button" class="nf-item" role="menuitem" data-a="nf-epingler" data-v="${id}">${n.epinglee_le ? "Désépingler" : "Épingler"}</button>
         <button type="button" class="nf-item" role="menuitem" data-a="nf-rappel" data-v="${id}">Rappel</button>

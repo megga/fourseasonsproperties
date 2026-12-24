@@ -17,7 +17,7 @@
 //                   (elle ne se lit plus comme une tâche en cours) ;
 //   à venir         le jour choisi (envois.rappel), sinon quatre jours après l'envoi, à 9 h : la note porte ce rappel ;
 //   passée          l'heure est passée : rien ne bouge (Alix envoie, ou l'a fait) et rien ne se crée.
-// Module envois éteint, notes allumé : rien ne se crée ni ne se déplace, mais une relance qui n'a plus lieu d'être part
+// Module envois éteint, ou fermé au compte de la recherche (envois-comptes.mjs), notes allumé : rien ne se crée ni ne se déplace, mais une relance qui n'a plus lieu d'être part
 // toujours à la corbeille. Une relance perdue (panne, module allumé après coup) se rattrape à la lecture des clients
 // (rattraper), après la réponse, quelques recherches à la fois, jamais pour une heure passée.
 //
@@ -28,6 +28,7 @@
 
 import { Conflit, baseNotes, corbeille, creer, lireLigne, nouvelId, reglerRappel } from "./notes-d1.mjs";
 import { signalerNote } from "./notes.mjs";
+import { relancesOuvertes } from "./envois-comptes.mjs";
 import { lierNoteEnvoi, lireEnvoi, rechercheDesRelances, recherchesARattraper } from "./recherches-d1.mjs";
 
 export const AUTEUR_RELANCE = "envois";
@@ -147,19 +148,19 @@ async function aligner(dbN, base, r, e, voulu, poser, titreDe, signales) {
 }
 
 /**
- * Met les relances d'une recherche dans l'état voulu (voir en tête). Seulement avec le module notes ; sans le module
- * envois, retire seulement. Ne lève jamais : une panne laisse une ligne au journal, et le rattrapage repassera.
+ * Met les relances d'une recherche dans l'état voulu (voir en tête). Seulement avec le module notes ; envois
+ * éteint ou fermé au compte de la recherche, retire seulement. Ne lève jamais : une panne laisse une ligne au journal, et le rattrapage repassera.
  * `titreDe(slug)` : le titre d'un bien (vide s'il n'est pas connu).
  */
 export async function synchroniser(env, config, base, id, { titreDe = () => "", attendre = () => {} } = {}) {
   if (!config.modules.has("notes")) return;
-  const poser = config.modules.has("envois"), signales = new Set();
+  const signales = new Set();
   try {
     const dbN = await baseNotes(env);
     for (let tour = 0; tour < 3; tour++) {
       const r = await rechercheDesRelances(base, id);
       if (!r) break;
-      const voulu = relancesVoulues(r);
+      const voulu = relancesVoulues(r), poser = relancesOuvertes(config, r.courtier);
       let ecrit = false;
       for (const e of r.envois) if (await aligner(dbN, base, r, e, voulu.get(e.id), poser, titreDe, signales)) ecrit = true;
       if (!ecrit) break;
@@ -190,13 +191,15 @@ export async function annulerRelances(env, config, courtier, envois, attendre = 
   if (signal) attendre(signalerNote(env, signal));
 }
 
-/** Le rattrapage des relances perdues d'un compte (null : tous, pour l'admin), après la réponse. */
+/** Le rattrapage des relances perdues d'un compte (null : tous ceux de la liste, pour l'admin), après la réponse. */
 export async function rattraper(env, config, base, courtier, options = {}) {
   if (!config.modules.has("envois") || !config.modules.has("notes")) return;
   try {
     const jour = aujourdhui();
-    for (const id of await recherchesARattraper(base, courtier, jourPlus(jour, -JOURS_SANS_NOUVELLES), jour, RATTRAPAGE)) {
-      await synchroniser(env, config, base, id, options);
+    for (const c of courtier === null ? config.comptesEnvois || [] : [courtier]) {
+      for (const id of await recherchesARattraper(base, c, jourPlus(jour, -JOURS_SANS_NOUVELLES), jour, RATTRAPAGE)) {
+        await synchroniser(env, config, base, id, options);
+      }
     }
   } catch (err) {
     console.error("rattrapage des relances", err.message);

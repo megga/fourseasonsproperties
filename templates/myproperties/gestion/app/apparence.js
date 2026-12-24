@@ -7,8 +7,8 @@ window.Apparence = window.Apparence || {};
    (porte, verrou, generer, copier-mdp, mdp.*) : actions.js les fait comme avant, puis rappelle fenetreReglages(). ─── */
 const AP_MODES = [["clair", "Clair"], ["sombre", "Sombre"], ["appareil", "Appareil"]];
 const AP_TEINTES = [["bleu", "Bleu"], ["bordeaux", "Bordeaux"], ["sapin", "Sapin"], ["bronze", "Bronze"], ["prune", "Prune"]];
-const AP_COPIER = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><rect x="6.2" y="6.2" width="8.6" height="8.6" rx="2"/><path d="M11.8 6.2V5a1.8 1.8 0 0 0-1.8-1.8H5A1.8 1.8 0 0 0 3.2 5v5A1.8 1.8 0 0 0 5 11.8h1.2"/></svg>';
-const AP_COCHE = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.4l3.2 3.2L14 5.6"/></svg>';
+const AP_COPIER = fa("copy", 18);
+const AP_COCHE = fa("check", 18);
 const AP_FLECHE = '<svg class="r-fleche" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5l5.5 5.5-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 // Les accordéons ouverts restent ouverts quand un geste redessine la fenêtre ; tout se replie à la fermeture.
 const AP_PLIS = new Set();
@@ -196,7 +196,7 @@ function apRetourner(mode) {
    PARAM, LISTES, enregistrerParametre) : seul le dessin change. Une grille pour toutes les parties : le libellé en 15 px,
    une colonne de commandes de 320 px, des commandes de 48 px, Oui et Non en deux boutons. Cinq parties en blocs titrés :
    Ses réponses, Ce qu'elle fait seule, Les partenaires, Le suivi, Sa mémoire. ─── */
-const PA_CORBEILLE = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5h11M7.2 5V3.6h3.6V5M5 5l.7 9.2a1 1 0 0 0 1 .9h4.6a1 1 0 0 0 1-.9L13 5"/></svg>';
+const PA_CORBEILLE = fa("trash", 18);
 const PA_ACCES = [["tous", "Tous les biens"], ["sans", "Sans les biens hors marché"], ["bloque", "Bloqué"]];
 // Ce que montre chaque partie repensée : des blocs [titre, clés], ou la grille des gestes.
 const PA_BLOCS = {
@@ -264,13 +264,15 @@ function paMemoire() {
 // Les Paramètres repensés remplacent ceux de app/parametres.js, seulement si le module alix les a chargés.
 const paVue = function () {
   if (!REGLAGES.admin) return `<h1 class="titre-page"><em>Paramètres</em></h1><div class="vide">Réservé à l’administrateur de l’agence.</div>`;
-  const i = S.partie || 0, [titre, l] = PARAMETRES[i];
-  const corps = PA_BLOCS[titre] ? paTitre(titre) + PA_BLOCS[titre].map(([t, ks]) => paBloc(t, ks.map(paReglage).join(""))).join("")
+  const parties = partiesReliees(), i = parties[S.partie] ? S.partie : 0, [titre, l] = parties[i];
+  // Des intertitres seulement pour grouper : un seul réglage par bloc, et ils répéteraient son nom.
+  const blocs = (PA_BLOCS[titre] || []).map(([t, ks]) => [t, ks.filter((k) => l.some(([x]) => x === k))]);
+  const corps = blocs.some(([, ks]) => ks.length > 1) ? paTitre(titre) + blocs.filter(([, ks]) => ks.length).map(([t, ks]) => paBloc(t, ks.map(paReglage).join(""))).join("")
     : titre === "Ce qu’elle fait seule" ? paGestes() : titre === "Les partenaires" ? paPartenaires() : titre === "Sa mémoire" ? paMemoire()
     : paTitre(titre) + l.map(([k]) => paReglage(k)).join("");
   return `<h1 class="titre-page"><em>Paramètres</em></h1>
   <div class="parametres pa">
-    <nav class="menu-parametres" aria-label="Parties des paramètres">${PARAMETRES.map(([t], k) => `<button type="button" data-a="partie" data-v="${k}"${k === i ? ' aria-current="page"' : ""}>${t}</button>`).join("")}</nav>
+    <nav class="menu-parametres" aria-label="Parties des paramètres">${parties.map(([t], k) => `<button type="button" data-a="partie" data-v="${k}"${k === i ? ' aria-current="page"' : ""}>${t}</button>`).join("")}</nav>
     <section>${corps}</section>
   </div>`;
 };

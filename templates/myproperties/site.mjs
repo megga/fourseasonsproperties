@@ -32,6 +32,7 @@ export const CLIENT = {
     "contacts",
     "match",
     "notes",
+    "envois",
     "dictee",
     "fiche-pdf",
     "alix",

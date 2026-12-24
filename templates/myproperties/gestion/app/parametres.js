@@ -70,7 +70,8 @@ const PARAM = { vocal: "oui", ecrit: "liens", langue: "auto", longueur: "normale
   recherche: "direct", demandes: "direct", bonjour: "08:00", veille: "non", memoire: "oui", visiteurs: "oui", calme: "non",
   accueil: "Bonjour, je suis Alix, l'assistante de Greg. Nous vous accompagnons dans vos projets d'achat, de location et de vente de biens de prestige à Genève, Dubaï, Marbella ainsi que dans les Alpes suisses et françaises.\n\nJe serais ravie de vous présenter une sélection de propriétés correspondant à vos attentes ou de vous mettre directement en relation avec Greg pour un échange personnalisé.\n\nSouhaitez-vous acheter, louer ou vendre un bien ?" };
 // Les paramètres reliés à Alix (gestion/alix-reglages.mjs, lus par Alix avant chaque réponse) : la clé du serveur, la
-// valeur envoyée, la valeur affichée. Les autres attendent leur code chez Alix (PAS_ENCORE).
+// valeur envoyée, la valeur affichée. Les autres attendent leur code chez Alix : la page ne les montre pas (revue du
+// 23.12.2026), un réglage ajouté ici y paraît.
 const RELIES = {
   humeur: ["humeur", (v) => (v === "oui" ? "complice" : "aucune"), (x) => (x === "aucune" ? "non" : "oui")],
   reactions: ["reactions", (v) => v === "oui", (x) => (x ? "oui" : "non")],
@@ -82,6 +83,7 @@ const RELIES = {
   bonjour: ["bonjour", (v) => (v === "non" ? null : v), (x) => (x == null ? "non" : x)],
   accueil: ["accueil", (v) => v, (x) => x.fr],
 };
+function partiesReliees() { return PARAMETRES.map(([t, l]) => [t, l.filter(([k]) => RELIES[k])]).filter(([, l]) => l.length); }
 // Les réglages déjà posés par Greg remplacent les valeurs de la version en service.
 function lireParametres(reglages) {
   for (const [k, [cle, , depuis]] of Object.entries(RELIES)) if (reglages && cle in reglages) PARAM[k] = depuis(reglages[cle]);
@@ -92,22 +94,24 @@ function enregistrerParametre(k, v) {
   const [cle, vers] = RELIES[k];
   agir(() => API.reglerAlix({ [cle]: vers(v) }), (r) => { lireParametres(r.reglages); toast("Enregistré. Alix l’applique dès son prochain message."); });
 }
+// Un numéro des listes, lisible pour les comptes du panneau d'Alix (lot 6, décision 4) ; tel qu'il est rangé pour les autres.
+const telVu = (t) => (allume("alix-panneau") ? telephone(t) || t : t);
 function vueParametres() {
   if (!REGLAGES.admin) return `<h1 class="titre-page"><em>Paramètres</em></h1><div class="vide">Réservé à l’administrateur de l’agence.</div>`;
   const ajout = (k) => LISTE_INFO[k][1] ? `<button type="button" class="btn btn-blanc ajout-liste" data-a="liste-ajouter" data-k="${k}">${LISTE_INFO[k][1]}</button>` : "";
   const ligne = ([k, label, choix]) => choix === "texte"
     ? `<div class="param param-large"><label for="p-${k}">${label}</label><textarea class="saisie" id="p-${k}" data-c="p.${k}" rows="6">${esc(PARAM[k])}</textarea></div>`
     : choix === "liste"
-    ? `<div class="param param-large"><span class="lab-param">${label}</span><div class="liste-param">${LISTES[k].length ? LISTES[k].map((x, i) => `<div class="element"><span>${typeof x === "string" ? esc(x) : `${esc(x.nom)}${x.tel ? `<span class="sous" style="display:inline;margin-left:var(--e2)">${esc(x.tel)}</span>` : ""}`}</span><button type="button" class="lien lien-rouge" data-a="liste-retirer" data-k="${k}" data-v="${i}">${LISTE_INFO[k][0]}</button></div>`).join("") : `<span class="non">${LISTE_INFO[k][3]}</span>`}${ajout(k)}</div></div>`
+    ? `<div class="param param-large"><span class="lab-param">${label}</span><div class="liste-param">${LISTES[k].length ? LISTES[k].map((x, i) => `<div class="element"><span>${typeof x === "string" ? esc(x) : `${esc(x.nom)}${x.tel ? `<span class="sous" style="display:inline;margin-left:var(--e2)">${esc(telVu(x.tel))}</span>` : ""}`}</span><button type="button" class="lien lien-rouge" data-a="liste-retirer" data-k="${k}" data-v="${i}">${LISTE_INFO[k][0]}</button></div>`).join("") : `<span class="non">${LISTE_INFO[k][3]}</span>`}${ajout(k)}</div></div>`
     : choix === "partenaires"
-    ? `<div class="param param-large"><span class="lab-param">${label}</span><div class="liste-param">${LISTES.partenaires.map((x, i) => `<div class="element"><span>${esc(x.nom)}${x.agence ? `, ${esc(x.agence)}` : ""}${x.tel ? `<span class="sous">${esc(x.tel)}</span>` : ""}</span><select class="saisie" id="part-${i}" data-c="part.${i}" aria-label="Accès de ${esc(x.nom)}">${options(x.acces, [["tous", "Tous les biens"], ["sans", "Sans les biens hors marché"], ["bloque", "Bloqué"]])}</select><button type="button" class="lien lien-rouge" data-a="liste-retirer" data-k="partenaires" data-v="${i}">Retirer</button></div>`).join("")}${ajout("partenaires")}</div></div>`
+    ? `<div class="param param-large"><span class="lab-param">${label}</span><div class="liste-param">${LISTES.partenaires.map((x, i) => `<div class="element"><span>${esc(x.nom)}${x.agence ? `, ${esc(x.agence)}` : ""}${x.tel ? `<span class="sous">${esc(telVu(x.tel))}</span>` : ""}</span><select class="saisie" id="part-${i}" data-c="part.${i}" aria-label="Accès de ${esc(x.nom)}">${options(x.acces, [["tous", "Tous les biens"], ["sans", "Sans les biens hors marché"], ["bloque", "Bloqué"]])}</select><button type="button" class="lien lien-rouge" data-a="liste-retirer" data-k="partenaires" data-v="${i}">Retirer</button></div>`).join("")}${ajout("partenaires")}</div></div>`
     : `<div class="param"><label for="${choix === "bascule" ? "" : "p-" + k}">${label}</label>${choix === "bascule"
     ? `<div class="choix-groupe petit" role="group" aria-label="${label}">${[["oui", "Oui"], ["non", "Non"]].map(([v, l]) => `<button type="button" data-a="param" data-k="${k}" data-v="${v}" aria-pressed="${PARAM[k] === v}">${l}</button>`).join("")}</div>`
     : `<select class="saisie" id="p-${k}" data-c="p.${k}">${options(PARAM[k], choix)}</select>`}</div>`;
-  const i = S.partie || 0, [titre, l] = PARAMETRES[i];
+  const parties = partiesReliees(), i = parties[S.partie] ? S.partie : 0, [titre, l] = parties[i];
   return `<h1 class="titre-page"><em>Paramètres</em></h1>
   <div class="parametres">
-    <nav class="menu-parametres" aria-label="Parties des paramètres">${PARAMETRES.map(([t], k) => `<button type="button" data-a="partie" data-v="${k}"${k === i ? ' aria-current="page"' : ""}>${t}</button>`).join("")}</nav>
+    <nav class="menu-parametres" aria-label="Parties des paramètres">${parties.map(([t], k) => `<button type="button" data-a="partie" data-v="${k}"${k === i ? ' aria-current="page"' : ""}>${t}</button>`).join("")}</nav>
     <section><h2 class="grand">${titre}</h2>${l.map(ligne).join("")}</section>
   </div>`;
 }

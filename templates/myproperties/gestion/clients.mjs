@@ -77,6 +77,7 @@ import { TYPES_DOCUMENT } from "./annonces.mjs";
 import { FAMILLES, chiffresPrix, detailNombre, ecartBien, plat } from "./vitrine.mjs";
 import { base, compter, creer, ecartees, compterEnvois, envoisDeLaRecherche, etatCorrespondances, lireEnvoi, lireUne, lister, marquerCorrespondances, noterEnvoi, noterRetour, reglerRappelEnvoi, remplacer, retirerEnvoi, supprimer } from "./recherches-d1.mjs";
 import { annulerRelances, rattraper, synchroniser } from "./envois.mjs";
+import { oublierTraces } from "./alix-traces.mjs";
 import { MAX_TEXTE, baseNotes, corbeille as corbeilleNote, creer as creerNote, detacher, ecrireFiche, nouvelId as nouvelIdNote } from "./notes-d1.mjs";
 
 export const CLE_CLIENTS = "acces/clients.json";
@@ -85,7 +86,7 @@ const MAX_ENVOIS = 200; // par recherche
 const TROP_D_ENVOIS = `${MAX_ENVOIS} envois au plus pour ce client : retirez-en.`;
 const MAX_REFERENCE = 160;
 const COURTIER_PAR_DEFAUT = "gregory-lyonnet"; // une recherche reprise sans courtier revient à Greg
-const MAX_BIENS = 20;
+const MAX_BIENS = 20; // ceux qu'Alix lit pour une recherche
 // Match ne montre que les recherches en cours : un contact conclu ou suspendu ne cherche plus.
 const CHERCHE_ENCORE = new Set(["active", "en-attente"]);
 const MAX_PAIRES = 500; // par geste de Match
@@ -200,6 +201,7 @@ const date = (v) => {
 };
 const mots = (v, n, max) => [...new Set((Array.isArray(v) ? v : String(v || "").split(",")).map((x) => texte(x, max)).filter(Boolean))].slice(0, n);
 
+export const CIVILITES = ["madame", "monsieur"];
 /** Le client d'une recherche : ses coordonnées, s'il est en contact direct, sinon qui l'a envoyé. */
 function clientDe(brut) {
   const o = brut && typeof brut === "object" ? brut : {};
@@ -207,6 +209,7 @@ function clientDe(brut) {
   c.prenom = texte(o.prenom, 80);
   c.direct = ouiNon(o.direct);
   c.apporteur = c.direct === true ? "" : texte(o.apporteur, 160);
+  if (CIVILITES.includes(o.civilite)) c.civilite = o.civilite;
   return { c, erreurs };
 }
 
@@ -291,7 +294,10 @@ export function recherche(avant, corps, session) {
   const erreurs = [];
   const r = avant ? structuredClone(avant) : { id: nouvelId(), courtier: session.courtier, cree: new Date().toISOString(), notes: "" };
   if (!avant || "client" in corps) {
-    const { c, erreurs: e } = clientDe({ ...(avant?.client || {}), ...(corps.client || {}) });
+    const recu = { ...(corps.client || {}) };
+    // La civilité : null la retire ; une valeur inconnue, ou venue d'Alix, qui ne la voit pas, ne change rien.
+    if ("civilite" in recu && (session.via === "alix" || (recu.civilite !== null && !CIVILITES.includes(recu.civilite)))) delete recu.civilite;
+    const { c, erreurs: e } = clientDe({ ...(avant?.client || {}), ...recu });
     r.client = c;
     erreurs.push(...e);
   }
@@ -432,11 +438,18 @@ export function baseDesRecherches(env) {
 }
 
 // Une recherche lue, avec ce que la correspondance tire de ses listes (piscine, vue, mitoyen).
-const pret = (r) => ({ ...r, criteres: criteresDe(r.criteres).c });
+const prete = (r) => ({ ...r, criteres: criteresDe(r.criteres).c });
+// La même pour une session. Jusqu'à la mise en service du panneau, Alix ne voit pas la civilité (décision de Julien,
+// 19.12.2026) : la condition est à retirer ce jour-là, avec l'essai civilite_cachee_a_alix.
+function pretePour(session, r) {
+  const p = prete(r);
+  if (session.via === "alix" && p.client?.civilite) { const { civilite, ...client } = p.client; p.client = client; }
+  return p;
+}
 
 /** Les recherches visibles à la session, comme GET /clients : un courtier les siennes, un admin toutes. */
 export async function recherchesVisibles(env, session) {
-  return (await lister(await baseDesRecherches(env), session.role === "admin" ? null : session.courtier)).map(pret);
+  return (await lister(await baseDesRecherches(env), session.role === "admin" ? null : session.courtier)).map((r) => pretePour(session, r));
 }
 
 // ─── Les routes ─────────────────────────────────────────────────
@@ -470,6 +483,7 @@ export async function clientsRoute(request, env, route, config, session, github,
 
 async function routes(request, env, route, config, session, github, attendre = () => {}) {
   const methode = request.method;
+  const pret = (r) => pretePour(session, r);
   // Les notes d'un contact et les recherches d'un bien : seulement si leur module est allumé (gestion/modules.mjs,
   // décisions 11b.6 et T4).
   const avecNotes = config.modules.has("notes");
@@ -479,9 +493,12 @@ async function routes(request, env, route, config, session, github, attendre = (
   const db = () => baseDesRecherches(env);
   const lesMiennes = () => recherchesVisibles(env, session);
   // Les biens d'une recherche, sans ceux que Greg a écartés pour elle dans Match (Greg, 21.12.2026). `ecartes` : déjà lus.
+  // `tousLesBiens` pour la page du client (revue du 23.12.2026 : elle s'arrêtait à vingt) ; `biens`, les vingt premiers,
+  // pour Alix, qui annonce à Greg ce qui s'y ajoute (packs/immobilier/recherches.py) : l'allonger lui ferait tout annoncer.
   const avecBiens = async (r, donnees, ecartes) => {
     const e = ecartes || await ecartees(await db(), [r.id]);
-    return { ...r, biens: repond(r) ? biensPour(donnees, r.criteres).filter((a) => !e.has(r.id + " " + a.slug)).slice(0, MAX_BIENS).map((a) => a.slug) : [] };
+    const tous = repond(r) ? biensPour(donnees, r.criteres).filter((a) => !e.has(r.id + " " + a.slug)).map((a) => a.slug) : [];
+    return { ...r, biens: tous.slice(0, MAX_BIENS), tousLesBiens: tous };
   };
   // Les envois (module envois) : leurs relances suivent chaque écriture (gestion/envois.mjs). Sans le module, un
   // rappel reçu est ignoré, et une relance déjà posée peut seulement partir.
@@ -671,6 +688,8 @@ async function routes(request, env, route, config, session, github, attendre = (
       // une note épinglée sans client ne dirait plus de qui elle parle.
       if (avecNotes) await baseNotes(env).then((dbn) => corbeilleNote(dbn, "f" + id, avant.courtier, true, new Date().toISOString()))
         .catch((e) => console.error("note de la fiche à la corbeille", id, e.message));
+      // Son Suivi (gestion/alix-traces.mjs) aussi ; module éteint, sa table ne se crée pas.
+      if (config.modules.has("alix-panneau")) await oublierTraces(env, id).catch((e) => console.error("traces effacées", id, e.message));
       return json({ supprimee: id, client: avant.client?.nom || "" });
     }
     return json({ erreur: "Introuvable." }, 404);

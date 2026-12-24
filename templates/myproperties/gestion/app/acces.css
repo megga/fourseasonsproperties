@@ -162,3 +162,13 @@
   .ac-p-tel .ac-gestes{margin-top:32px}
   .ac-geste-bas{min-height:44px}
 }
+
+/* Sous l'encoche de l'iPhone, comme les autres pages ; avec Alix, son bouton (44 px, en haut à droite) garde sa place :
+   Nouveau et Modifier passent à sa gauche, à la même hauteur (app/alix.css le fait pour les autres pages). */
+@media (max-width:767px){
+  #vue.sans-barre>.ac:first-child{margin-top:env(safe-area-inset-top,0px)}
+  #vue.sans-barre>.ac-p:first-child{margin-top:calc(var(--e1) + env(safe-area-inset-top,0px))}
+  body.ax-actif #vue.sans-barre>:is(.ac,.ac-p):first-child{margin-top:calc(var(--e2) + env(safe-area-inset-top,0px))}
+  body.ax-actif .ac-tete .ac-nouveau{margin-right:60px}
+  body.ax-actif .ac-haut{padding-right:60px}
+}

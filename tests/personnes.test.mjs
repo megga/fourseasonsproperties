@@ -692,6 +692,9 @@ oublierCompteurs();
 for (let i = 0; i < 5; i++) await entrer({ identifiant: "genere", pass: "faux-mot-de-passe" }, site, "198.51.100.130");
 cas("D1 injoignable : le repli compte, la paire se ferme", (await entrer({ identifiant: "genere", pass: mdpGenere }, site, "198.51.100.130")).status === 429);
 cas("et la porte reste ouverte aux autres", (await entrer({ identifiant: "genere", pass: mdpGenere }, site, "198.51.100.131")).status === 303);
+// Les biens, eux, se ferment : leurs mots de passe sont courts, jamais sans plafond commun (gestion/essais.mjs).
+cas("D1 injoignable : la porte des biens se ferme, même au bon mot de passe",
+  (await entrer({ pass: MDP_BIEN, path: `/property/${BIEN_ESSAI.slug}` }, site, "198.51.100.132")).status === 429);
 COMPTEURS = D1;
 oublierCompteurs();
 oublierEssais();
@@ -709,16 +712,38 @@ await entrer({ identifiant: "genere", pass: mdpGenere }, site, "2001:db8:1:4::1"
 cas("sans échecs, pas de ralentissement", performance.now() - vite < 550);
 oublierEssais();
 // Les essais sur les biens (gestion/essais.mjs).
-await R2.poser("acces/biens-essais.json", new TextEncoder().encode("{abîmé"));
-await entrer({ pass: "Faux-0000", path: `/property/${BIEN_ESSAI.slug}` }, site, "198.51.100.90");
-cas("le compteur des biens abîmé est remplacé au premier échec",
-  (() => { try { return JSON.parse(texteR2("acces/biens-essais.json")).echecs === 1; } catch { return false; } })());
-intercepte = (genre, cle) => (cle === "acces/biens-essais.json" ? "panne" : undefined);
-cas("injoignable, la porte des biens se ferme", (await entrer({ pass: MDP_BIEN, path: `/property/${BIEN_ESSAI.slug}` }, site, "198.51.100.91")).status === 429);
-intercepte = () => undefined;
-cas("rétabli, le bon mot de passe du bien ouvre", (await entrer({ pass: MDP_BIEN, path: `/property/${BIEN_ESSAI.slug}` }, site, "198.51.100.91")).status === 303);
-decalage += 1100;
-R2.delete("acces/biens-essais.json");
+for (let i = 0; i < 10; i++) await entrer({ pass: "Faux-000" + i, path: `/property/${BIEN_ESSAI.slug}` }, site, "198.51.100.90");
+cas("dix échecs sur un bien ferment sa porte à cette adresse", (await entrer({ pass: MDP_BIEN, path: `/property/${BIEN_ESSAI.slug}` }, site, "198.51.100.90")).status === 429);
+cas("une autre adresse ouvre avec le bon mot de passe du bien", (await entrer({ pass: MDP_BIEN, path: `/property/${BIEN_ESSAI.slug}` }, site, "198.51.100.91")).status === 303);
+D1.sqlite.exec("DELETE FROM acces_compteurs WHERE substr(cle, 1, 2) = 'e:'");
+oublierCompteurs();
+// Le mot de passe commun du site, compté lui aussi (relecture de sécurité du 23.12.2026).
+for (let i = 0; i < 10; i++) await entrer({ pass: "faux-commun-" + i }, site, "198.51.100.95");
+cas("dix échecs sur le mot de passe du site ferment la saisie à cette adresse", (await entrer({ pass: "preversion" }, site, "198.51.100.95")).status === 429);
+// Derrière un identifiant, le mot de passe commun se compte dans le même compteur : pas dix essais de plus.
+for (let i = 0; i < 6; i++) await entrer({ pass: "faux-commun-" + i }, site, "198.51.100.98");
+for (let i = 0; i < 4; i++) await entrer({ identifiant: "inconnu-" + i, pass: "faux-commun-" + i }, site, "198.51.100.98");
+cas("six essais sans identifiant et quatre avec : la saisie du mot de passe du site est fermée",
+  (await entrer({ pass: "preversion" }, site, "198.51.100.98")).status === 429);
+cas("fermée, le bon mot de passe commun derrière un identifiant n'est pas reconnu",
+  (await entrer({ identifiant: "inconnu-9", pass: "preversion" }, site, "198.51.100.98")).status === 401);
+const communScelle = await entrer({ pass: "preversion" }, site, "198.51.100.96");
+cas("une autre adresse entre toujours", communScelle.status === 303 && biscuit(communScelle.r).startsWith("mp_acces="));
+// Les cookies d'accès sont scellés par ACCES_SECRET : l'empreinte d'un mot de passe deviné ne fait plus un cookie.
+{
+  const { createHash } = await import("node:crypto");
+  const sha = (t) => createHash("sha256").update(t).digest("hex");
+  cas("le cookie du site ne vaut plus l'empreinte du mot de passe", biscuit(communScelle.r) !== "mp_acces=" + sha("preversion")
+    && (await site("/", { cookie: biscuit(communScelle.r) })).status === 200);
+  cas("un cookie forgé avec la bonne empreinte n'ouvre pas le site", (await site("/", { cookie: "mp_acces=" + sha("preversion") })).status === 401);
+  const ouvert = await entrer({ pass: MDP_BIEN, path: `/property/${BIEN_ESSAI.slug}` }, site, "198.51.100.97");
+  const duBien = biscuit(ouvert.r);
+  const nomDuBien = duBien.split("=")[0];
+  cas("le cookie d'un mandat ouvre sa fiche", nomDuBien.startsWith("mp_offmarket_") && (await site(`/property/${BIEN_ESSAI.slug}`, { cookie: duBien })).status === 200);
+  cas("forgé avec la bonne empreinte, il ne l'ouvre pas", (await site(`/property/${BIEN_ESSAI.slug}`, { cookie: `${nomDuBien}=${sha(MDP_BIEN)}` })).status === 401);
+}
+D1.sqlite.exec("DELETE FROM acces_compteurs WHERE substr(cle, 1, 2) = 'e:'");
+oublierCompteurs();
 
 console.log("\nla veille de l'échéance");
 const demain = await creer({ nom: "Demain", identifiant: "demain", motDePasse: "Demain-1234-ab", sites: ["geneve"], echeance: dans(20 * 3600) });

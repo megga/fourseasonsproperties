@@ -125,6 +125,12 @@ export async function ouvrirTour(env, compte, tour) {
   ]);
 }
 
+/** Un bien effacé pour de bon : ses gestes partent avec lui, sinon un bien recréé au même slug en hériterait. Lève. */
+export async function oublierActions(env, bien) {
+  const db = await baseActions(env);
+  await db.prepare("DELETE FROM alix_actions WHERE bien = ?").bind(bien).run();
+}
+
 /**
  * Note un geste d'Alix fait pendant un tour du panneau ; rend l'id de la ligne, ou null quand rien n'est écrit (hors
  * tour, tour inconnu ou échu, compte du tour hors de la liste, panne). Ne lève jamais.

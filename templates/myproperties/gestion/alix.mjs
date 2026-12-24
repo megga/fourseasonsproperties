@@ -10,7 +10,7 @@
 // son fil. La garde du module et de la liste de comptes est faite avant, dans gestion() (gestion/alix-panneau.mjs).
 //   POST /api/gestion/alix/conversation   {texte, pieces?}   → {reponse, id, quand, cartes, actions, pieces, messages}
 //   GET  /api/gestion/alix/conversation   ?avant=   → {messages: [{id, de: "greg"|"alix", texte, quand, actions?, cartes?,
-//                                                     pieces?, liste?, voir?}], suite}
+//                                                     pieces?, liste?, voir?, echec?}], suite, en_cours?}
 //                                         ?relire=1 → la dernière page, comme sans `avant` ; ne prolonge pas la session
 //                                                     (la relecture du panneau toutes les 30 s, lot 5, alix-panneau.mjs)
 // relayées à la porte, POST {texte, tour} et GET ?avant= sur <SOCLE_URL>/site/<client>/conversation, avec la clé du
@@ -22,7 +22,7 @@
 // tout tour, donc sans risque de message en double ; aucun autre statut ne relance. Cette réponse vient sans actions.
 // Les gestes, leurs cartes, le Suivi d'un bien et « Annuler » : plus bas, « Les gestes d'Alix ».
 //   GET  /api/gestion/alix/actions?bien=<slug>   → {lignes: [{id, quand, texte}]}
-//   POST /api/gestion/alix/actions/<id>/annuler  → {action, message: {id, texte, quand, cartes}}
+//   POST /api/gestion/alix/actions/<id>/annuler  → {action, message: {id, texte, quand}}
 // « À traiter » (lot 3), au-dessus du fil : gestion/alix-traiter.mjs.
 //   GET  /api/gestion/alix/a-traiter             → {lignes, total}
 //   POST /api/gestion/alix/a-traiter/<id>        {geste, nom?} → {lignes, total, trace}
@@ -30,7 +30,7 @@
 //   POST /api/gestion/alix/pieces                les octets, le nom dans X-Nom-Fichier → 201 {piece}
 //   GET  /api/gestion/alix/pieces/<id>           les octets ; Alix y lit un dépôt (la seule route du module qu'elle lit)
 // Le tour du panneau en tâche de fond (lot 4, tâche 4) : plus bas, « Le tour relu, ses pièces ».
-//   POST /api/gestion/alix/conversation          {texte, pieces?: [<id>], bien?} → la réponse finie, ou 202 {en_cours: true, tour}
+//   POST /api/gestion/alix/conversation          {texte, pieces?: [<id>], bien?, vu?} → la réponse finie, ou 202 {en_cours: true, tour}
 // Les traces de Contacts (lot 5) : gestion/alix-traces.mjs.
 //   GET  /api/gestion/alix/traces?cible=<recherche> → {traces: [{genre, texte, quand}]}
 //   GET  /api/gestion/alix/conversation/tour     ?tour=  → {en_cours: true, etapes} ou la réponse finie
@@ -91,6 +91,10 @@ const CORPS_MAX = 64 * 1024;
 // Ce qu'on garde d'une réponse du socle : un texte, un identifiant, une date, 100 messages par page.
 const REPONSE_MAX = 20000;
 const PAGE_MAX = 100;
+// `vu` (23.12.2026) : un message écrit pendant qu'Alix répondait part après sa réponse. Il porte l'heure (le `quand` du
+// noyau, en secondes) du dernier message d'Alix à l'écran quand il a été écrit, 0 s'il n'y en avait pas ; le noyau n'y lit
+// pas un oui à ce qu'il a préparé depuis.
+const VU_MAX = 1e11;
 
 // Un instant du fil, en secondes, à décimales comme time.time() au noyau : la même forme que la porte accepte pour
 // `avant` (AVANT_PANNEAU, porte/src/index.js de megga-agents). `suite` repart telle quelle dans `avant`.
@@ -253,6 +257,7 @@ async function conversation(request, env, session, appeler, contexte) {
       if (!annonce) return json({ erreur: "Requête illisible." }, 400);
       corps.bien = annonce.slug;
     }
+    if (typeof lu.vu === "number" && lu.vu >= 0 && lu.vu <= VU_MAX) corps.vu = lu.vu;
   }
   const q = new URL(request.url).searchParams;
   // La relecture (lot 5) : la dernière page, `avant` ignoré.
@@ -276,7 +281,8 @@ async function conversation(request, env, session, appeler, contexte) {
     }
   }
   // Le fil se charge (la première page) : les tours de ce compte que personne n'a relus jusqu'au bout sont finis ici.
-  if (!corps && !parametres) await reprendreLesTours(env, session, contexte, s, clePanneau, appeler);
+  // `en_cours` : l'un d'eux tourne encore ; un message que le fil ne porte pas est peut-être le sien.
+  const enCours = !corps && !parametres && await reprendreLesTours(env, session, contexte, s, clePanneau, appeler);
 
   // Pas de délai plus court que celui de la porte (90 s) : un tour coupé ici pourrait avoir eu lieu, et un second
   // essai ferait un message en double.
@@ -293,6 +299,11 @@ async function conversation(request, env, session, appeler, contexte) {
   let r;
   try {
     r = await envoyer(corps);
+    // Un noyau d'avant `vu` refuse lui aussi le corps avant tout tour : renvoyé sans lui, le reste gardé.
+    if (corps && r.status === 400 && corps.vu !== undefined) {
+      delete corps.vu;
+      r = await envoyer(corps);
+    }
     // Un noyau d'avant `tour` refuse le corps en 400, avant tout tour : un seul renvoi, sans tour (voir l'en-tête). Avec
     // des pièces ou un bien, jamais : ils ne partiraient pas, et le 400 peut être leur refus.
     if (corps && r.status === 400 && !corps.pieces && !corps.bien) {
@@ -319,14 +330,15 @@ async function conversation(request, env, session, appeler, contexte) {
   const messages = j.messages
     .filter((m) => m && (m.de === "greg" || m.de === "alix") && typeof m.texte === "string")
     .slice(-PAGE_MAX)
-    .map((m) => ({ id: ident(m.id), de: m.de, texte: borne(m.texte, REPONSE_MAX), quand: date(m.quand) }))
+    // `echec` : l'excuse d'un tour en échec, marquée par le socle ; le panneau laisse « Réessayer » sous le message de Greg.
+    .map((m) => ({ id: ident(m.id), de: m.de, texte: borne(m.texte, REPONSE_MAX), quand: date(m.quand), ...(m.de === "alix" && m.echec === true ? { echec: true } : {}) }))
     .reverse().filter((m) => m.id === "" || (!ids.has(String(m.id)) && ids.add(String(m.id)))).reverse();
   const suite = typeof j.suite === "number" && Number.isFinite(j.suite) ? j.suite
     : typeof j.suite === "string" && INSTANT.test(j.suite) ? j.suite : null;
   await gestesDesMessages(env, session, contexte, messages);
   await cartesDeLHistorique(env, session, contexte, messages);
   await piecesDeLHistorique(env, session, messages);
-  return json({ messages, suite });
+  return json({ messages, suite, ...(enCours ? { en_cours: true } : {}) });
 }
 
 // ─── Le tour relu, ses pièces ────────────────────────────────────
@@ -460,35 +472,39 @@ async function lireTourAuSocle(s, clePanneau, session, appeler, tour) {
 // tours de ce compte encore sans fin rendue (alix_tours_pieces), ouverts depuis moins de 10 minutes (le socle oublie un
 // tour fini après 10 minutes), trois au plus, sont relus au socle : fini, finDuTour range ses pièces avant que le fil se
 // lise ; en cours, rien. Inconnu au socle (arrêté, oublié, conteneur redémarré) et ouvert depuis plus de 2 minutes (le POST
-// a eu le temps de le lancer), sa fin est close. Rien de ceci ne fait échouer le fil.
+// a eu le temps de le lancer), sa fin est close. Rien de ceci ne fait échouer le fil. Rend vrai si l'un d'eux tourne encore, ou
+// si la porte ne dit rien de lui.
 const REPRISE_MAX = 3;
 const REPRISE_MS = 10 * 60000;
 const INCONNU_MS = 2 * 60000;
 
 async function reprendreLesTours(env, session, contexte, s, clePanneau, appeler) {
-  if (!env.RECHERCHES) return;
+  if (!env.RECHERCHES) return false;
   let tours;
   try {
     tours = await toursAReprendre(env, session.courtier, Date.now() - REPRISE_MS, REPRISE_MAX);
   } catch (e) {
     console.error("alix_tours_pieces : tours à reprendre non lus", e?.message ?? e);
-    return;
+    return false;
   }
-  await Promise.all(tours.map(async ({ tour, quand }) => {
+  return (await Promise.all(tours.map(async ({ tour, quand }) => {
     try {
       const r = await lireTourAuSocle(s, clePanneau, session, appeler, tour);
       if (r.status === 404) {
         if (Date.now() - quand > INCONNU_MS) await clore(env, session.courtier, tour);
-        return;
+        return false;
       }
-      if (!r.ok) return;
       const j = await r.json().catch(() => null);
-      if (!j || j.en_cours === true || typeof j.reponse !== "string") return;
+      // Fini en échec (son excuse), ou refusé : plus rien ne tourne.
+      if (!r.ok) return r.status >= 500 && typeof j?.reponse !== "string";
+      if (!j || j.en_cours === true || typeof j.reponse !== "string") return true;
       await finDuTour(env, session, contexte, s, clePanneau, appeler, tour, j);
+      return false;
     } catch (e) {
       console.error("alix : tour non repris", e?.message ?? e);
+      return true;
     }
-  }));
+  }))).includes(true);
 }
 
 async function tourRoute(request, env, route, session, appeler, contexte) {
@@ -806,9 +822,10 @@ async function actionsRoute(request, env, route, session, contexte, appeler = fe
 
 // LA TRACE DE L'ANNULATION (lot 5, décision 3). L'annulation faite, la gestion écrit au fil du compte la phrase d'Alix
 // (POST <socle>/site/<client>/conversation/trace {texte}, compte signé v3, comme les traces de « À traiter ») : Alix la
-// relit au tour suivant, et le panneau la montre comme un message d'Alix, avec la carte du bien.
-//   message  {id, texte, quand, cartes}   id et quand : ceux que le socle rend, null s'il refuse, dort ou n'est pas relié
-//            (l'annulation reste faite, console.error) ; texte : toujours ; cartes : la carte du bien, ou [].
+// relit au tour suivant, et le panneau la montre comme un message d'Alix, sans carte : celle du bien est déjà sous le
+// message annulé, et la phrase le nomme (Julien, 23.12.2026).
+//   message  {id, texte, quand}   id et quand : ceux que le socle rend, null s'il refuse, dort ou n'est pas relié
+//            (l'annulation reste faite, console.error) ; texte : toujours.
 // Le nom du bien : alix-noms.mjs (« la villa de Cologny », le titre en plus quand un autre bien a le même type dans la
 // même commune). Les états s'accordent au genre du type.
 
@@ -826,17 +843,15 @@ export function phraseDAnnulation(action, carte) {
   return `${majuscule(n.groupe)} est de nouveau ${etat}.`;
 }
 
-/** La trace de l'annulation, écrite au fil du compte : {id, texte, quand, cartes}. Ne lève pas. */
+/** La trace de l'annulation, écrite au fil du compte : {id, texte, quand}. Ne lève pas. */
 async function traceDeLAnnulation(env, session, contexte, appeler, action) {
-  let cartes = [];
+  let bien;
   try {
-    cartes = await completerCartes(env, session, contexte, [{ genre: "bien", ref: action.bien }], { noms: true });
+    [bien] = await completerCartes(env, session, contexte, [{ genre: "bien", ref: action.bien }], { noms: true });
   } catch (e) {
-    console.error("panneau : carte de l'annulation non lue", e?.message ?? e);
+    console.error("panneau : bien de l'annulation non lu", e?.message ?? e);
   }
-  const texte = phraseDAnnulation(action, cartes[0]);
-  cartes = cartes.map(({ categorie, homonyme, ...c }) => c);
-  const message = { id: null, texte, quand: null, cartes };
+  const message = { id: null, texte: phraseDAnnulation(action, bien), quand: null };
   const s = socle(env);
   const clePanneau = s && cleDuPanneau(env, s.cle);
   if (!clePanneau || !COMPTE_SIGNE.test(String(session.courtier ?? ""))) {
@@ -845,7 +860,7 @@ async function traceDeLAnnulation(env, session, contexte, appeler, action) {
   }
   // Le bien est déjà remis : la réponse n'attend pas un socle qui dort (jusqu'à 90 s). Passé TRACE_MAX_MS, la phrase
   // part sans id et la trace finit après la réponse (config.attendre) ; la relecture du panneau lui donne son id.
-  const ecriture = ecrireLaTrace(env, session, appeler, action, s, clePanneau, message);
+  const ecriture = ecrireLaTrace(session, appeler, s, clePanneau, message);
   let minuterie;
   const delai = new Promise((resolu) => { minuterie = setTimeout(() => resolu(null), TRACE_MAX_MS); });
   const ecrit = await Promise.race([ecriture, delai]);
@@ -857,8 +872,8 @@ async function traceDeLAnnulation(env, session, contexte, appeler, action) {
 
 const TRACE_MAX_MS = 4000;
 
-/** POST de la trace au socle, puis la carte rangée sous son id. Rend le message écrit, ou `message` (sans id). Ne lève pas. */
-async function ecrireLaTrace(env, session, appeler, action, s, clePanneau, message) {
+/** POST de la trace au socle. Rend le message écrit, ou `message` (sans id). Ne lève pas. */
+async function ecrireLaTrace(session, appeler, s, clePanneau, message) {
   const { texte } = message;
   try {
     const r = await appeler(`${s.base}/site/${s.client}/conversation/trace`, {
@@ -876,13 +891,7 @@ async function ecrireLaTrace(env, session, appeler, action, s, clePanneau, messa
       console.error("alix_actions : trace de l'annulation refusée", r.status);
       return message;
     }
-    const ecrit = { ...message, id: ident(j.id), quand: date(j.quand) };
-    // La carte du bien, rangée sous l'id de la trace : l'historique la rend après un rechargement.
-    if (ecrit.id && action.bien) {
-      await rangerCartes(env, session.courtier, ecrit.id, "cartes", [{ genre: "bien", ref: action.bien }])
-        .catch((e) => console.error("alix_actions : carte de l'annulation non rangée", e?.message ?? e));
-    }
-    return ecrit;
+    return { ...message, id: ident(j.id), quand: date(j.quand) };
   } catch (e) {
     console.error("alix_actions : trace de l'annulation non envoyée", e?.message ?? e);
     return message;

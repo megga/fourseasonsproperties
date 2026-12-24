@@ -121,7 +121,7 @@ try {
       && (await page.locator("#vue .voir-site").count() === 0 || (await page.textContent("#vue .voir-site")).trim() === "Voir sur le site ↗"));
     await page.evaluate(() => A.aller("parametres"));
     cas("coupé, admin : les Paramètres d'avant (bascules en petit, aucune grille repensée)", await page.evaluate(() => !document.querySelector(".parametres.pa, .pa-ligne, .pa-bloc")
-      && document.querySelectorAll(".parametres .param").length > 0 && !!document.querySelector('.choix-groupe.petit [data-a="param"][data-k="vocal"]')));
+      && document.querySelectorAll(".parametres .param").length > 0 && !!document.querySelector('.choix-groupe.petit [data-a="param"][data-k="reactions"]')));
     cas("coupé, admin : aucune erreur dans la page", !erreurs.length, erreurs.join(" | "));
     await ctx.close();
   }
@@ -229,9 +229,10 @@ try {
     await ctx.close();
   }
   {
-    // Les Paramètres d'Alix repensés (planches 11 à 33) : mêmes clés, mêmes sauvegardes.
+    // Les Paramètres d'Alix repensés (planches 11 à 33) : mêmes clés, mêmes sauvegardes. Les réglages qu'Alix n'applique
+    // pas encore ne se montrent pas (revue du 23.12.2026) : leurs pages, prêtes, s'essaient ici en les faisant tous paraître.
     const { page, ctx, erreurs } = await entrer(ADMIN);
-    const partie = async (t) => { await page.evaluate((t) => { A.aller("parametres"); A.partie(String(PARAMETRES.findIndex(([x]) => x === t))); }, t); await page.waitForSelector(".parametres.pa"); };
+    const partie = async (t) => { await page.evaluate((t) => { partiesReliees = () => PARAMETRES; A.aller("parametres"); A.partie(String(PARAMETRES.findIndex(([x]) => x === t))); }, t); await page.waitForSelector(".parametres.pa"); };
     const blocs = () => page.evaluate(() => [...document.querySelectorAll(".pa-bloc h3")].map((h) => h.firstChild.textContent).join("|"));
     const attendus = { "Ses réponses": "Ses vocaux|Ses messages", "Ce qu’elle fait seule": "Ses gestes|Dans WhatsApp", "Les partenaires": "Accès de chaque partenaire|Ce qu’elle leur dit|Ce qu’elle leur propose",
       "Le suivi": "Ce qu’elle lui transmet|Ses rendez-vous et ses silences", "Sa mémoire": "Ce qu’elle a retenu|Rappels programmés" };
@@ -275,6 +276,23 @@ try {
     await ctx.close();
   }
   {
+    // Sans choix enregistré, la page de connexion suit le mode du téléphone, page ouverte comprise (Julien, 24.12.2026).
+    {
+      const ctx = await navigateur.newContext({ colorScheme: "dark" });
+      const cx = await ctx.newPage();
+      const lu = () => cx.evaluate(() => document.documentElement.dataset.mode + " " + getComputedStyle(document.querySelector(".gauche")).backgroundColor + " " + document.querySelector("video.vue").src.split("/").pop());
+      await cx.goto(ADRESSE + "/gestion/connexion");
+      cas("connexion sans choix, téléphone en sombre : gris et vidéo du sombre", (await lu()) === "sombre rgb(27, 29, 32) geneve-sombre.mp4", await lu());
+      await cx.emulateMedia({ colorScheme: "light" });
+      await cx.waitForFunction(() => document.querySelector("video.vue").src.endsWith("/geneve.mp4"), null, { timeout: 5000 }).catch(() => {});
+      cas("…et repasse en clair avec lui, page ouverte", (await lu()) === "clair rgb(246, 241, 234) geneve.mp4", await lu());
+      await cx.emulateMedia({ colorScheme: "dark" });
+      await cx.evaluate(() => localStorage.setItem("fsp-apparence", JSON.stringify({ mode: "clair", teinte: "bleu" })));
+      await cx.reload();
+      cas("connexion : « Clair » choisi dans la gestion reste clair sur un téléphone en sombre", (await lu()).startsWith("clair "), await lu());
+      await ctx.close();
+    }
+
     // Les nouveautés (planches 34 et 35) : première connexion sur un appareil en sombre.
     const { page, ctx, erreurs } = await entrer(ADMIN, { width: 1440, height: 900 }, "reduce", { vues: false, couleurs: "dark" });
     await page.waitForSelector(".nv-voile.ouvert", { timeout: 8000 });

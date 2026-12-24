@@ -143,6 +143,9 @@ function vrai(nom, condition, detail = "") {
 }
 
 const worker = (await import(pathToFileURL(WORKER))).default;
+// Les compteurs d'essais et de demandes (gestion/essais.mjs), en mémoire sans liaison COMPTEURS : remis à zéro entre
+// les séries, qui partent toutes de la même adresse.
+const { oublierCompteurs } = await import(pathToFileURL(path.join(path.dirname(WORKER), "gestion", "compteurs.mjs")));
 const env = environnement({
   MYPROPERTIES_OFFMARKET_ESSAI: MOT_DE_PASSE,
   MYPROPERTIES_ACCES: MOT_DE_PASSE_SITE,
@@ -458,6 +461,7 @@ const demande = (cookie, champs, accept = "application/json") => worker.fetch(re
   method: "POST", headers: { ...(cookie ? { Cookie: cookie } : {}), Accept: accept },
   body: new URLSearchParams({ Nom: "Jeanne Martin", Email: "jeanne@exemple.ch", Telephone: "+41 22 000 00 00", chemin: "/property/cologny-demeure-de-prestige-vue-lac", langue: "fr", ...champs }),
 }), envDemandes);
+oublierCompteurs();
 await statut("une demande sans être entré sur le site est refusée", demande("", {}), 403);
 await statut("une adresse e-mail invalide est refusée", demande(COOKIE_SITE, { Email: "pas-une-adresse" }), 400);
 await statut("une demande d'un visiteur admis est reçue", demande(COOKIE_SITE, {}), 201);
@@ -481,6 +485,7 @@ const envAlix = {
   ALIX: { fetch: async (url, o) => (transmises.push({ url, o }), new Response("reçue", { status: 202 })) },
 };
 const ctx = { waitUntil: (p) => enCours.push(p) };
+oublierCompteurs();
 const avecAlix = await worker.fetch(requete("/api/demande", {
   method: "POST", headers: { Cookie: COOKIE_SITE, Accept: "application/json" },
   body: new URLSearchParams({ Nom: "Paul Durand", Email: "paul@exemple.ch", Telephone: "079 123 45 67", chemin: "/en/property/cologny-demeure-de-prestige-vue-lac", langue: "en" }),
@@ -510,6 +515,7 @@ vrai("la demande part à Alix, avec la clé de la gestion",
     && auSocle[0].o.headers.authorization === "Bearer " + "s".repeat(40) && corps.nom === "Anna Roux" && corps.recue && transmises.length === 1);
 }
 transmises.length = 0;
+oublierCompteurs();
 const alixEnPanne = { ...envAlix, ALIX: { fetch: async () => { throw new Error("injoignable"); } } };
 const malgrePanne = await worker.fetch(requete("/api/demande", {
   method: "POST", headers: { Cookie: COOKIE_SITE, Accept: "application/json" },
@@ -522,6 +528,40 @@ await worker.fetch(requete("/api/demande", {
   body: new URLSearchParams({ Nom: "Paul Durand", Email: "paul@exemple.ch", chemin: "/", langue: "fr" }),
 }), { ...envAlix, GESTION_ALIX_CLE: "" }, ctx);
 vrai("sans la clé d'Alix, rien ne part", transmises.length === 0);
+// Cinq demandes par heure et par adresse (relecture de sécurité du 23.12.2026) : la sixième est refusée, rien n'est rangé.
+oublierCompteurs();
+{
+  const deLAdresse = (ip) => worker.fetch(requete("/api/demande", {
+    method: "POST", headers: { Cookie: COOKIE_SITE, Accept: "application/json", "CF-Connecting-IP": ip },
+    body: new URLSearchParams({ Nom: "Jeanne Martin", Email: "jeanne@exemple.ch", chemin: "/", langue: "fr" }),
+  }), envDemandes);
+  for (let i = 0; i < 5; i++) await deLAdresse("198.51.100.20");
+  const avant = rangees.size;
+  const sixieme = await deLAdresse("198.51.100.20");
+  vrai("la sixième demande d'une adresse en une heure est refusée, sans rien ranger", sixieme.status === 429 && rangees.size === avant);
+  await statut("une autre adresse est toujours reçue", deLAdresse("198.51.100.21"), 201);
+  const refusee = await worker.fetch(requete("/api/demande", { method: "POST", headers: { Accept: "application/json", "CF-Connecting-IP": "198.51.100.22" },
+    body: new URLSearchParams({ Nom: "Jeanne Martin", Email: "jeanne@exemple.ch", chemin: "/", langue: "fr" }) }), envDemandes);
+  for (let i = 0; i < 6; i++) await worker.fetch(requete("/api/demande", { method: "POST", headers: { Accept: "application/json", "CF-Connecting-IP": "198.51.100.22" },
+    body: new URLSearchParams({ Nom: "Jeanne Martin", Email: "jeanne@exemple.ch", chemin: "/", langue: "fr" }) }), envDemandes);
+  // Au-delà de cent avis par heure, la demande est rangée sans avis à Greg.
+  oublierCompteurs();
+  transmises.length = 0;
+  const deLoin = (i) => worker.fetch(requete("/api/demande", {
+    method: "POST", headers: { Cookie: COOKIE_SITE, Accept: "application/json", "CF-Connecting-IP": `203.0.113.${i}` },
+    body: new URLSearchParams({ Nom: "Jeanne Martin", Email: "jeanne@exemple.ch", chemin: "/", langue: "fr" }),
+  }), envAlix, ctx);
+  for (let i = 0; i < 100; i++) await deLoin(i);
+  const rangeesAvant = rangees.size;
+  const cent1 = await deLoin(200);
+  await Promise.all(enCours);
+  vrai("la cent-unième demande de l'heure est reçue et rangée, sans avis à Greg",
+    cent1.status === 201 && rangees.size === rangeesAvant + 1 && transmises.length === 100);
+  vrai("une demande refusée (visiteur non admis) ne compte pas", refusee.status === 403
+    && (await worker.fetch(requete("/api/demande", { method: "POST", headers: { Cookie: COOKIE_SITE, Accept: "application/json", "CF-Connecting-IP": "198.51.100.22" },
+      body: new URLSearchParams({ Nom: "Jeanne Martin", Email: "jeanne@exemple.ch", chemin: "/", langue: "fr" }) }), envDemandes)).status === 201);
+}
+oublierCompteurs();
 
 // ─── Le site Marbella ─────────────────────────────────────────────
 // scripts/myproperties-site-marbella.py ouvre le site au public et ferme la
@@ -699,6 +739,7 @@ console.log("\nGenève : fermé par défaut, ouvert à tous quand Greg le veut")
   }), envGeneve);
 
   oublierGeneve();
+  oublierCompteurs();
   await statut("sans objet, Genève reste fermé", worker.fetch(requete("/"), envGeneve), 401);
   objets.set("acces/ouverture-geneve.json", "illisible");
   oublierGeneve();

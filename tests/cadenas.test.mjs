@@ -48,6 +48,8 @@ const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).defa
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { oublierAcces } = await import(pathToFileURL(path.join(SITE, "gestion", "acces.mjs")));
 const { oublierCaches } = await import(pathToFileURL(path.join(SITE, "gestion", "cadenas.mjs")));
+// Les essais du cadenas sont comptés par gestion/essais.mjs (D1, ou la mémoire sans liaison COMPTEURS).
+const { oublierCompteurs } = await import(pathToFileURL(path.join(SITE, "gestion", "compteurs.mjs")));
 const { fauxGithub, fauxR2 } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 
 const SITE_CH = "https://fspgeneva.com";
@@ -169,8 +171,13 @@ const forge = await gestion("/api/gestion/cadenas/entrer", { methode: "POST", co
 cas("un en-tête de relais forgé ne change pas d'adresse", forge.status === 429);
 for (let i = 0; i < 40; i++) await essai(`198.51.100.${i}`, "mauvais-" + i);
 cas("cinquante échecs, toutes adresses confondues, ferment pour tout le monde", (await essai("192.0.2.9", MDP_CADENAS)).status === 429);
-cas("les adresses ne sont gardées que hachées", !new TextDecoder().decode(R2.objets.get("acces/cadenas-essais.json").octets).includes("203.0.113"));
-R2.objets.delete("acces/cadenas-essais.json"); // un quart d'heure plus tard
+cas("le compteur ne passe plus par R2", !R2.objets.has("acces/cadenas-essais.json"));
+// Une adresse IPv6 se compte par son /64, au cadenas aussi.
+oublierCompteurs();
+for (let i = 0; i < 10; i++) await essai(`2001:db8:7:7::${(i + 1).toString(16)}`, "mauvais-" + i);
+cas("dix échecs depuis un même /64 le ferment, quelle que soit l'adresse", (await essai("2001:db8:7:7::ffff", MDP_CADENAS)).status === 429);
+cas("un autre /64 entre", (await essai("2001:db8:7:8::1", MDP_CADENAS)).status === 200);
+oublierCompteurs(); // un quart d'heure plus tard
 
 const entree = await site("/__cadenas", { methode: "POST", cookie: porte, corps: { motDePasse: MDP_CADENAS } });
 const cookieEntier = entree.r.headers.get("Set-Cookie") || "";
@@ -275,17 +282,17 @@ cas("un jeton forgé ne passe pas", (await mb("/__cadenas", { methode: "POST", c
 await gestion(`/api/gestion/annonces/${AUTRE}/visibilite`, { methode: "PUT", entetes: greg, corps: { masquee: false } });
 
 // Le relais joint l'adresse du visiteur, signée avec la clé partagée : chacun compte pour lui.
-R2.objets.delete("acces/cadenas-essais.json");
+oublierCompteurs();
 const mbCle = (ip, motDePasse) => appelSite(SITE_MB, marbella, { ...envMarbella, GESTION_ALIX_CLE: CLE_ALIX }, "/__cadenas", { methode: "POST", ip, corps: { motDePasse } });
 for (let i = 0; i < 10; i++) await mbCle("203.0.113.7", "mauvais-" + i);
 cas("par le relais signé, dix échecs ferment pour ce visiteur seulement",
   (await mbCle("203.0.113.7", "cadenas-neuf-test")).status === 429 && (await mbCle("203.0.113.8", "cadenas-neuf-test")).status === 200);
 // Sans la clé, le relais ne peut rien attester : ses clics comptent ensemble, sous le plafond par adresse.
-R2.objets.delete("acces/cadenas-essais.json");
+oublierCompteurs();
 const mbSans = (ip, motDePasse) => appelSite(SITE_MB, marbella, envMarbella, "/__cadenas", { methode: "POST", ip, corps: { motDePasse } });
 for (let i = 0; i < 10; i++) await mbSans("203.0.113.9", "mauvais-" + i);
 cas("sans clé partagée, l'adresse du visiteur n'est pas crue", (await mbSans("203.0.113.10", "cadenas-neuf-test")).status === 429);
-R2.objets.delete("acces/cadenas-essais.json");
+oublierCompteurs();
 globalThis.fetch = fetchGithub;
 
 // ── Genève ouvert à tous (Greg, 16.11.2026) : le cadenas répond sans le mot de passe du site ──
@@ -308,7 +315,7 @@ await gestion(`/api/gestion/annonces/${PUBLIC}/visibilite`, { methode: "PUT", en
 oublierCaches();
 await gestion("/api/gestion/acces/porte/geneve", { methode: "PUT", entetes: greg, corps: { actif: true } });
 cas("refermé : sans le mot de passe du site, le cadenas ne répond plus", (await site("/__cadenas")).status === 401 && (await site("/")).status === 401);
-R2.objets.delete("acces/cadenas-essais.json");
+oublierCompteurs();
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) {

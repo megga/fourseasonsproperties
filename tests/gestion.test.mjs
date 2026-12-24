@@ -96,8 +96,12 @@ cas("sans session, l'API répond 401",
   (await worker.fetch(req("/api/gestion/donnees"), env())).status === 401);
 cas("la page de connexion se sert sans session, hors de la porte du site",
   (await (await worker.fetch(req("/gestion/connexion"), env())).text()) === "CONTENU:/gestion/connexion.html");
-cas("Motion, qui fait flotter les bulles de la connexion, se sert sans session",
-  (await (await worker.fetch(req("/gestion/motion-mini.js"), env())).text()) === "CONTENU:/gestion/motion-mini.js");
+cas("le dessin et la vidéo de la connexion se servent sans session",
+  (await (await worker.fetch(req("/gestion/decor/geneve.mp4"), env())).text()) === "CONTENU:/gestion/decor/geneve.mp4");
+const morceau = async (plage) => { const r = await worker.fetch(req("/gestion/decor/geneve.mp4", { headers: { Range: plage } }), env()); return [r.status, r.headers.get("Content-Range"), await r.text()].join("|"); };
+cas("la vidéo de la connexion se lit par morceaux, comme Safari le demande",
+  (await morceau("bytes=0-1")) === "206|bytes 0-1/33|CO" && (await morceau("bytes=8-")) === "206|bytes 8-32/33|/gestion/decor/geneve.mp4"
+  && (await morceau("bytes=-3")) === "206|bytes 30-32/33|mp4" && (await morceau("bytes=99-")).startsWith("416|bytes */33|"));
 const mauvais = await connecter("lea@fourseasonsproperties.ch", "faux");
 cas("un mauvais mot de passe ne pose aucun cookie",
   mauvais.r.headers.get("Location") === "/gestion/connexion?erreur=1" && !mauvais.cookie);
@@ -126,6 +130,26 @@ const enJson = (email, mdp = MDP) => worker.fetch(req("/gestion/connexion", {
 const refusJson = await enJson("lea@fourseasonsproperties.ch", "faux");
 cas("en JSON, un mauvais mot de passe répond 401, sans cookie",
   refusJson.status === 401 && !refusJson.headers.get("Set-Cookie") && (await refusJson.json()).erreur);
+// Les essais sont comptés avant d'être vérifiés (gestion/essais.mjs, relecture de sécurité du 23.12.2026).
+{
+  const depuis = (ip, email, mdp = MDP) => worker.fetch(req("/gestion/connexion", {
+    method: "POST", headers: { Accept: "application/json", "CF-Connecting-IP": ip }, body: new URLSearchParams({ email, pass: mdp }) }), env());
+  for (let i = 0; i < 5; i++) await depuis("198.51.100.30", "lea@fourseasonsproperties.ch", "faux-" + i);
+  const ferme = await depuis("198.51.100.30", "lea@fourseasonsproperties.ch");
+  cas("cinq échecs sur un compte depuis une adresse la ferment, même au bon mot de passe",
+    ferme.status === 429 && !ferme.headers.get("Set-Cookie") && (await ferme.json()).erreur === "Trop d'essais. Réessayez plus tard.");
+  cas("le même compte entre depuis une autre adresse : un tiers ne ferme pas la gestion à son titulaire",
+    (await depuis("198.51.100.31", "lea@fourseasonsproperties.ch")).status === 200);
+  const sansJs = await worker.fetch(req("/gestion/connexion", { method: "POST", headers: { "CF-Connecting-IP": "198.51.100.30" },
+    body: new URLSearchParams({ email: "lea@fourseasonsproperties.ch", pass: MDP }) }), env());
+  cas("sans JavaScript : renvoyé à la connexion, sans cookie", sansJs.status === 303 && !sansJs.headers.get("Set-Cookie"));
+  for (let i = 0; i < 10; i++) await depuis("198.51.100.32", `inconnu-${i}@exemple.ch`, "faux");
+  cas("dix échecs depuis une adresse la ferment à tous les comptes", (await depuis("198.51.100.32", "lea@fourseasonsproperties.ch")).status === 429);
+  const rafale = await Promise.all(Array.from({ length: 20 }, (_, i) => depuis("198.51.100.33", "lea@fourseasonsproperties.ch", "rafale-" + i)));
+  cas("vingt essais envoyés ensemble : cinq vérifiés au plus", rafale.filter((r) => r.status === 401).length <= 5 && rafale.every((r) => r.status === 401 || r.status === 429));
+  for (let i = 0; i < 8; i++) await depuis("198.51.100.34", "lea@fourseasonsproperties.ch");
+  cas("une entrée réussie ne compte pas", (await depuis("198.51.100.34", "lea@fourseasonsproperties.ch")).status === 200);
+}
 const accordJson = await enJson("lea@fourseasonsproperties.ch");
 const corpsJson = await accordJson.json();
 cas("en JSON, le bon mot de passe répond 200, pose le cookie et indique la gestion",

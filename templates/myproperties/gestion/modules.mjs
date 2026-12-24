@@ -23,7 +23,7 @@ const SOCLE_MEGGA = ["SOCLE_URL", "SOCLE_SITE_CLE", "SOCLE_CLIENT"];
 export const SOCLE = {
   // Le fichier des annonces (scripts/annonces.mjs, tâche 15) : au socle, comme l'import.
   routes: [re("\\/donnees"), re("\\/annonces\\/importer"), re("\\/annonces\\/fichier"), re("\\/export")],
-  scripts: ["/js/motion.js", "app/api.js", "app/socle.js", "app/vues.js", "app/versions.js", "app/fenetres.js", "app/menus.js",
+  scripts: ["/js/motion.js", "app/icones.js", "app/api.js", "app/socle.js", "app/vues.js", "app/versions.js", "app/fenetres.js", "app/menus.js",
     "app/actions.js", "app/reglages.js", "app/mobile.js", "app/brouillons.js", "app/historique.js", "app/evenements.js"],
   menu: ["versions"],
   secrets: ["GESTION_SECRET", "GESTION_COMPTES", "GESTION_COMPTES_EQUIPE", "GESTION_GITHUB_TOKEN", "GESTION_DEPOT", "GESTION_BRANCHE", "ANNONCES_SOURCE", "ANNONCES_EXPORT_GIT",
@@ -78,9 +78,9 @@ export const MODULES = {
     liaisons: ["RECHERCHES"],
   },
   // Les envois (lot 5, Greg, 21.12.2026) : la vue des biens envoyés aux clients, la saisie à la main et la relance
-  // quatre jours après un envoi sans retour, jusqu'à WhatsApp par les rappels des notes (gestion/envois.mjs). Coupé chez
-  // Four Seasons (client.json) tant que le lot n'est pas fini : sans lui, pas de vue, pas de route, et un envoi ne pose
-  // aucun rappel.
+  // quatre jours après un envoi sans retour, jusqu'à WhatsApp par les rappels des notes (gestion/envois.mjs). Allumé,
+  // il ne s'ouvre qu'aux comptes de sa liste (gestion/envois-comptes.mjs) ; éteint ou fermé, pas de vue, pas de route, et
+  // un envoi ne pose aucun rappel.
   envois: {
     routes: [re("\\/clients\\/envois")],
     scripts: ["app/envois.js"],
@@ -157,8 +157,8 @@ export const MODULES = {
  * n'appelle que sur le site qui a la gestion (GESTION_ACTIVE). scripts/nouveau-client.mjs ne pose sur un tel projet
  * que ces liaisons et ne demande que ces secrets, parmi ceux du socle et des modules allumés (relecture finale, B) :
  *   ANNONCES            le rendu depuis D1 (rendu/servir.mjs, _worker.js)
- *   PHOTOS              photos, vidéos et documents, les mots de passe rangés (acces.mjs, personnes.mjs, essais.mjs)
- *   COMPTEURS           les essais des accès nominatifs (compteurs.mjs, par personnes.mjs)
+ *   PHOTOS              photos, vidéos et documents, les mots de passe rangés (acces.mjs, personnes.mjs)
+ *   COMPTEURS           les essais de mot de passe (compteurs.mjs, par personnes.mjs et essais.mjs)
  *   ALIX                une demande d'information (/api/demande, demandes.mjs), sans le socle
  *   ASSETS              les fichiers du déploiement, fournis par Pages
  *   RENDU               le rendu depuis D1 (_worker.js) ; ANNONCES_SOURCE n'est lu que par gestion/serveur.mjs

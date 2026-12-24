@@ -866,7 +866,7 @@ try {
   await tel.tap('#voile [data-a="plus-aller"][data-v="fiches"]');
   await tel.waitForSelector(".fp-lb-ligne");
   cas("iPhone : « Fiches PDF » dans Plus, la liste s'ouvre", await tel.locator(".fp-lb-ligne").count() > 0);
-  cas("iPhone : le rond + en bas à droite, 56 px", await tel.evaluate(() => { const n = document.querySelector(".fp-nouveau").getBoundingClientRect(); return Math.round(n.width) === 56 && n.right > innerWidth - 24; }));
+  cas("iPhone : le rond + à droite de la recherche, 44 px, sans couvrir une corbeille", await tel.evaluate(() => { const n = document.querySelector(".fp-nouveau").getBoundingClientRect(), q = document.querySelector(".fp-q").getBoundingClientRect(); return Math.round(n.width) === 44 && n.right > innerWidth - 24 && n.left >= q.right + 8 && n.bottom <= document.querySelector(".fp-lignes").getBoundingClientRect().top; }));
   cas("iPhone : la corbeille visible sans survol", (await tel.locator(".fp-lb-suppr").first().evaluate((e) => getComputedStyle(e).opacity)) === "1");
   await att(800);
   await capture(tel, "fiches-liste-iphone");

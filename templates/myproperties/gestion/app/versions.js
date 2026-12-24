@@ -6,13 +6,88 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
-    numero: "V2.19.0",
-    date: "22 décembre 2026",
+    numero: "V2.22.0",
+    date: "24 décembre 2026",
     changements: [
       ["Nouveauté", "La page Accès passe en cartes : chaque personne a son avatar, ses sites et sa dernière connexion. Les filtres Genève, Dubaï et Marbella et la recherche sont en haut, les accès expirés et révoqués sont regroupés en bas."],
       ["Nouveauté", "Le menu « … » d'une carte donne Mot de passe, Biens, Modifier, Fermer les sessions, Révoquer et Supprimer, sans ouvrir la personne. Sur iPhone, il s'ouvre en bas de l'écran."],
       ["Amélioration", "Un clic sur une carte ouvre la page de la personne : ses connexions, ses biens et ses gestes. Révoquer et Supprimer sont à l'écart, en bas."],
       ["Amélioration", "Dans Nouvel accès, les sites se cochent, le mot de passe se génère et se copie dans son champ, et la date de fin s'affiche sous la durée."],
+    ],
+  },
+  {
+    numero: "V2.21.0",
+    date: "24 décembre 2026",
+    changements: [
+      ["Amélioration", "La page Versions se lit jour par jour : le dernier jour est ouvert, les autres s'ouvrent d'un clic, et la liste se filtre par nouveauté, amélioration ou fix."],
+    ],
+  },
+  {
+    numero: "V2.20.4",
+    date: "24 décembre 2026",
+    changements: [
+      ["Nouveauté", "La page de connexion montre la rade de Genève, où le jet d'eau coule."],
+      ["Amélioration", "Tant qu'aucun mode n'est choisi dans Réglages, la page de connexion suit le mode clair ou sombre du téléphone ou de l'ordinateur."],
+    ],
+  },
+  {
+    numero: "V2.20.3",
+    date: "24 décembre 2026",
+    changements: [
+      ["Amélioration", "Dans Notes, la dictée démarre plus vite après un clic sur le micro."],
+    ],
+  },
+  {
+    numero: "V2.20.2",
+    date: "23 décembre 2026",
+    changements: [
+      ["Amélioration", "Dans le Portefeuille sur téléphone, chaque bien tient en trois lignes courtes : son titre, sa commune et son prix."],
+    ],
+  },
+  {
+    numero: "V2.20.1",
+    date: "23 décembre 2026",
+    changements: [
+      ["Fix", "Des mots de passe essayés en rafale sur un bien ou sur le cadenas passaient sous le plafond de dix essais. Chaque essai est compté avant d'être vérifié."],
+      ["Amélioration", "Dix mauvais mots de passe depuis une même adresse ferment pour un quart d'heure la connexion à la gestion et l'entrée d'un site."],
+      ["Amélioration", "Un visiteur envoie cinq demandes d'information par heure au plus."],
+      ["Amélioration", "Après cette mise à jour, un visiteur entré par un mot de passe le saisit une fois de plus."],
+    ],
+  },
+  {
+    numero: "V2.20.0",
+    date: "23 décembre 2026",
+    changements: [
+      ["Fix", "La recherche des biens ne trouvait pas « villa cologny », ni un bien caché par un filtre resté posé. Elle cherche chaque mot, dans tous les biens, et rend les filtres quand on l'efface."],
+      ["Fix", "La page d'un client s'arrêtait à vingt biens. Elle les compte et les montre tous."],
+      ["Fix", "Le menu rouvrait le dernier client ou le dernier partenaire. Il ouvre la liste."],
+      ["Fix", "Les retours perdaient l'endroit où vous étiez dans la liste. Ils y ramènent, et un client ouvert depuis un bien ramène à ce bien."],
+      ["Fix", "Recharger la page ramenait à Genève. Vous retrouvez l'écran où vous étiez, à la même hauteur."],
+      ["Fix", "Sur iPhone, le haut de Match, Accès et des partenaires passait sous l'encoche. Il est dégagé."],
+      ["Fix", "Dans Fiches PDF sur téléphone, le bouton + couvrait la corbeille d'un bien. Il est à droite de la recherche."],
+      ["Fix", "Dans la liste des biens sur ordinateur, le prix s'affichait deux fois."],
+      ["Amélioration", "Clients et partenaires se cherchent aussi par téléphone et par e-mail."],
+      ["Amélioration", "Dans Fiches PDF sur téléphone, chaque bien tient en deux lignes : son titre et sa commune."],
+      ["Amélioration", "Archiver un bien se défait d'un clic sur « Annuler »."],
+      ["Amélioration", "Les paramètres d'Alix ne montrent que les réglages qu'elle applique."],
+      ["Amélioration", "Les longs titres se lisent en entier dans Notes, et sur deux lignes dans Match."],
+      ["Amélioration", "Pendant le chargement, la place des lignes se dessine en gris, et les nombres paraissent une fois lus."],
+      ["Amélioration", "Les textes gris sont plus foncés, et la ligne survolée se pose sur un fond."],
+      ["Amélioration", "Sur un écran de portable, le menu se resserre pour tenir en entier, Réglages et Déconnexion compris."],
+    ],
+  },
+  {
+    numero: "V2.19.1",
+    date: "23 décembre 2026",
+    changements: [
+      ["Fix", "Dans Activité, un clic sur une personne n'ouvrait plus rien depuis le 19 décembre. Sa conversation avec Alix s'ouvre de nouveau."],
+    ],
+  },
+  {
+    numero: "V2.19.0",
+    date: "23 décembre 2026",
+    changements: [
+      ["Amélioration", "Toutes les icônes de la gestion sont redessinées, pleines."],
     ],
   },
   {
@@ -519,10 +594,70 @@ const VERSIONS = [
   },
 ];
 
+// La page (maquette validée par Julien le 24.12.2026) : un journal par mois et par jour. Tout se tire de { numero, date,
+// changements } : rien de plus à saisir quand on publie.
+const GENRES_V = ["Nouveauté", "Amélioration", "Fix"];
+const FLECHE_V = '<svg class="vs-fleche" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5l5.5 5.5-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const MOIS_V = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split(" ");
+const majusculeV = (t) => t[0].toUpperCase() + t.slice(1);
+// Les mots sont ceux de Julien ; seules les espaces devant : ; ? ! » après « et après un nombre deviennent insécables.
+const insecableV = (t) => t.replace(/ (?=[:;?!»])/g, "\u00a0").replace(/« /g, "«\u00a0").replace(/(\d) (?=\p{L}|%)/gu, "$1\u00a0");
+const enPaireV = (c) => (Array.isArray(c) ? c : ["", c]);
+const ETAT_V = { genre: "", ouverts: new Set([VERSIONS[0].date]) };
+// L'aperçu d'un jour fermé : le début de sa première nouveauté (sinon amélioration, sinon fix), jusqu'au premier point ou
+// deux-points. Un nom d'écran seul (« Sites › Accès ») garde la suite.
+function extraitV(liste) {
+  const c = [...GENRES_V, ""].map((g) => liste.find((x) => x[0] === g)).find(Boolean);
+  const fin = /\s?[:;]\s|\.(?:\s|$)/g;
+  for (const m of c[1].matchAll(fin)) if (m.index >= 25) return c[1].slice(0, m.index);
+  return c[1];
+}
+function versionV(v) {
+  const groupes = new Map();
+  v.changements.forEach(([g, t]) => groupes.set(g, [...(groupes.get(g) || []), t]));
+  return `<section class="vs-version"><h4 class="vs-num">${esc(v.numero)}</h4>${[...groupes].map(([g, l]) => `${g ? `<h5 class="vs-genre">${esc(g)}</h5>` : ""}<ul>${l.map((t) => `<li>${esc(insecableV(t))}</li>`).join("")}</ul>`).join("")}</section>`;
+}
+function listeV() {
+  const mois = new Map();
+  for (const v of VERSIONS) {
+    const changements = v.changements.map(enPaireV).filter(([g]) => !ETAT_V.genre || g === ETAT_V.genre);
+    if (!changements.length) continue;
+    const m = v.date.slice(v.date.indexOf(" ") + 1);
+    if (!mois.has(m)) mois.set(m, new Map());
+    if (!mois.get(m).has(v.date)) mois.get(m).set(v.date, []);
+    mois.get(m).get(v.date).push({ numero: v.numero, changements });
+  }
+  return [...mois].map(([m, jours]) => `<section class="vs-mois"><h2>${esc(majusculeV(m))}</h2>${[...jours].map(([date, l]) => {
+    const [j, mm, a] = date.split(" "), ouvert = ETAT_V.ouverts.has(date), id = "vs-" + a + MOIS_V.indexOf(mm) + "-" + parseInt(j, 10);
+    const nom = majusculeV(new Date(+a, MOIS_V.indexOf(mm), parseInt(j, 10)).toLocaleDateString("fr-CH", { weekday: "long" })) + " " + j;
+    return `<div class="vs-jour${ouvert ? " ouvert" : ""}"><h3 class="vs-tete"><button type="button" data-a="versions-jour" data-v="${esc(date)}" aria-expanded="${ouvert}" aria-controls="${id}">${esc(nom)}${FLECHE_V}</button></h3>
+      <div class="vs-apercu" aria-hidden="${ouvert}"><span class="vs-extrait">${esc(insecableV(extraitV(l.flatMap((v) => v.changements))))}</span><span class="vs-num">${esc(l[0].numero)}</span></div>
+      <div class="vs-pli" id="${id}"><div class="vs-int"><div>${l.map(versionV).join("")}</div></div></div></div>`;
+  }).join("")}</section>`).join("");
+}
 function vueVersions() {
-  return `<h1 class="titre-page"><em>Versions</em></h1>
-  ${VERSIONS.map((v) => `<section class="version-bloc">
-    <div class="version-tete"><h2 class="grand">${esc(v.numero)}</h2><span class="sous">${esc(v.date)}</span></div>
-    <ul class="nouveautes">${v.changements.map((c) => (Array.isArray(c) ? `<li><span class="genre">${esc(c[0])}</span> ${esc(c[1])}</li>` : `<li>${esc(c)}</li>`)).join("")}</ul>
-  </section>`).join("")}`;
+  return `<h1 class="titre-page vs-titre"><em>Versions</em></h1>
+  <div class="vs-filtres"><div class="onglets" role="group" aria-label="Versions">${[["", "Tout"], ...GENRES_V.map((g) => [g, g])].map(([g, nom]) => `<button type="button" data-a="versions-genre" data-v="${g}" aria-pressed="${ETAT_V.genre === g}">${nom}</button>`).join("")}</div></div>
+  <div class="vs${ETAT_V.genre ? " vs-un" : ""}">${listeV()}</div>`;
+}
+// Les deux gestes de la page (actions.js) : ouvrir ou replier un jour, choisir un genre.
+function basculerJourV(date, bouton) {
+  const ouvre = !ETAT_V.ouverts.has(date), bloc = bouton.closest(".vs-jour");
+  ETAT_V.ouverts[ouvre ? "add" : "delete"](date);
+  bloc.classList.toggle("ouvert", ouvre);
+  bouton.setAttribute("aria-expanded", ouvre);
+  bloc.querySelector(".vs-apercu").setAttribute("aria-hidden", ouvre);
+}
+function choisirGenreV(genre, bouton) {
+  if (genre === ETAT_V.genre) return;
+  ETAT_V.genre = genre;
+  const barre = bouton.closest(".vs-filtres"), zone = $(".vs"), plan = $(".plan");
+  barre.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b === bouton));
+  // Le premier jour qui reste est ouvert ; les autres gardent leur état.
+  ETAT_V.ouverts.add(VERSIONS.find((v) => !genre || v.changements.some((c) => enPaireV(c)[0] === genre)).date);
+  zone.classList.toggle("vs-un", !!genre);
+  zone.innerHTML = listeV();
+  // Au doigt, les filtres restés en haut : la liste repart de son début sous eux.
+  if (getComputedStyle(barre).position === "sticky") plan.scrollTop = Math.min(plan.scrollTop, $(".vs-titre").offsetHeight);
+  anim(zone, { opacity: [0, 1] }, { duration: 0.16, ease: "easeOut" });
 }

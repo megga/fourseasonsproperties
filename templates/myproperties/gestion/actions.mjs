@@ -108,7 +108,7 @@ import { notesRoute, relevantDesNotes } from "./notes.mjs";
 import { detacher } from "./notes-d1.mjs";
 import { ecrireCaches } from "./cadenas.mjs";
 import { alixRoute, relevantDAlix } from "./alix.mjs";
-import { noterAction, visibiliteDe } from "./alix-actions.mjs";
+import { noterAction, oublierActions, visibiliteDe } from "./alix-actions.mjs";
 import { dicteeRoute, relevantDeLaDictee } from "./dictee.mjs";
 import { etatCommun, etatDe, lirePersonnes, ouvreParMotDePasse, personnesRoute, regleDuBien, relevantDesPersonnes, retablirCommun } from "./personnes.mjs";
 import { reglagesRoute, relevantDesReglages } from "./alix-reglages.mjs";
@@ -157,7 +157,7 @@ export async function actions(request, env, route, config, session, github, atte
   // Le journal des conversations d'Alix, lu sur le socle MEGGA (gestion/alix.mjs).
   if (relevantDAlix(route)) return alixRoute(request, env, route, session, fetch, { config, github });
   // La dictée en direct : la session et la remise au propre, par le socle MEGGA (gestion/dictee.mjs).
-  if (relevantDeLaDictee(route)) return dicteeRoute(request, env, route, config, session, github);
+  if (relevantDeLaDictee(route)) return dicteeRoute(request, env, route, config, session, github, fetch, attendre);
   // Les paramètres d'Alix que Greg règle dans la gestion ; Alix les relit avant de répondre (gestion/alix-reglages.mjs).
   if (relevantDesReglages(route)) return reglagesRoute(request, env, session, traduire);
   // Les accès nominatifs aux sites, un identifiant et un mot de passe par personne (Greg, 06.12.2026).
@@ -434,7 +434,7 @@ export async function actions(request, env, route, config, session, github, atte
     } catch (e) {
       console.error("effacer", slug, "cartes cachées", e.message);
     }
-    await effacerTraces(env, slug, site, effaces, titre, config.modules.has("notes"));
+    await effacerTraces(env, slug, site, effaces, titre, config.modules);
     return json({ sha: r.sha, supprimee: slug, titre });
   }
 
@@ -1047,15 +1047,17 @@ async function accesRoute(request, env, route, config, session, github) {
 }
 
 /** Ce qui reste d'un bien effacé hors du dépôt : ses fichiers dans R2, son propriétaire, ses mots de passe, et les
- *  liens des notes vers lui, détachés sous son titre (gestion/notes-d1.mjs). Après le commit, pour ne rien perdre si
+ *  liens des notes vers lui, détachés sous son titre (gestion/notes-d1.mjs), les gestes d'Alix (gestion/alix-actions.mjs). Après le commit, pour ne rien perdre si
  *  l'enregistrement échoue ; un reste qui ne s'efface pas n'arrête rien, il est noté. */
-async function effacerTraces(env, slug, site, fichiers, titre, avecNotes) {
+async function effacerTraces(env, slug, site, fichiers, titre, modules) {
   const etapes = await Promise.allSettled([
     ...(env.PHOTOS ? fichiers.map((f) => env.PHOTOS.delete(f)) : []),
     oublierProprietaire(env, slug),
     oublierMotsDePasse(env, slug, site),
     // Sans le module notes, rien à détacher : sa base ne se crée pas (décision 11b.6).
-    ...(avecNotes ? [detacher(env, "bien", slug, titre)] : []),
+    ...(modules.has("notes") ? [detacher(env, "bien", slug, titre)] : []),
+    // Ses gestes faits par Alix dans le panneau ; module éteint, leur base ne se crée pas.
+    ...(modules.has("alix-panneau") ? [oublierActions(env, slug)] : []),
   ]);
   for (const e of etapes) if (e.status === "rejected") console.error("effacer", slug, e.reason?.message || e.reason);
 }

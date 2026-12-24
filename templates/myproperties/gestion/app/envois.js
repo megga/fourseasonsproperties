@@ -38,7 +38,7 @@ function envoisVus() {
   return tousLesEnvois().filter((e) => (q ? plat(`${e.r.nom} ${titreBienEnvoi(e)} ${e.reference || ""} ${bienDe(e.slug)?.ref || ""}`).includes(q) : dansEnvois(e, f)));
 }
 
-const IC_RETIRER = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V4h6v3"/></svg>';
+const IC_RETIRER = fa("trash", 20);
 function ligneDesEnvois(e) {
   const etat = etatEnvoi(e), b = bienDe(e.slug), titre = titreBienEnvoi(e);
   const bien = b ? `<button type="button" class="env-bien" data-a="ouvrir" data-v="${esc(e.slug)}">${esc(titre)}</button>` : `<span class="env-bien">${esc(titre)}</span>`;
@@ -66,7 +66,7 @@ function vueEnvois() {
   return `<div class="contacts-tete"><h1 class="titre-page"><em>Envois</em></h1><button type="button" class="btn contacts-nouveau" data-a="e-nouveau" aria-label="Nouvel envoi"><span class="plus-signe">+</span><span class="plus-mot">Nouveau</span></button></div>
   ${tous.length ? `<input class="saisie contacts-q" id="envois-q" type="search" value="${esc(S.envois.q)}" placeholder="Chercher" aria-label="Chercher un envoi">
   <div class="choix-groupe contacts-filtres env-filtres"${S.envois.q ? " hidden" : ""}>${FILTRES_ENVOIS.filter(([k]) => k === f || nb(k)).map(([k, l]) => `<button type="button" data-a="e-filtre" data-v="${k}" aria-pressed="${f === k}">${l} <span class="num">${nb(k)}</span></button>`).join("")}</div>
-  <div id="envois-liste" class="env-liste">${listeEnvois()}</div>` : '<div class="vide">Aucun envoi.</div>'}`;
+  <div id="envois-liste" class="env-liste">${listeEnvois()}</div>` : !S.carnets ? squelettes(6, false) : '<div class="vide">Aucun envoi.</div>'}`;
 }
 
 // Le filtre choisi reste visible quand les filtres défilent de côté (téléphone), après chaque rendu.
@@ -123,7 +123,7 @@ const MAX_REFERENCE = 160;
 Object.assign(A, {
   "e-filtre": (v) => { S.envois.filtre = v; S.envois.n = 30; rendreGarder(); },
   "e-plus": () => { S.envois.n += 30; $("#envois-liste").innerHTML = listeEnvois(); },
-  "e-client-ouvrir": (v) => { S.ouverte = v; S.contacts.depuisMatch = null; S.contacts.depuisEnvois = v; A.aller("recherches"); },
+  "e-client-ouvrir": (v) => { oublierDOuVient(); S.ouverte = v; Object.assign(S.contacts, { depuisEnvois: v, nBiens: 30, y: $("#plan").scrollTop }); A.aller("recherches"); },
   "e-nouveau": (v, el) => {
     RETOUR_ENVOI = { a: "e-nouveau" };
     fenetre({

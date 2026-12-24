@@ -113,6 +113,14 @@ try {
   console.log("Connexion et arrivée");
   await page.goto(ADRESSE + "/gestion/connexion");
   cas("la page de connexion porte l'icône d'écran d'accueil", await page.locator('link[rel="apple-touch-icon"]').count() === 1);
+  // Safari donne aux champs une largeur naturelle bien plus grande que Chromium : size la simule (24.12.2026).
+  cas("la connexion tient dans l'écran, même quand les champs sont larges d'office comme dans Safari", await page.evaluate(() => {
+    const champs = [...document.querySelectorAll("#formulaire input")];
+    champs.forEach((c) => { c.size = 60; });
+    const tient = document.querySelector("#bouton").getBoundingClientRect().right <= innerWidth - 16;
+    champs.forEach((c) => c.removeAttribute("size"));
+    return tient;
+  }));
   await page.fill('input[name="email"]', EMAIL);
   await page.fill('input[name="pass"]', MDP);
   await Promise.all([page.waitForURL(/\/gestion\/$/), page.locator('#formulaire [type="submit"]').tap()]);
@@ -353,13 +361,14 @@ try {
     await page.evaluate(() => { delete document.documentElement.dataset.mode; });
   }
   // Le chauffage et l'énergie sur toute la largeur : leur liste aussi, chaque choix sur une ligne de 44 px (relecture du 21.12.2026).
+  // La liste glisse de 6 px en s'ouvrant : en route, le navigateur rend parfois 43,99998 px pour 44.
   await page.tap("#ch-chauffage");
   await page.locator("#ch-chauffage-liste .sugg").first().waitFor();
   const listeCh = await page.evaluate(() => {
     const c = document.getElementById("ch-chauffage").getBoundingClientRect(), e = document.getElementById("ch-energie").getBoundingClientRect(), b = document.getElementById("ch-chauffage-liste").getBoundingClientRect();
     const l = [...document.querySelectorAll("#ch-chauffage-liste .sugg")];
     return { ok: c.width > 300 && Math.round(e.width) === Math.round(c.width) && b.width >= c.width - 1 && l.length >= 5
-      && l.every((x) => { const h = x.getBoundingClientRect().height, n = x.querySelector("span"); return h >= 44 && h < 56 && n.scrollWidth <= n.clientWidth + 1; }),
+      && l.every((x) => { const h = x.getBoundingClientRect().height, n = x.querySelector("span"); return h > 43.99 && h < 56 && n.scrollWidth <= n.clientWidth + 1; }),
       detail: JSON.stringify({ c: Math.round(c.width), e: Math.round(e.width), b: Math.round(b.width), h: l.map((x) => Math.round(x.getBoundingClientRect().height)) }) };
   });
   cas("le chauffage sur toute la largeur, sa liste en lignes de 44 px", listeCh.ok);

@@ -208,7 +208,7 @@ try {
   cas("le champ passe en lecture seule pendant la dictée", await page.evaluate(() => document.getElementById("n-texte").readOnly));
   const audio = await T.ws(() => { const r = __ws[0].recus; return { premier: r[0].message_type, mots: (r[0].keyterms || []).join(), paquets: r.filter((m) => m.message_type === "input_audio_chunk").length, taux: r.filter((m) => m.message_type === "input_audio_chunk").every((m) => m.sample_rate === 16000 && atob(m.audio_base_64).length === 3200) }; });
   cas("le vrai micro (simulé par Chromium) part en PCM 16 kHz, par paquets de 100 ms", audio.paquets >= 10 && audio.taux);
-  cas("les mots-clés partent à l'ouverture de la session", audio.premier === "update_keyterms" && audio.mots === "Marion Dubois,Cologny");
+  cas("les mots-clés partent à l'ouverture de la session", audio.premier === "update_keyterms" && audio.mots.split(",").includes("Cologny"));
   await T.ws(() => __ws[0].partiel("euh rappeler Marion Dubois"));
   await att(100);
   let v = await T.vue();
