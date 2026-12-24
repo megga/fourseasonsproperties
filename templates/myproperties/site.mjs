@@ -33,6 +33,7 @@ export const CLIENT = {
     "match",
     "notes",
     "envois",
+    "envoi-match",
     "dictee",
     "fiche-pdf",
     "alix",

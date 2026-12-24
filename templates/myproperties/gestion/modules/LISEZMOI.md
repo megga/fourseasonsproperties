@@ -20,6 +20,8 @@ Dans l'application, `allume(nom)` (`app/socle.js`) dit si un module est allumé,
 
 `envois` a le même verrou, avec sa propre liste (`acces/envois-comptes.json`, même forme, tout rôle, les requêtes d'Alix comprises, au nom du compte) : hors liste, le compte n'a ni l'onglet, ni ses fichiers, ni ses routes, et aucune relance ne se pose pour ses clients (`gestion/envois-comptes.mjs`).
 
+`envoi-match` (un bien envoyé au client depuis Match) a le même verrou, avec sa propre liste (`acces/envoi-match-comptes.json`) : hors liste, ses routes et ses fichiers (`app/envoi-match.js`, `app/envoi-match.css`) rendent 404, l'écran Match est celui de toujours et l'accord du client aux messages WhatsApp ne paraît dans aucune réponse (`gestion/envoi-match-comptes.mjs`). Ouvert sans `envois`, un message remis s'inscrit quand même dans les envois du client, sans relance.
+
 Les feuilles propres à un module (`app/notes.css`, `app/fiches.css`) restent chargées chez tous les clients pour l'instant (décision 11b.2).
 
 ## Un module ajouté plus tard

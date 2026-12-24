@@ -148,6 +148,10 @@ const API = (() => {
     correspondances: () => appeler("GET", "/clients/correspondances"),
     marquerCorrespondances: (paires, geste) => appeler("PUT", "/clients/correspondances", { paires, ...geste }),
     noterEnvoi: (id, slug, reference) => appeler("POST", "/clients/recherches/" + encodeURIComponent(id) + "/envois", { slug, reference: reference || "", origine: "match" }),
+    // Un bien envoyé au client par WhatsApp (module envoi-match, app/envoi-match.js) : les états, l'aperçu, l'envoi.
+    etatsWhatsapp: () => appeler("GET", "/clients/correspondances/envoi"),
+    apercuWhatsapp: (recherche, slug) => appeler("GET", "/clients/correspondances/envoi?" + new URLSearchParams({ recherche, slug })),
+    envoyerWhatsapp: (envoi) => appeler("POST", "/clients/correspondances/envoi", envoi),
     // Les envois (module envois, app/envois.js) : un envoi saisi à la main, le retour du client, le jour de relance.
     saisirEnvoi: (corps) => appeler("POST", "/clients/envois", corps),
     changerEnvoi: (id, envoi, champs) => appeler("PUT", "/clients/recherches/" + encodeURIComponent(id) + "/envois/" + envoi, champs),

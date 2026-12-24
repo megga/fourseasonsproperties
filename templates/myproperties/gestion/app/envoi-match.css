@@ -1,0 +1,117 @@
+/* Envoyer un bien au client depuis Match (module envoi-match, app/envoi-match.js), d'après la maquette validée par Julien le
+   24.12.2026 (docs/myproperties/maquette-envoi-match/). Couleurs : les variables de l'Apparence seules. Préfixe em-. */
+
+/* ─── La ligne d'un client ─── à droite, les gestes ; sous le nom, les critères, puis l'état de l'envoi à leur place. */
+.m-nom{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-client .m-neuf{flex:none}
+/* Les critères : un groupe entier (« CHF 5 à 8 millions ») tient sur la ligne ou n'y est pas, jamais coupé au milieu. Seules les
+   communes se coupent, sinon une longue liste cacherait tout ce qui la suit. */
+.em-crit{display:flex;flex-wrap:wrap;height:20px;line-height:20px;overflow:hidden}
+.em-crit span{flex:none;white-space:nowrap}
+.em-crit .em-lieux{flex:1 1 90px;max-width:max-content;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.em-gestes{flex:none;display:flex;align-items:center;gap:12px}
+.em-gestes .btn{height:40px;padding:0 20px}
+/* Sans réponse : « Envoyer » seul, à la place qu'il a toujours (la croix fait 40 px, l'écart 16). */
+.em-gestes.em-seul{margin-right:56px}
+/* « Déjà envoyé » seul, de même : la place d'« Envoyer » (101 px, l'écart 12) reste vide. */
+.em-gestes.em-deja{margin-right:113px}
+.em-etat{display:flex;align-items:center;gap:6px;height:20px;margin-top:3px;font-size:var(--t-13);line-height:20px;color:var(--gris-texte);white-space:nowrap}
+.em-etat svg{flex:none;color:var(--accent)}
+.em-etat.em-neutre svg{color:inherit}
+.em-etat.em-echec,.em-etat.em-echec svg{color:var(--rouge)}
+/* L'état change sur place, en fondu : la ligne ne bouge pas. */
+.em-change .em-etat>*{transition:opacity .2s ease}
+@starting-style{.em-change .em-etat>*{opacity:0}}
+/* Lu par un lecteur d'écran, jamais affiché : l'état qui vient de changer. */
+.em-annonce{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* ─── La feuille ─── la fenêtre commune, 480 px de large ; au bas de l'écran sur téléphone (.feuille, mobile.css). */
+.fenetre.em-fen{max-width:480px;--em-filet:color-mix(in srgb,var(--trait) 60%,var(--gris))}
+.em-fen .f-entete-fen h2{overflow-wrap:anywhere;text-wrap:balance}
+.em-fen .f-entete-fen h2:focus{outline:none}
+/* Le numéro se vérifie d'un coup d'œil : un contour fin, sans le fond des champs. La surface teintée reste au message. */
+.em-fen .saisie{background:none;border-color:var(--em-filet)}
+.em-fen .saisie:focus-visible{border-color:transparent}
+/* Le numéro ne change plus tant que WhatsApp n'a pas répondu : du texte, plus un champ. */
+.em-fen .saisie.em-fixe{height:24px;padding:0;border-color:transparent;border-radius:0}
+.em-fen .saisie.em-fixe:focus-visible{outline:none}
+/* L'erreur se pose au bout du libellé : rien ne descend quand elle arrive. */
+.em-lab{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.em-lab label{flex:none}
+.em-erreur{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:var(--t-13);line-height:19px;white-space:nowrap;color:var(--rouge)}
+/* Un seul cadre : au focus, celui du champ passe au rouge et la bordure s'efface. */
+.em-fen .saisie[aria-invalid="true"]{border-color:var(--rouge)}
+.em-fen .saisie[aria-invalid="true"]:focus-visible{border-color:transparent;outline-color:var(--rouge)}
+/* L'accord : le texte de la case et « Accord manquant » ne tiennent pas côte à côte à 390 px. L'erreur se pose sous le
+   texte, dans le vide que la ligne de 44 px laisse déjà : là non plus, rien ne descend. */
+.em-accord{position:relative;margin-bottom:6px}
+.em-accord .em-erreur{position:absolute;left:32px;top:calc(100% - 9px)}
+.case[aria-invalid="true"]{border-color:var(--rouge)}
+.case[aria-invalid="true"]:focus-visible{border-color:color-mix(in srgb,var(--gris) 78%,var(--blanc));outline-color:var(--rouge)}
+/* Le message : la bulle reçue de WhatsApp, ses deux boutons dedans, en gris : ils sont au client, rien ne s'y touche. */
+.em-fond{padding:var(--e2);border-radius:14px;background:var(--sable)}
+.em-bulle{position:relative;max-width:320px;border-radius:4px 14px 14px 14px;background:var(--blanc);box-shadow:0 1px 1px rgba(var(--ombre-rgb),.08);user-select:none;-webkit-user-select:none}
+.em-bulle p{margin:0;padding:12px 14px 14px;line-height:1.5;text-wrap:pretty}
+.em-choix{display:block;padding:12px 14px;border-top:1px solid var(--trait);color:var(--gris-texte);text-align:center}
+html[data-mode="sombre"] .em-fond{background:var(--rail)}
+html[data-mode="sombre"] .em-bulle{background:var(--sable);box-shadow:none}
+html[data-mode="sombre"] .em-choix{border-color:var(--em-filet)}
+/* Le message arrive : sa place est déjà prise, trois lignes passent si l'attente dure. */
+.em-place{visibility:hidden}
+.em-attend{position:absolute;inset:0 0 auto;display:flex;flex-direction:column;gap:12px;padding:18px 14px}
+.em-attend i{height:10px}
+.em-attend i:last-child{width:60%}
+/* Il n'est pas arrivé : le mot et « Réessayer » au milieu de la bulle, qui garde sa hauteur. */
+.em-rate{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--e2);border-radius:inherit;background:inherit;color:var(--gris-texte)}
+/* « Envoyer » attend le message : il pâlit après un instant seulement, un message déjà là ne le fait pas clignoter. */
+#em-ok{transition:background .3s ease-in-out,opacity .15s ease,transform .18s cubic-bezier(.22,.61,.36,1)}
+#em-ok[aria-disabled]:not(.em-part){opacity:.3;cursor:default;transition:opacity .15s ease .3s}
+@starting-style{#em-ok[aria-disabled]:not(.em-part){opacity:1}}
+.em-wa{box-sizing:border-box;width:100%;justify-content:center}
+/* Pendant l'envoi : la roue à la place du mot, la largeur ne change pas ; « Annuler » ne peut plus rien, il pâlit. */
+.em-fen .pied .btn-blanc[aria-disabled]{opacity:.3;cursor:default}
+.btn.em-part{position:relative;color:transparent;pointer-events:none}
+.btn.em-part::after{content:"";position:absolute;inset:0;margin:auto;width:16px;height:16px;box-sizing:border-box;border:2px solid var(--btn-encre);border-top-color:transparent;border-radius:50%;animation:em-tourne .7s linear infinite}
+@keyframes em-tourne{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.btn.em-part::after{animation:none}}
+
+/* ─── « Modifier le contact » ─── la case sous « Téléphone », plus près de lui que du rang suivant. */
+.fenetre-contact .em-contact-accord{margin-top:-10px}
+.fenetre-contact .em-contact-accord .cases{display:flex}
+@media (min-width:1100px){.fenetre-contact .em-contact-accord{grid-column:3 / -1}}
+/* Au téléphone, un numéro international se lit en entier. */
+@media (max-width:560px){.fenetre-contact .champ:has(>#r-tel){grid-column:1 / -1}}
+
+@media (max-width:1099px){
+  /* Le retour à la hauteur du bouton d'Alix. */
+  body.ax-actif .match-ouvert .m-detail{padding-top:var(--e2)}
+  /* Deux lignes de texte, puis les gestes dessous sur la largeur du texte ; Écarter reste en haut, loin d'Envoyer. */
+  .m-client{display:grid;grid-template-columns:44px minmax(0,1fr) 31px;gap:0 12px}
+  .em-gestes{grid-column:2 / -1;flex-wrap:wrap;margin-top:14px}
+  .em-gestes .btn{flex:1 1 0;min-width:max-content;height:44px;padding:0 12px}
+  .em-gestes:is(.em-seul,.em-deja){margin-right:0}
+  .em-gestes:is(.em-seul,.em-deja) .btn{flex:none;width:calc(50% - 6px)}
+  .em-gestes.em-seul .btn{margin-left:auto}
+  .m-client:not(:has(.m-ecarter)) .m-client-texte{grid-column:2 / -1}
+  /* 44 px au doigt, la croix alignée sur le bord des boutons. */
+  .m-ecarter{grid-row:1;grid-column:3;width:44px;height:44px}
+  .m-nom{padding:11px 0;margin:-11px 0}
+  .em-fen .pied .btn{flex:1 1 0;min-width:0;padding:0 8px}
+}
+/* La même ligne sur ordinateur quand la liste est étroite (petite fenêtre, panneau d'Alix ouvert) : sans cela, les gestes
+   prendraient la place du nom. */
+.m-clients{container-type:inline-size}
+@container (max-width:560px){
+  .m-client{display:grid;grid-template-columns:44px minmax(0,1fr) 31px;gap:0 12px}
+  .em-gestes{grid-column:2 / -1;flex-wrap:wrap;margin-top:14px}
+  .em-gestes .btn{flex:1 1 0;min-width:max-content;height:44px;padding:0 12px}
+  .em-gestes:is(.em-seul,.em-deja){margin-right:0}
+  .em-gestes:is(.em-seul,.em-deja) .btn{flex:none;width:calc(50% - 6px)}
+  .em-gestes.em-seul .btn{margin-left:auto}
+  .m-client:not(:has(.m-ecarter)) .m-client-texte{grid-column:2 / -1}
+  .m-ecarter{grid-row:1;grid-column:3;width:44px;height:44px}
+}
+@media (max-width:560px){.em-accord .em-erreur{left:31px}}
+@media (max-width:359px){.em-fen :is(.f-entete-fen,.f-champs,.pied){padding-inline:var(--e2)}}
+/* Le message d'un refus passe en haut de l'écran : en bas, il couvrirait « Envoyer » (app.css fait de même pour les Biens). */
+@media (max-width:1099px){#voile:not([hidden]):has(.em-fen) ~ .toast{top:calc(16px + env(safe-area-inset-top,0px));bottom:auto}}

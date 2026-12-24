@@ -18,6 +18,8 @@
 //   GET  <SOCLE_URL>/site/<client>/conversation  ?avant=        le fil du compte, 30 par page : {messages, suite}
 //                                                                  (gestion/alix.mjs) ; les deux avec le compte signé
 //                                                                  dans X-Gestion-Compte (GESTION_PANNEAU_CLE)
+//   POST <SOCLE_URL>/site/<client>/match     {cle, …}              un bien envoyé au client par WhatsApp : {etat, motif}
+//                                                                  (gestion/envoi-match.mjs)
 //   POST <SOCLE_URL>/site/<client>/dictee    {mots}                une session de dictée en direct : {jeton, adresse,
 //                                                                  mots, duree} (gestion/dictee.mjs)
 //   POST <SOCLE_URL>/site/<client>/dictee/propre  {texte, mots}    un texte dicté remis au propre : {texte}

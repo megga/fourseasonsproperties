@@ -15,23 +15,26 @@
 import { MODULES } from "./modules.mjs";
 
 export const CLE_COMPTES_ENVOIS = "acces/envois-comptes.json";
-/** Les routes de l'API qui dépendent de la liste ; les autres ne la lisent pas (et n'ont pas le module). */
+/** Les routes de l'API qui dépendent de la liste ; les autres ne la lisent pas (et n'ont pas le module). Les mêmes pour
+ *  celle de l'envoi depuis Match. */
 export const ROUTES_DE_LA_LISTE = /^\/(?:donnees|clients|alix\/a-traiter)(?:$|\/)/;
 export const MODULE_ENVOIS = "envois";
 /** Les fichiers du module, introuvables pour qui ne l'a pas. */
 export const FICHIERS_DES_ENVOIS = [...MODULES.envois.scripts, ...MODULES.envois.styles].map((f) => "/gestion/" + f);
 
-/** Les courtiers de la liste ; un ensemble vide si elle est absente, illisible ou mal formée. */
-export async function comptesDesEnvois(env) {
+/** Les courtiers d'une liste {"comptes": […]} rangée dans R2 ; un ensemble vide si elle est absente, illisible ou mal
+ *  formée. `nom` : ce que le journal en dit. Celle des envois, et celle de l'envoi depuis Match (envoi-match-comptes.mjs). */
+export async function comptesDeLaListe(env, cle, nom) {
   try {
-    const objet = await env?.PHOTOS?.get(CLE_COMPTES_ENVOIS);
+    const objet = await env?.PHOTOS?.get(cle);
     const lu = objet ? JSON.parse(await objet.text()) : null;
     return new Set((Array.isArray(lu?.comptes) ? lu.comptes : []).filter((c) => typeof c === "string" && c));
   } catch (e) {
-    console.error("envois : liste des comptes illisible, module fermé à tous", e?.name ?? "");
+    console.error(`${nom} : liste des comptes illisible, module fermé à tous`, e?.name ?? "");
     return new Set();
   }
 }
+export const comptesDesEnvois = (env) => comptesDeLaListe(env, CLE_COMPTES_ENVOIS, "envois");
 
 /** Les relances de ce courtier se posent : le module est allumé et ouvert à son compte (config.comptesEnvois, posé par
  *  gestion() ; absent, rien n'est ouvert). */

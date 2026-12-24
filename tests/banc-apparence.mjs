@@ -28,7 +28,7 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 const client = lireClient("fourseasons");
 const MODULES = process.env.APPARENCE === "0" ? client.modules.filter((m) => m !== "apparence") : [...new Set([...client.modules, "apparence"])];
 const copie = siteDeTest(SITE);
-const { CLIENT, SITE: SITE_GENEVE } = composer({ ...client, modules: MODULES.filter((m) => m !== "alix-panneau") }, "geneve");
+const { CLIENT, SITE: SITE_GENEVE } = composer({ ...client, modules: MODULES.filter((m) => !["alix-panneau", "envoi-match"].includes(m)) }, "geneve");
 fs.writeFileSync(path.join(copie, "site.mjs"), `export const CLIENT = ${JSON.stringify(CLIENT)};\nexport const SITE = ${JSON.stringify(SITE_GENEVE)};\n`);
 const worker = (await import(pathToFileURL(path.join(copie, "_worker.js")))).default;
 process.on("exit", () => fs.rmSync(copie, { recursive: true, force: true }));
