@@ -2330,9 +2330,18 @@ try {
   await vueBiens("tous");
   await page.click("#biens-tout");
   cas("« Tout ouvrir » : tout est ouvert", (await comptes()) === compte(0) && (await caseTout()) === "ouvert");
+  // Un bien archivé plus tôt dans cette suite n'est pas dans la fenêtre : il garde le blocage qu'il tenait des autres.
+  const archives = await page.evaluate(() => { const p = accesDe(ACCES.biens.id); return BIENS.filter((b) => p.sites.includes(b.site) && b.statut === "archivee").map((b) => b.slug); });
+  const resteBloque = archives.length ? { autres: "ouvert", liste: Object.fromEntries(archives.map((x) => [x, BLOQUE])) } : null;
+  cas("« Tout ouvrir » après un blocage général : seul un bien archivé reste bloqué", memes(await enregistrerBiens(), { biens: resteBloque, biensAvant: bloqueTout }));
+  // Sans bien archivé bloqué, « Tout ouvrir » rend l'accès à tous les biens : plus aucune liste.
+  const unSeul = { autres: "ouvert", liste: { [cible.slug]: BLOQUE } };
+  await page.evaluate(async ([n, biens]) => { const p = (await API.personnes()).personnes.find((q) => q.nom === n); remplacerAcces((await API.biensPersonne(p.id, p.biens, biens)).personne); rendre(); }, ["Mélanie Tappin", unSeul]);
+  await ouvrirBiens("Mélanie Tappin");
+  await page.click("#biens-tout");
   const ouvertTout = await enregistrerBiens();
   await page.click('.ac-carte:has-text("Mélanie Tappin") .ac-ouvrir');
-  cas("« Tout ouvrir » envoie biens: null, et la personne ne parle plus de biens", memes(ouvertTout, { biens: null, biensAvant: bloqueTout })
+  cas("« Tout ouvrir » envoie biens: null, et la personne ne parle plus de biens", memes(ouvertTout, { biens: null, biensAvant: unSeul })
     && (await personne("Mélanie Tappin")).biens === null && await page.locator(".ac-p .ac-bien").count() === 0);
   await page.click('[data-a="acces-retour"]');
   // Un bien bloqué ailleurs (un autre appareil, Alix) pendant que la fenêtre est ouverte (24.12.2026) : l'enregistrement
