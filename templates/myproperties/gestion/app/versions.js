@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.22.2",
+    date: "24 décembre 2026",
+    changements: [
+      ["Fix", "À la création d'un bien, la question « Accès à ce bien » pouvait rouvrir ce bien à une personne à qui on venait de le bloquer sur un autre appareil, ou remettre un cadenas sur une carte masquée. Elle n'enregistre plus que les choix qu'on change. Si le bien a été réglé ailleurs entre-temps, elle le dit et reste ouverte."],
+    ],
+  },
+  {
     numero: "V2.22.1",
     date: "24 décembre 2026",
     changements: [

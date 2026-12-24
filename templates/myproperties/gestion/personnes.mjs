@@ -71,8 +71,11 @@
 //                                                       remplace toute la liste : il part avec biensAvant, les biens
 //                                                       tels qu'ils ont été lus. S'ils ont changé depuis (un blocage
 //                                                       posé ailleurs), rien n'est écrit : 409 { erreur, personne }
-//   PUT    /api/gestion/personnes/<id>/biens/<slug>     { regle } (null : le bien suit « autres ») → { ok, personne } ;
-//                                                       un seul bien, permis à Alix (« ouvre la villa à Mélanie »)
+//   PUT    /api/gestion/personnes/<id>/biens/<slug>     { regle, regleAvant? } (null : le bien suit « autres ») →
+//                                                       { ok, personne } ; un seul bien, permis à Alix (« ouvre la
+//                                                       villa à Mélanie »), qui n'envoie que la règle. La gestion y
+//                                                       joint regleAvant, celle qu'elle a lue : si elle a changé
+//                                                       depuis, rien n'est écrit : 409 { erreur, personne }
 //   PUT    /api/gestion/personnes/flous                 { flous: { <nom>: <data URI> } } → { ok } (2 000 au plus)
 //   POST   /api/gestion/personnes/<id>/fermer-sessions  {} → la personne : « Fermer les sessions » (Julien,
 //                                                       21.12.2026), tous ses cookies coupés, sur tous les appareils ;
@@ -896,8 +899,19 @@ export async function personnesRoute(request, env, route, session, json, { atten
       const [, id, slug] = unBien;
       const p = avant.personnes[id];
       if (!p) return json({ erreur: "Accès introuvable." }, 404);
+      // La question « Accès à ce bien », restée ouverte pendant qu'Alix ou un autre appareil bloque ce bien, le rouvrait
+      // (24.12.2026). Un onglet chargé avant cette règle n'envoie pas regleAvant : refusé, comme pour la liste entière.
+      if (!alix && !("regle" in corps && "regleAvant" in corps)) return json({ erreur: PAGE_PERIMEE }, 409);
       const regle = corps.regle === null ? null : regleSaisie(corps.regle);
-      if (!("regle" in corps) || (corps.regle !== null && !regle)) return json({ erreur: "Le réglage du bien est illisible." }, 400);
+      const lue = "regleAvant" in corps ? regleSaisie(corps.regleAvant) : undefined;
+      if (!("regle" in corps) || (corps.regle !== null && !regle) || lue === null) return json({ erreur: "Le réglage du bien est illisible." }, 400);
+      const enPlace = JSON.stringify(regleDuBien(p, slug));
+      // Déjà la règle voulue (une réponse perdue, puis le même envoi) : rien à refuser.
+      if (lue !== undefined && enPlace !== JSON.stringify(lue) && enPlace !== JSON.stringify(regle ?? p.biens?.autres ?? "ouvert")) {
+        const fiche = ((await FICHES.lire(env)) || {})[id];
+        const connexions = await lireConnexions(env);
+        return json({ erreur: BIENS_CHANGES, personne: vue(id, p, ranger(fiche, p), (connexions || {})[id]) }, 409);
+      }
       let neuve = p;
       if (p.biens || (regle !== null && regle !== "ouvert")) {
         const liste = { ...(p.biens?.liste || {}) };

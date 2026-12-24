@@ -2296,7 +2296,12 @@ try {
   await page.click('[data-a="acces-retour"]');
   // Un bien bloqué ailleurs (un autre appareil, Alix) pendant que la fenêtre est ouverte (24.12.2026) : l'enregistrement
   // le rouvrait. La liste périmée est refusée, la fenêtre reprend le blocage et garde ce qui vient d'être choisi.
-  const bloquerAilleurs = (slug) => page.evaluate(([n, x, regle]) => API.personnes().then((r) => API.regleBien(r.personnes.find((p) => p.nom === n).id, x, regle)).then(() => {}), ["Mélanie Tappin", slug, BLOQUE]);
+  const reglerAilleurs = (nom, slug, regle) => page.evaluate(async ([n, x, r]) => {
+    const p = (await API.personnes()).personnes.find((q) => q.nom === n);
+    const rep = await fetch(`/api/gestion/personnes/${p.id}/biens/${x}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ regle: r, regleAvant: regleDe(p.biens, x) }) });
+    if (!rep.ok) throw new Error("réglage ailleurs : " + rep.status);
+  }, [nom, slug, regle]);
+  const bloquerAilleurs = (slug) => reglerAilleurs("Mélanie Tappin", slug, BLOQUE);
   const etatBien = (slug) => presse(`#biens-liste [data-a="biens-etat"][data-k="${slug}"]`);
   const listeServeur = async () => Object.keys((await personne("Mélanie Tappin")).biens?.liste || {}).sort().join();
   await page.click('.ac-carte:has-text("Mélanie Tappin") .ac-ouvrir');
@@ -2403,8 +2408,46 @@ try {
   await page.click('#voile [data-a="nouveau-ok"]');
   await toast("Accès enregistrés");
   const parBien = envois.filter((e) => e.chemin.endsWith("/biens/" + neuf));
-  cas("Enregistrer envoie la règle du nouveau bien pour chacun", parBien.length === 2 && parBien.every((e) => e.corps.regle === "ouvert"));
+  cas("Enregistrer n'envoie que le choix changé, avec la règle lue", JSON.stringify(parBien.map((e) => e.corps)) === JSON.stringify([{ regle: "ouvert", regleAvant: BLOQUE }]), JSON.stringify(parBien.map((e) => e.corps)));
   cas("le serveur l'ouvre à Mélanie, qui garde le reste bloqué", await page.evaluate((x) => API.personnes().then((r) => { const p = r.personnes.find((q) => q.nom === "Mélanie Tappin"); return p.biens.liste[x] === "ouvert" && p.biens.autres.carte === "cadenas"; }), neuf));
+  // La question restée ouverte pendant qu'un autre appareil ou Alix règle ce bien (24.12.2026) : enregistrer sans toucher
+  // au choix d'une personne le rouvrait, ou ramenait sa carte masquée au cadenas.
+  const MASQUEE = { ...BLOQUE, carte: "masquee" };
+  const poserQuestion = async () => { await page.evaluate((x) => { questionNouveauBien(bienDe(x)); }, neuf); await page.waitForSelector('#voile [data-a="nouveau-ok"]'); envois.length = 0; };
+  const choisir = (nom, v) => page.click(`#voile .bien-acces:has-text("${nom}") [data-a="nouveau-choix"][data-v="${v}"]`);
+  const choisi = (nom) => page.textContent(`#voile .bien-acces:has-text("${nom}") [aria-pressed="true"]`);
+  const enPlace = async (nom) => JSON.stringify((await personne(nom)).biens.liste[neuf]);
+  const reglesParties = () => envois.filter((e) => e.chemin.endsWith("/biens/" + neuf)).length;
+  await calme();
+  await poserQuestion();
+  await reglerAilleurs("Visiteur", neuf, MASQUEE);
+  envois.length = 0;
+  await choisir("Mélanie Tappin", "bloque");
+  await page.click('#voile [data-a="nouveau-ok"]');
+  await toast("Accès enregistrés"); await calme();
+  cas("un bien bloqué ailleurs, question ouverte, reste bloqué pour qui on n'a pas touché", (await enPlace("Visiteur")) === JSON.stringify(MASQUEE) && reglesParties() === 1, await enPlace("Visiteur"));
+  await reglerAilleurs("Visiteur", neuf, MASQUEE);
+  await poserQuestion();
+  await page.click('#voile [data-a="nouveau-ok"]');
+  await page.waitForSelector("#voile", { state: "hidden" }); await calme();
+  cas("enregistrer sans rien toucher n'envoie rien : la carte masquée le reste", (await enPlace("Visiteur")) === JSON.stringify(MASQUEE) && reglesParties() === 0, await enPlace("Visiteur"));
+  // Réglé des deux côtés : refusé, la question reste ouverte et montre le blocage en place. Deux Entrée d'affilée n'y passent pas outre.
+  await poserQuestion();
+  await reglerAilleurs("Visiteur", neuf, BLOQUE);
+  await choisir("Mélanie Tappin", "ouvert"); await choisir("Visiteur", "ouvert");
+  await page.focus('#voile [data-a="nouveau-ok"]');
+  await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
+  const refusee = await toast("Les biens ont changé entre-temps. Vérifiez, puis enregistrez.").catch(() => false);
+  await calme();
+  cas("un bien réglé ailleurs et ici : la question le dit, reste ouverte et le montre bloqué", refusee && !(await page.evaluate(() => document.querySelector("#voile").hidden))
+    && (await page.textContent("#f-titre")) === "Accès à ce bien" && (await choisi("Visiteur")) === "Bloqué" && (await choisi("Mélanie Tappin")) === "Ouvert");
+  cas("…le serveur garde le blocage", (await enPlace("Visiteur")) === JSON.stringify(BLOQUE), await enPlace("Visiteur"));
+  if (refusee) {
+    await choisir("Visiteur", "ouvert");
+    await page.click('#voile [data-a="nouveau-ok"]');
+    await toast("Accès enregistrés"); await calme();
+  }
+  cas("choisi de nouveau, il s'ouvre, et l'autre choix est gardé", (await enPlace("Visiteur")) === '"ouvert"' && (await enPlace("Mélanie Tappin")) === '"ouvert"');
   const plusTard = await creerBien("Villa remise à plus tard");
   await page.waitForSelector('#voile [data-a="nouveau-ok"]');
   envois.length = 0;

@@ -434,14 +434,18 @@ document.addEventListener("input", (ev) => { if (ev.target.id === "biens-q" && A
 const relireCles = () => API.acces().then((a) => { if (a && lireAccesBiens(a) && $("#voile").hidden) rendreGarder(); }).catch(() => {});
 
 // À la création d'un bien (actions.js, creer-confirme) : chaque accès actif qui a une liste et ouvre le site du bien dit
-// s'il l'ouvre, préchoisi d'après ses « autres ». « Plus tard » ne change rien : le bien suit « autres ».
+// s'il l'ouvre, préchoisi d'après ses « autres ». « Plus tard » ne change rien : le bien suit « autres ». Enregistrer
+// n'envoie que les choix changés, avec la règle lue (lues) : un blocage posé ailleurs entre-temps reste (24.12.2026).
+const choixDe = (regle) => regle === "ouvert" ? "ouvert" : "bloque";
+const montrerChoix = (id) => document.querySelectorAll(`#voile [data-a="nouveau-choix"][data-k="${id}"]`).forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === ACCES.nouveau.choix[id]));
 function questionNouveauBien(b) {
   if (!REGLAGES.admin || !b || b.statut === "privee" || b.statut === "archivee") return;
   API.personnes().then((r) => {
     ACCES.donnees = r;
     const qui = r.personnes.filter((p) => p.biens && p.etat === "active" && p.sites.includes(b.site));
     if (!qui.length || !$("#voile").hidden || !bienDe(b.slug)) return;
-    ACCES.nouveau = { slug: b.slug, choix: Object.fromEntries(qui.map((p) => [p.id, regleDe(p.biens, b.slug) === "ouvert" ? "ouvert" : "bloque"])) };
+    const lues = Object.fromEntries(qui.map((p) => [p.id, regleDe(p.biens, b.slug)]));
+    ACCES.nouveau = { slug: b.slug, lues, choix: Object.fromEntries(qui.map((p) => [p.id, choixDe(lues[p.id])])) };
     fenetre({ titre: "Accès à ce bien", sous: b.titre, cls: "fenetre-biens",
       corps: `<div class="biens-liste c4">${qui.map((p) => `<div class="bien-acces"><div class="bien-acces-tete"><span class="bien-acces-texte"><span class="bien-acces-titre">${esc(p.nom)}</span><span class="sous">${esc(p.identifiant)}</span></span>
         <div class="choix-groupe petit" role="group" aria-label="${esc(p.nom)}">${[["ouvert", "Ouvert"], ["bloque", "Bloqué"]].map(([k, l]) => `<button type="button" data-a="nouveau-choix" data-k="${p.id}" data-v="${k}" ${PRESSE(ACCES.nouveau.choix[p.id] === k)}>${l}</button>`).join("")}</div></div></div>`).join("")}</div>`,
@@ -480,21 +484,25 @@ Object.assign(A, {
       });
     }, (r) => { remplacerAcces(r.personne); ACCES.biens = null; fermer(); rendreGarder(); toast("Biens enregistrés."); relireCles(); });
   },
-  "nouveau-choix": (v, el) => {
-    ACCES.nouveau.choix[el.dataset.k] = v;
-    el.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === v));
-  },
+  "nouveau-choix": (v, el) => { ACCES.nouveau.choix[el.dataset.k] = v; montrerChoix(el.dataset.k); },
   "nouveau-ok": () => {
+    // Au clavier, un second Entrée passe malgré .occupe : il fermerait la question sur un refus qu'on n'a pas lu.
+    if (enCours) return;
     const n = ACCES.nouveau, b = bienDe(n.slug);
     agir(async () => {
-      const regles = [];
-      for (const [id, c] of Object.entries(n.choix)) {
+      const regles = Object.entries(n.choix).filter(([id, c]) => c !== choixDe(n.lues[id])).map(([id, c]) => {
         const p = accesDe(id), autres = p?.biens ? regleNette(p.biens.autres) : "ouvert";
-        const regle = c === "ouvert" ? "ouvert" : autres !== "ouvert" ? autres : { ...BLOCAGE };
-        if (b) regles.push([b, regle]);
-        remplacerAcces((await API.regleBien(id, n.slug, regle)).personne);
+        return [id, c === "ouvert" ? "ouvert" : autres !== "ouvert" ? autres : { ...BLOCAGE }];
+      });
+      if (b) await envoyerFlous(regles.map(([, regle]) => [b, regle]));
+      // La personne rendue par le serveur : sa règle devient la règle lue, et son choix la suit.
+      const relire = (p) => { remplacerAcces(p); n.lues[p.id] = regleDe(p.biens, n.slug); n.choix[p.id] = choixDe(n.lues[p.id]); montrerChoix(p.id); };
+      for (const [id, regle] of regles) {
+        await API.regleBien(id, n.slug, n.lues[id], regle).then((r) => relire(r.personne), (err) => {
+          if (err.statut === 409 && err.reponse?.personne) { relire(err.reponse.personne); rendreGarder(); }
+          throw err;
+        });
       }
-      if (regles.length) await envoyerFlous(regles);
     }, () => { ACCES.nouveau = null; fermer(); rendreGarder(); toast("Accès enregistrés."); relireCles(); });
   },
   // La liste : une carte ouvre sa personne ; « … » ouvre ses gestes ; un geste du menu le ferme d'abord.
