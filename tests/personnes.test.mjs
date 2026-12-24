@@ -1288,6 +1288,10 @@ console.log("\nles biens par accès");
   cas("une règle lue illisible est refusée", (await reglerUn(A, { regle: "ouvert", regleAvant: { carte: "cadenas" } })).status === 400 && regleDeZoe(A) === JSON.stringify(masquee));
   cas("bâtie sur la règle en place, elle s'écrit", (await reglerUn(A, { regle: "ouvert", regleAvant: masquee })).status === 200 && regleDeZoe(A) === '"ouvert"');
   cas("le même envoi répété passe (une réponse perdue en route)", (await reglerUn(A, { regle: "ouvert", regleAvant: masquee })).status === 200 && regleDeZoe(A) === '"ouvert"');
+  // Le cas ordinaire de la question : le bien neuf n'est pas dans la liste, sa règle est celle des autres.
+  await gestionB(`/api/gestion/personnes/${idZoe}`, { methode: "PUT", entetes: gregB, corps: { biens: { autres: masquee, liste: { [A]: "ouvert" } }, biensAvant: { autres: "ouvert", liste: { [A]: "ouvert" } } } });
+  cas("un bien absent de la liste se compare à la règle des autres", (await reglerUn(C, { regle: "ouvert", regleAvant: "ouvert" })).status === 409
+    && (await reglerUn(C, { regle: "ouvert", regleAvant: masquee })).status === 200 && regleDeZoe(C) === '"ouvert"');
   cas("un autre bien changé ailleurs ne la gêne pas", (await reglerUn(B, { regle: bloque() }, alixB)).status === 200
     && (await reglerUn(A, { regle: bloque(), regleAvant: "ouvert" })).status === 200 && regleDeZoe(A) === JSON.stringify(bloque()));
 

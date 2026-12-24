@@ -1028,9 +1028,11 @@ quand c'est elle qui l'admet) est touchée.
   sous sa flèche ; les communs sont ceux d'`autres`, ou à défaut ceux du
   plus grand nombre de biens bloqués. La ligne de l'accès dit « N biens ouverts sur M ». À la création d'un
   bien, une fenêtre « Accès à ce bien » montre une case par accès actif qui a
-  une liste et ouvre ce site, cochée quand le bien lui est ouvert ; « Enregistrer » n'envoie que
-  les choix changés, « Plus tard » laisse le bien suivre `autres`. La fiche
-  d'un bien de `reserves` montre son mot de passe.
+  une liste et ouvre ce site, cochée quand le bien lui est ouvert ; « Enregistrer » relit les
+  accès, corrige les choix affichés qui ne sont plus vrais (la question reste
+  alors ouverte), puis n'envoie que les choix changés ; « Plus tard » laisse
+  le bien suivre `autres`. La fiche d'un bien de `reserves` montre son mot de
+  passe.
 - **Pas encore** : Alix sur WhatsApp (« ouvre la villa de Cologny à
   Mélanie », et la question quand elle crée un bien) se fait dans le socle
   (megga-agents, `packs/immobilier/acces.py`) avec la route

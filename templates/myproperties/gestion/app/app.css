@@ -380,7 +380,10 @@ label:active>.case{transform:scale(.92)}
   .bien-l .biens-reglages{padding-left:34px}
   /* Un message pendant que la fenêtre Biens est ouverte se pose au-dessus d'« Enregistrer », sans le couvrir. */
   #voile:not([hidden]):has(#biens-liste) ~ .toast{bottom:calc(164px + env(safe-area-inset-bottom,0px))}
-  /* La question d'un bien neuf grandit avec le nombre de personnes : en haut de l'écran, le message ne couvre jamais « Enregistrer ». */
+}
+/* La question d'un bien neuf grandit avec le nombre de personnes : au téléphone, droit ou couché, le message se pose en haut
+   de l'écran, sans jamais couvrir « Enregistrer ». */
+@media (max-width:560px),(max-height:500px){
   #voile:not([hidden]):has([data-a="nouveau-ok"]) ~ .toast{top:calc(16px + env(safe-area-inset-top,0px));bottom:auto}
 }
 /* Sur un écran bas (téléphone couché), la fenêtre Biens défile en entier, comme « Modifier l'accès ». */

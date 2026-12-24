@@ -649,13 +649,18 @@ try {
   await finies();
   await capture("question-changee-tel");
   cas("la question, bien réglé ailleurs, au doigt : le bien s'y montre bloqué", !(await page.isChecked('#voile label:has-text("Maître Rochat") input')));
-  // La fenêtre grandit avec le nombre de personnes : mesuré de une à huit lignes.
-  const couverts = await page.evaluate(() => Array.from({ length: 8 }, (_, k) => {
-    const l = document.querySelector("#voile .biens-liste");
-    if (k) l.append(l.firstElementChild.cloneNode(true));
-    const [m, b] = ["#toast", '#voile [data-a="nouveau-ok"]'].map((s) => document.querySelector(s).getBoundingClientRect());
-    return m.top < b.bottom && m.bottom > b.top ? `${k + 1} : message ${Math.round(m.top)} à ${Math.round(m.bottom)}, bouton ${Math.round(b.top)} à ${Math.round(b.bottom)}` : "";
-  }).filter(Boolean));
+  // La fenêtre grandit avec le nombre de personnes : mesuré de une à huit lignes, droit puis couché.
+  const couverts = [];
+  for (const [width, height] of [[390, 844], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    couverts.push(...await page.evaluate(() => Array.from({ length: 8 }, (_, k) => {
+      const l = document.querySelector("#voile .biens-liste");
+      l.replaceChildren(...Array.from({ length: k + 1 }, () => l.firstElementChild.cloneNode(true)));
+      const [m, b] = ["#toast", '#voile [data-a="nouveau-ok"]'].map((s) => document.querySelector(s).getBoundingClientRect());
+      return m.top < b.bottom && m.bottom > b.top ? `${innerWidth} × ${innerHeight}, ${k + 1} : message ${Math.round(m.top)} à ${Math.round(m.bottom)}, bouton ${Math.round(b.top)} à ${Math.round(b.bottom)}` : "";
+    }).filter(Boolean)));
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   cas("…le message ne couvre jamais Enregistrer", !couverts.length);
   if (couverts.length) console.log("       " + couverts.join(" | "));
   await page.evaluate(() => fermer());

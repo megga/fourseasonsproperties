@@ -496,7 +496,8 @@ const relireCles = () => API.acces().then((a) => { if (a && lireAccesBiens(a) &&
 
 // À la création d'un bien (actions.js, creer-confirme) : chaque accès actif qui a une liste et ouvre le site du bien dit
 // s'il l'ouvre, préchoisi d'après ses « autres ». « Plus tard » ne change rien : le bien suit « autres ». Enregistrer
-// n'envoie que les choix changés, avec la règle lue (lues) : un blocage posé ailleurs entre-temps reste (24.12.2026).
+// relit les accès, puis n'envoie que les choix changés, avec la règle lue (lues) : un blocage posé ailleurs entre-temps
+// reste (24.12.2026). Si un choix affiché n'est plus vrai, la question le corrige et reste ouverte.
 const choixDe = (regle) => regle === "ouvert" ? "ouvert" : "bloque";
 const montrerChoix = (id) => { const c = $(`#voile [data-a="nouveau-choix"][data-k="${id}"]`); if (c) c.checked = ACCES.nouveau.choix[id] === "ouvert"; };
 function questionNouveauBien(b) {
@@ -583,17 +584,21 @@ Object.assign(A, {
   },
   "nouveau-choix": (v, el) => { ACCES.nouveau.choix[el.dataset.k] = el.checked ? "ouvert" : "bloque"; },
   "nouveau-ok": () => {
-    // Au clavier, un second Entrée passe malgré .occupe : il fermerait la question sur un refus qu'on n'a pas lu.
+    // Au clavier, un second Entrée pendant l'envoi passe malgré .occupe : il fermerait la question sur un refus pas encore lu.
     if (enCours) return;
     const n = ACCES.nouveau, b = bienDe(n.slug);
     agir(async () => {
+      // La personne rendue par le serveur : sa règle devient la règle lue, et son choix la suit.
+      const relire = (p) => { remplacerAcces(p); n.lues[p.id] = regleDe(p.biens, n.slug); n.choix[p.id] = choixDe(n.lues[p.id]); montrerChoix(p.id); };
+      const changees = (await API.personnes()).personnes.filter((p) => n.lues[p.id] && !memeRegle(regleDe(p.biens, n.slug), n.lues[p.id]));
+      const faux = changees.some((p) => n.choix[p.id] !== choixDe(regleDe(p.biens, n.slug)));
+      changees.forEach(relire);
+      if (faux) { rendreGarder(); throw new Error("Les biens ont changé entre-temps. Vérifiez, puis enregistrez."); }
       const regles = Object.entries(n.choix).filter(([id, c]) => c !== choixDe(n.lues[id])).map(([id, c]) => {
         const p = accesDe(id), autres = p?.biens ? regleNette(p.biens.autres) : "ouvert";
         return [id, c === "ouvert" ? "ouvert" : autres !== "ouvert" ? autres : { ...BLOCAGE }];
       });
       if (b) await envoyerFlous(regles.map(([, regle]) => [b, regle]));
-      // La personne rendue par le serveur : sa règle devient la règle lue, et son choix la suit.
-      const relire = (p) => { remplacerAcces(p); n.lues[p.id] = regleDe(p.biens, n.slug); n.choix[p.id] = choixDe(n.lues[p.id]); montrerChoix(p.id); };
       for (const [id, regle] of regles) {
         await API.regleBien(id, n.slug, n.lues[id], regle).then((r) => relire(r.personne), (err) => {
           if (err.statut === 409 && err.reponse?.personne) { relire(err.reponse.personne); rendreGarder(); }
