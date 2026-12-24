@@ -96,8 +96,12 @@ cas("sans session, l'API répond 401",
   (await worker.fetch(req("/api/gestion/donnees"), env())).status === 401);
 cas("la page de connexion se sert sans session, hors de la porte du site",
   (await (await worker.fetch(req("/gestion/connexion"), env())).text()) === "CONTENU:/gestion/connexion.html");
-cas("Motion, qui fait flotter les bulles de la connexion, se sert sans session",
-  (await (await worker.fetch(req("/gestion/motion-mini.js"), env())).text()) === "CONTENU:/gestion/motion-mini.js");
+cas("le dessin et la vidéo de la connexion se servent sans session",
+  (await (await worker.fetch(req("/gestion/decor/geneve.mp4"), env())).text()) === "CONTENU:/gestion/decor/geneve.mp4");
+const morceau = async (plage) => { const r = await worker.fetch(req("/gestion/decor/geneve.mp4", { headers: { Range: plage } }), env()); return [r.status, r.headers.get("Content-Range"), await r.text()].join("|"); };
+cas("la vidéo de la connexion se lit par morceaux, comme Safari le demande",
+  (await morceau("bytes=0-1")) === "206|bytes 0-1/33|CO" && (await morceau("bytes=8-")) === "206|bytes 8-32/33|/gestion/decor/geneve.mp4"
+  && (await morceau("bytes=-3")) === "206|bytes 30-32/33|mp4" && (await morceau("bytes=99-")).startsWith("416|bytes */33|"));
 const mauvais = await connecter("lea@fourseasonsproperties.ch", "faux");
 cas("un mauvais mot de passe ne pose aucun cookie",
   mauvais.r.headers.get("Location") === "/gestion/connexion?erreur=1" && !mauvais.cookie);

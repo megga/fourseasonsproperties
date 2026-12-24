@@ -113,6 +113,14 @@ try {
   console.log("Connexion et arrivée");
   await page.goto(ADRESSE + "/gestion/connexion");
   cas("la page de connexion porte l'icône d'écran d'accueil", await page.locator('link[rel="apple-touch-icon"]').count() === 1);
+  // Safari donne aux champs une largeur naturelle bien plus grande que Chromium : size la simule (24.12.2026).
+  cas("la connexion tient dans l'écran, même quand les champs sont larges d'office comme dans Safari", await page.evaluate(() => {
+    const champs = [...document.querySelectorAll("#formulaire input")];
+    champs.forEach((c) => { c.size = 60; });
+    const tient = document.querySelector("#bouton").getBoundingClientRect().right <= innerWidth - 16;
+    champs.forEach((c) => c.removeAttribute("size"));
+    return tient;
+  }));
   await page.fill('input[name="email"]', EMAIL);
   await page.fill('input[name="pass"]', MDP);
   await Promise.all([page.waitForURL(/\/gestion\/$/), page.locator('#formulaire [type="submit"]').tap()]);
