@@ -147,8 +147,8 @@ console.log("La civilité d'un client");
   cas("civilite_invalide : « mme » ne change rien", (await ecrire({ civilite: "mme" }, id)).corps.recherche.client.civilite === "madame"
     && !("civilite" in (await ecrire({ nom: "Civilité Invalide", civilite: "mme" })).corps.recherche.client));
   const [liste, une, ecrite] = [await appel("/api/gestion/clients"), await appel(`${POST}/${id}/biens`), await ecrire({ civilite: "monsieur" }, id, alix())];
-  cas("civilite_cachee_a_alix : ni dans la liste, ni dans une recherche seule, ni après une écriture", liste.corps.recherches.some((r) => r.id === id)
-    && !JSON.stringify([liste.corps, une.corps, ecrite.corps]).includes("civilite") && une.status === 200 && ecrite.status === 200);
+  cas("civilite_lue_par_alix : dans la liste et après une écriture", liste.corps.recherches.find((r) => r.id === id)?.client.civilite === "madame"
+    && ecrite.corps.recherche.client.civilite === "madame" && une.status === 200 && ecrite.status === 200);
   const relue = (await appel("/api/gestion/clients", { entetes: greg })).corps.recherches.find((r) => r.id === id);
   cas("…et une écriture d'Alix ne la change pas", relue.client.civilite === "madame");
   const retiree = await ecrire({ civilite: null }, id);
