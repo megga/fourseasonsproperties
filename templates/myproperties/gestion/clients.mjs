@@ -445,14 +445,12 @@ export function baseDesRecherches(env) {
 
 // Une recherche lue, avec ce que la correspondance tire de ses listes (piscine, vue, mitoyen).
 const prete = (r) => ({ ...r, criteres: criteresDe(r.criteres).c });
-// La même pour une session. Jusqu'à la mise en service du panneau, Alix ne voit pas la civilité (décision de Julien,
-// 19.12.2026) : la condition est à retirer ce jour-là, avec l'essai civilite_cachee_a_alix.
+// La même pour une session. Alix voit la civilité depuis la mise en service du panneau, mais ne la change pas (routes).
 // L'accord du client aux messages WhatsApp : seulement avec le module envoi-match, ouvert à ce compte ; jamais à Alix.
 const accordOuvert = (session, config) => session.via !== "alix" && !!config?.modules.has("envoi-match");
 function pretePour(session, r, config) {
   const p = prete(r);
   if (p.client?.accordWhatsapp && !accordOuvert(session, config)) { const { accordWhatsapp, ...client } = p.client; p.client = client; }
-  if (session.via === "alix" && p.client?.civilite) { const { civilite, ...client } = p.client; p.client = client; }
   return p;
 }
 

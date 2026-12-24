@@ -6,6 +6,16 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.26.0",
+    date: "25 décembre 2026",
+    changements: [
+      ["Nouveauté", "Alix est dans la gestion. On lui écrit, on lui dicte ou on lui donne un PDF ou une photo, dans la même conversation que sur WhatsApp."],
+      ["Nouveauté", "Alix change un prix, masque ou archive un bien, et « Annuler » remet tout comme avant. Un message ou une fiche pour un client attend un accord avant de partir."],
+      ["Nouveauté", "« À traiter » réunit en haut de la conversation ce qui attend une réponse, par exemple un client à relancer."],
+      ["Nouveauté", "La fiche d'un contact a une civilité, Madame ou Monsieur."],
+    ],
+  },
+  {
     numero: "V2.25.0",
     date: "24 décembre 2026",
     changements: [
