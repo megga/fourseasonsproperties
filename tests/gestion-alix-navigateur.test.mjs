@@ -166,12 +166,6 @@ function cas(nom, ok, detail) {
   else echecs.push(`${titre} : ${nom}`);
   console.log(`  ${ok ? "ok  " : "ÉCHEC"} ${nom}${!ok && detail !== undefined ? " : " + (typeof detail === "string" ? detail : JSON.stringify(detail)) : ""}`);
 }
-// Un temps mesuré (ms), comme dans gestion-navigateur : un échec sur le Mac ; sur GitHub Actions, le processeur partagé
-// varie d'un passage à l'autre (1023 ms pour un seuil de 1000, 24.12.2026) et le dépassement est signalé, sans échec.
-function mesure(nom, ok, duree) {
-  if (ok || !process.env.CI) return cas(nom, ok, duree);
-  cas(`${nom} : lent, ${duree} ms (machine partagée, non compté)`, true);
-}
 
 let navigateur;
 try {
@@ -371,14 +365,24 @@ const SECTIONS = {
     await p.evaluate(() => { __ws.demarrer(); __ws.fige("euh rappelle-la"); __ws.partiel("demain à dix heures"); });
     cas("le texte arrive en direct", await attendre(p, () => document.getElementById("ax-champ").value === "Pour Claire : euh rappelle-la demain à dix heures"));
     await image("3-texte");
-    const t = Date.now();
+    // Mesuré dans la page, du clic à la bulle : sur une machine chargée, l'attente de Playwright ajoutait plus d'une
+    // demi-seconde à une bulle posée en 0,45 s (24.12.2026).
+    await p.evaluate(() => {
+      window.__envoi = new Promise((ok) => {
+        let clic = 0;
+        document.querySelector(".ax-envoyer").addEventListener("click", () => { clic = performance.now(); }, { capture: true, once: true });
+        new MutationObserver((_, o) => {
+          const m = [...document.querySelectorAll(".ax-msg.greg")].at(-1);
+          if (clic && m && m.textContent.includes("Pour Claire")) { o.disconnect(); ok(Math.round(performance.now() - clic)); }
+        }).observe(document.body, { childList: true, subtree: true });
+      });
+    });
     await p.click(".ax-envoyer");
-    await attendre(p, () => [...document.querySelectorAll(".ax-msg.greg")].at(-1).textContent.includes("Pour Claire"));
-    const duree = Date.now() - t;
-    // Le message s'affiche avant d'arriver au serveur : lui laisser ce temps.
-    for (let i = 0; i < 100 && !porte.recus.at(-1).texte.startsWith("Pour Claire"); i++) await new Promise((r) => setTimeout(r, 50));
+    const duree = await p.evaluate(() => Promise.race([window.__envoi, new Promise((non) => setTimeout(() => non(null), 4000))]));
+    // La bulle se pose avant que le message arrive au serveur.
+    for (let k = 0; k < 40 && porte.recus.length < 2; k++) await p.waitForTimeout(50);
     cas("« Envoyer » pendant la dictée : un clic, tel que dicté, sans remise au propre", porte.recus.at(-1).texte === "Pour Claire : euh rappelle-la demain à dix heures" && !porte.lus.some((x) => x.includes("propre")), porte.recus.at(-1));
-    mesure("…en moins d'une seconde", duree < 1000, duree);
+    cas("…en moins d'une seconde", duree !== null && duree < 1000, duree);
 
     // Arrêter sans envoyer : le texte reste dans le champ.
     await p.evaluate(() => { window.__ws = null; });

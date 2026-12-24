@@ -121,10 +121,11 @@ export async function gestion(request, env, { github = appelGithub, attendre, mo
   else attendre = () => {};
 
   // Les polices, la page de connexion et de quoi poser la gestion sur l'écran d'accueil (icônes, manifeste) se servent
-  // sans session : le téléphone les lit avant toute connexion. motion-mini.js fait flotter les bulles de la connexion.
-  if (chemin.startsWith(PREFIXE_GESTION + "/polices/") || chemin.startsWith(PREFIXE_GESTION + "/icones/") || chemin === PREFIXE_GESTION + "/manifest.webmanifest" || chemin === PREFIXE_GESTION + "/motion-mini.js") {
+  // sans session : le téléphone les lit avant toute connexion. decor/ : le dessin et la vidéo de la page de connexion.
+  if (chemin.startsWith(PREFIXE_GESTION + "/polices/") || chemin.startsWith(PREFIXE_GESTION + "/icones/") || chemin === PREFIXE_GESTION + "/manifest.webmanifest") {
     return env.ASSETS.fetch(request);
   }
+  if (chemin.startsWith(PREFIXE_GESTION + "/decor/")) return decor(request, env);
   if (chemin === PREFIXE_GESTION + "/connexion") {
     return request.method === "POST"
       ? connexion(request, env, config)
@@ -987,6 +988,27 @@ export function json(objet, statut = 200) {
 
 function texte(message, statut) {
   return new Response(message, { status: statut, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
+/** Un fichier de decor/. Safari ne lit une vidéo que par morceaux (Range, 206), que les fichiers du déploiement ne
+ *  donnent pas : elle est coupée ici (1 Mo, lue en entier). Une plage illisible rend le fichier entier. */
+async function decor(request, env) {
+  const plage = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("Range") || "");
+  if (request.method !== "GET" || !plage || !(plage[1] || plage[2])) return env.ASSETS.fetch(request);
+  const entier = await env.ASSETS.fetch(new Request(request.url));
+  if (entier.status !== 200) return entier;
+  const octets = await entier.arrayBuffer(), poids = octets.byteLength;
+  const debut = plage[1] ? Number(plage[1]) : Math.max(0, poids - Number(plage[2]));
+  const fin = plage[1] && plage[2] ? Math.min(Number(plage[2]), poids - 1) : poids - 1;
+  const entetes = new Headers(entier.headers);
+  entetes.set("Accept-Ranges", "bytes");
+  entetes.delete("Content-Length");
+  if (debut > fin) {
+    entetes.set("Content-Range", `bytes */${poids}`);
+    return new Response(null, { status: 416, headers: entetes });
+  }
+  entetes.set("Content-Range", `bytes ${debut}-${fin}/${poids}`);
+  return new Response(octets.slice(debut, fin + 1), { status: 206, headers: entetes });
 }
 
 function pagePrivee(reponse) {

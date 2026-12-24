@@ -13,6 +13,14 @@ const VERSIONS = [
     ],
   },
   {
+    numero: "V2.20.4",
+    date: "24 décembre 2026",
+    changements: [
+      ["Nouveauté", "La page de connexion montre la rade de Genève, où le jet d'eau coule."],
+      ["Amélioration", "Tant qu'aucun mode n'est choisi dans Réglages, la page de connexion suit le mode clair ou sombre du téléphone ou de l'ordinateur."],
+    ],
+  },
+  {
     numero: "V2.20.3",
     date: "24 décembre 2026",
     changements: [

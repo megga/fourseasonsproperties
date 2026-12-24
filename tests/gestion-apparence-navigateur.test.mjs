@@ -276,6 +276,23 @@ try {
     await ctx.close();
   }
   {
+    // Sans choix enregistré, la page de connexion suit le mode du téléphone, page ouverte comprise (Julien, 24.12.2026).
+    {
+      const ctx = await navigateur.newContext({ colorScheme: "dark" });
+      const cx = await ctx.newPage();
+      const lu = () => cx.evaluate(() => document.documentElement.dataset.mode + " " + getComputedStyle(document.querySelector(".gauche")).backgroundColor + " " + document.querySelector("video.vue").src.split("/").pop());
+      await cx.goto(ADRESSE + "/gestion/connexion");
+      cas("connexion sans choix, téléphone en sombre : gris et vidéo du sombre", (await lu()) === "sombre rgb(27, 29, 32) geneve-sombre.mp4", await lu());
+      await cx.emulateMedia({ colorScheme: "light" });
+      await cx.waitForFunction(() => document.querySelector("video.vue").src.endsWith("/geneve.mp4"), null, { timeout: 5000 }).catch(() => {});
+      cas("…et repasse en clair avec lui, page ouverte", (await lu()) === "clair rgb(246, 241, 234) geneve.mp4", await lu());
+      await cx.emulateMedia({ colorScheme: "dark" });
+      await cx.evaluate(() => localStorage.setItem("fsp-apparence", JSON.stringify({ mode: "clair", teinte: "bleu" })));
+      await cx.reload();
+      cas("connexion : « Clair » choisi dans la gestion reste clair sur un téléphone en sombre", (await lu()).startsWith("clair "), await lu());
+      await ctx.close();
+    }
+
     // Les nouveautés (planches 34 et 35) : première connexion sur un appareil en sombre.
     const { page, ctx, erreurs } = await entrer(ADMIN, { width: 1440, height: 900 }, "reduce", { vues: false, couleurs: "dark" });
     await page.waitForSelector(".nv-voile.ouvert", { timeout: 8000 });
