@@ -2093,7 +2093,7 @@ try {
   cas("Accès : 4 colonnes à 1440 px", grilleAc.colonnes === 4, String(grilleAc.colonnes));
   // L'écran reste fixe (planches 45 et 47) : la liste défile dans son cadre, le titre et le mot de passe commun restent.
   const cadreAc = await page.evaluate(() => { const l = document.querySelector("#ac-liste"); const avant = document.querySelector(".ac .titre-page").getBoundingClientRect().top;
-    l.scrollTop = 9999; return { defile: getComputedStyle(l).overflowY, page: document.querySelector("#plan").scrollTop, titre: document.querySelector(".ac .titre-page").getBoundingClientRect().top === avant }; });
+    l.scrollTop = 9999; const pl = document.querySelector("#plan"); pl.scrollTop = 9999; return { defile: getComputedStyle(l).overflowY, page: pl.scrollTop, titre: document.querySelector(".ac .titre-page").getBoundingClientRect().top === avant }; });
   cas("Accès : la liste défile dans son cadre, la page reste en place", cadreAc.defile === "auto" && cadreAc.page === 0 && cadreAc.titre, JSON.stringify(cadreAc));
   await page.evaluate(() => { document.querySelector("#ac-liste").scrollTop = 0; });
   cas("Accès : filtres « Tous », « Genève », « Dubaï », « Marbella », sans chiffre", grilleAc.filtres === "Tous|Genève|Dubaï|Marbella");
@@ -2129,7 +2129,7 @@ try {
   const ficheAc = await page.evaluate(() => ({ nom: document.querySelector(".ac-p-nom").textContent, gestes: [...document.querySelectorAll(".ac-actions .btn")].map((b) => b.textContent.trim()).join("|"),
     plein: document.querySelector('.ac-actions [data-a="acces-voir"]').classList.contains("btn-blanc"), bas: [...document.querySelectorAll(".ac-gestes button")].map((b) => b.textContent).join("|"), texte: document.querySelector(".ac-p").textContent }));
   cas("la personne : son nom, Biens, Modifier et Mot de passe en bouton plein", ficheAc.nom === "Mélanie Tappin" && ficheAc.gestes === "Biens|Modifier|Mot de passe" && !ficheAc.plein);
-  cas("la personne : Révoquer et Supprimer en bas, sans identifiant", ficheAc.bas === "Révoquer|Supprimer" && !ficheAc.texte.includes("melanie") && /Jusqu’au/.test(ficheAc.texte) && ficheAc.texte.includes("Jamais connecté"));
+  cas("la personne : Fermer les sessions, Révoquer et Supprimer en bas, sans identifiant", ficheAc.bas === "Fermer les sessions|Révoquer|Supprimer" && !ficheAc.texte.includes("melanie") && /Jusqu’au/.test(ficheAc.texte) && ficheAc.texte.includes("Jamais connecté"));
   await page.goBack();
   await page.waitForSelector(".ac-cartes");
   cas("le retour du navigateur ramène à la liste", !(await page.evaluate(() => ACCES.ouvert)));

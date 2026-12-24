@@ -574,6 +574,7 @@ try {
     const vues = await page.evaluate(() => [...new Set([...document.querySelectorAll('#nav [data-a="aller"], #bas [data-a="aller"]')].map((b) => b.dataset.v))]);
     const ecrans = [...vues.map((v) => [v, (v) => { S.ouverte = null; S.partenaires.ouvert = null; A.aller(v); }, v]),
       ["un client", (id) => { A.aller("recherches"); A["c-ouvrir"](id); }, idClient], ["un partenaire", () => { A.aller("partenaires"); A["pt-ouvrir"](PARTENAIRES[0].id); }],
+      ["une personne des accès", () => { A.aller("acces"); ACCES.donnees = { commun: {}, personnes: [{ id: "0123456789ab", nom: "Camille Rochat", identifiant: "camille", sites: ["geneve"], type: "permanent", echeance: null, etat: "active", connexions: 0, sept: 0, recentes: [], biens: null }] }; A["acces-ouvrir"]("0123456789ab"); }],
       ["un bien", () => A.ouvrir(BIENS.find((b) => b.titre && b.photos?.length).slug)], ["une fiche PDF", () => { A.aller("fiches"); document.querySelector(".fp-lb")?.click(); }],
       ["versions", () => A.aller("versions")], ["versions plus bas", () => { document.querySelector(".plan").scrollTop = 1300; }]];
     for (const [ecran, aller, v] of ecrans) {
@@ -582,8 +583,9 @@ try {
       const l = await dessous();
       await capture(page, nom.replace(/ /g, "-").toLowerCase() + "-" + ecran.replace(/ /g, "-"));
       cas(`${ecran} : rien sous le bouton d'Alix`, !l.length, l.join(" ; "));
-      if (["envois", "acces"].includes(ecran) && options.telephone && !options.largeur) cas(`${ecran} : « + » à côté du bouton d'Alix, à la même hauteur`, await page.evaluate(() => { const a = document.getElementById("ax-bouton").getBoundingClientRect(), b = document.querySelector(".contacts-nouveau").getBoundingClientRect();
-        return Math.abs(a.top - b.top) < 1.5 && Math.abs(a.height - b.height) < 1 && Math.round(b.width) === 44 && a.left - b.right >= 8 && a.left - b.right <= 16; }));
+      // Envois a son « + » de 44 px ; Accès écrit « Nouveau » (maquette du 19.12.2026), et la page d'une personne « Modifier ».
+      if (["envois", "acces"].includes(ecran) && options.telephone && !options.largeur) cas(`${ecran} : « ${ecran === "acces" ? "Nouveau" : "+"} » à côté du bouton d'Alix, à la même hauteur`, await page.evaluate((carre) => { const a = document.getElementById("ax-bouton").getBoundingClientRect(), b = document.querySelector(".contacts-nouveau").getBoundingClientRect();
+        return Math.abs(a.top - b.top) < 1.5 && Math.abs(a.height - b.height) < 1 && (!carre || Math.round(b.width) === 44) && a.left - b.right >= 8 && a.left - b.right <= 16; }, ecran === "envois"));
       if (ecran === "versions") cas("versions : rien ne déborde, et chaque jour s'ouvre au doigt", await page.evaluate(() => { const p = document.querySelector(".plan");
         return p.scrollWidth <= p.clientWidth + 1 && [...document.querySelectorAll(".vs-tete button, .vs-filtres button")].every((b) => b.getBoundingClientRect().height >= (innerWidth < 1100 && b.closest(".vs-tete") || innerWidth < 768 ? 44 : 24)); }));
       if (ecran === "une fiche PDF") cas("une fiche PDF : la tête tient dans l'écran", await page.evaluate(() => { const t = document.querySelector(".fp-tete, .fp-tel-tete"); return t.scrollWidth <= t.clientWidth + 1; }));
