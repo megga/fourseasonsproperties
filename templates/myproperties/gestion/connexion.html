@@ -13,18 +13,39 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Login - Four Seasons Properties</title>
 <link rel="stylesheet" href="/gestion/polices/polices.css">
-<script>/* L'Apparence : le mode choisi dans la gestion sur cet appareil (localStorage fsp-apparence), posé avant le premier rendu. */try{(function(){var v=localStorage.getItem("fsp-apparence"),k=document.cookie.match(/(?:^|; )fsp-apparence=([^;]*)/);if(v===null&&k)v=decodeURIComponent(k[1]);var c=JSON.parse(v||"null");if(!c||typeof c!=="object")return;var m=c.mode==="appareil"?(matchMedia("(prefers-color-scheme: dark)").matches?"sombre":"clair"):c.mode==="sombre"?"sombre":"clair",h=document.documentElement;h.setAttribute("data-mode",m);h.setAttribute("data-teinte",["bleu","bordeaux","sapin","bronze","prune"].indexOf(c.teinte)>=0?c.teinte:"bleu");if(m==="sombre")document.querySelectorAll('meta[name="theme-color"]').forEach(function(t){t.setAttribute("content","#1b1d20")})})()}catch(e){}</script>
+<script>
+  // L'Apparence choisie dans la gestion sur cet appareil (fsp-apparence, stockage puis cookie), posée avant le premier
+  // rendu. Sans choix enregistré, ou sur « Appareil », la page suit le mode du téléphone, même s'il change page ouverte.
+  try { (function () {
+    var html = document.documentElement, nuit = matchMedia("(prefers-color-scheme: dark)");
+    function poser() {
+      var v = localStorage.getItem("fsp-apparence"), k = document.cookie.match(/(?:^|; )fsp-apparence=([^;]*)/), c = null;
+      if (v === null && k) v = decodeURIComponent(k[1]);
+      try { c = JSON.parse(v || "null"); } catch (e) {}
+      if (!c || typeof c !== "object") c = { mode: "appareil" };
+      var sombre = c.mode === "sombre" || (c.mode === "appareil" && nuit.matches);
+      html.setAttribute("data-mode", sombre ? "sombre" : "clair");
+      html.setAttribute("data-teinte", ["bleu", "bordeaux", "sapin", "bronze", "prune"].indexOf(c.teinte) >= 0 ? c.teinte : "bleu");
+      document.querySelectorAll('meta[name="theme-color"]').forEach(function (t) {
+        t.dataset.clair = t.dataset.clair || t.content;
+        t.content = sombre ? "#1b1d20" : t.dataset.clair;
+      });
+    }
+    poser();
+    nuit.addEventListener("change", poser);
+  })(); } catch (e) {}
+</script>
 <style>
   /* La page de connexion (Julien, 24.12.2026) : une carte en deux moitiés, le formulaire, et la rade de Genève où l'eau
      coule en boucle (decor/geneve.mp4). geneve.svg, le même dessin, s'affiche pendant le chargement et à la place de la
      vidéo avec « Réduire les animations ». En sombre : geneve-sombre.mp4 et geneve-sombre.webp. */
   :root {
+    color-scheme: only light;
     --encre: #0c1836; --page: #0c1836; --gauche: #f6f1ea; --droite: #ffffff; --champ: #ffffff; --champ-erreur: #fbeceb;
     --doux: #55555f; --accent: #2a5db0; --guillemets: #72a5f1; --alerte: #a3261b; --alerte-plein: #a3261b;
     --btn: #0c1836; --btn-survol: #242f4a; --btn-attente: #3a4560; --btn-encre: #ffffff; --roue: rgba(255, 255, 255, .3);
   }
-  /* L'Apparence (module apparence) : en sombre si la gestion l'est sur cet appareil (même clé, posée par le script
-     ci-dessus). Sans choix enregistré, rien ne change. */
+  /* Le sombre : celui de l'Apparence de la gestion, ou celui du téléphone (script ci-dessus). */
   html[data-mode="sombre"] {
     color-scheme: dark;
     --encre: #ecedef; --page: #121416; --gauche: #1b1d20; --droite: #232528; --champ: #2a2c30; --champ-erreur: #3a1e21;
@@ -152,12 +173,18 @@
       <video class="vue" autoplay muted loop playsinline disablepictureinpicture aria-label="La rade de Genève et le jet d’eau"></video>
       <img class="vue fixe" alt="La rade de Genève et le jet d’eau">
       <script>
-        // Une seule version se télécharge : celle du mode de l'appareil, et sans la vidéo avec « Réduire les animations ».
+        // Une seule version se télécharge : celle du mode affiché, et sans la vidéo avec « Réduire les animations ».
         (function () {
-          var sombre = document.documentElement.dataset.mode === "sombre", base = "/gestion/decor/geneve";
-          var dessin = sombre ? base + "-sombre.webp" : base + ".svg", v = document.querySelector("video.vue");
-          if (matchMedia("(prefers-reduced-motion: reduce)").matches) { document.querySelector(".vue.fixe").src = dessin; return; }
-          v.poster = dessin; v.src = base + (sombre ? "-sombre.mp4" : ".mp4");
+          var fixe = matchMedia("(prefers-reduced-motion: reduce)").matches, v = document.querySelector("video.vue");
+          function habiller() {
+            var sombre = document.documentElement.dataset.mode === "sombre", base = "/gestion/decor/geneve";
+            var dessin = sombre ? base + "-sombre.webp" : base + ".svg";
+            if (fixe) { document.querySelector(".vue.fixe").src = dessin; return; }
+            v.poster = dessin; v.src = base + (sombre ? "-sombre.mp4" : ".mp4");
+          }
+          habiller();
+          new MutationObserver(function (m) { if (m[0].oldValue !== document.documentElement.dataset.mode) habiller(); })
+            .observe(document.documentElement, { attributeFilter: ["data-mode"], attributeOldValue: true });
         })();
       </script>
     </section>
