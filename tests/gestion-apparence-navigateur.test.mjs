@@ -99,7 +99,8 @@ async function entrer(email, viewport = { width: 1440, height: 900 }, mouvements
   await page.fill('input[name="email"]', email);
   await page.fill('input[name="pass"]', MDP);
   await Promise.all([page.waitForURL(/\/gestion\/$/), page.locator('#formulaire [type="submit"]').click()]);
-  await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
+  // S.carnets : l'accès à chaque site se lit après les annonces.
+  await page.waitForFunction(() => typeof S !== "undefined" && S.pret && S.carnets);
   return { page, ctx, erreurs };
 }
 const lignesPlus = (page) => page.evaluate(() => [...document.querySelectorAll("#voile .ligne-plus")].map((b) => b.firstChild.textContent.trim()));
@@ -179,7 +180,7 @@ try {
     await page.click('#voile [data-a="r-teinte"][data-v="bordeaux"]');
     cas("la couleur change --accent (Bordeaux, en sombre)", (await accent()) === "#e8939e" && avant !== "#e8939e", avant + " puis " + await accent());
     await page.reload();
-    await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await page.waitForFunction(() => typeof S !== "undefined" && S.pret && S.carnets);
     cas("Sombre et Bordeaux survivent au rechargement", await page.evaluate(() => document.documentElement.dataset.mode === "sombre" && document.documentElement.dataset.teinte === "bordeaux"));
     // La déconnexion efface le stockage du site (Clear-Site-Data) : le choix survit par son cookie.
     await page.evaluate(() => A["deconnexion-ok"]());
@@ -188,7 +189,7 @@ try {
     await page.fill('input[name="email"]', COURTIER);
     await page.fill('input[name="pass"]', MDP);
     await Promise.all([page.waitForURL(/\/gestion\/$/), page.locator('#formulaire [type="submit"]').click()]);
-    await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await page.waitForFunction(() => typeof S !== "undefined" && S.pret && S.carnets);
     cas("…et la gestion aussi, à la reconnexion", await page.evaluate(() => document.documentElement.dataset.mode === "sombre" && document.documentElement.dataset.teinte === "bordeaux"));
     await page.click('.rail-liens [data-a="reglages"]');
     await page.click('#voile [data-a="r-mode"][data-v="clair"]');
@@ -212,7 +213,7 @@ try {
     // Réglages ouvert avant la fin du chargement : la fenêtre se refait une fois le rôle connu.
     await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => { window.__avantPret = !S.pret; A.reglages(); }));
     await page.reload();
-    await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await page.waitForFunction(() => typeof S !== "undefined" && S.pret && S.carnets);
     await page.waitForFunction(() => document.querySelectorAll("#voile .r-pli").length === 4, null, { timeout: 3000 }).catch(() => {});
     cas("allumé, admin : Réglages ouvert avant le chargement montre ensuite les sites et le cadenas", await page.evaluate(() => window.__avantPret === true && !document.querySelector("#voile").hidden && document.querySelectorAll("#voile .r-pli").length === 4));
     cas("allumé, admin : Genève montre le vrai domaine", (await page.textContent('#voile .r-pli[data-pli="geneve"] .r-dom')) === "fspgeneva.com");
@@ -229,6 +230,23 @@ try {
     cas("décocher « Avec mot de passe » demande une confirmation", (await page.textContent("#f-titre")) === "Rendre le site Dubaï visible par tout le monde\u00a0?" && await page.evaluate(() => REGLAGES.sites.dubai.ouvert === false));
     await page.click('#voile [data-a="porte-non"]');
     cas("« Annuler » revient aux Réglages, Dubaï ouvert et la case cochée", await deplie());
+    // Les réglages des sites pas encore lus (V2.23.2) : aucun site ne se montre, il paraîtrait ouvert, et le cocher
+    // changerait son mot de passe.
+    const mdpDubai = await page.inputValue("#mdp-dubai");
+    let lacherAcces;
+    const accesRetenus = new Promise((ok) => { lacherAcces = ok; });
+    await page.route("**/api/gestion/acces", async (r) => { await accesRetenus; await r.continue(); });
+    await page.reload();
+    await page.waitForFunction(() => typeof S !== "undefined" && S.pret && !document.querySelector("#voile").hidden);
+    await page.waitForTimeout(300);
+    cas("Réglages ouvert avant la lecture des accès : l'Apparence seule, aucun site", await page.evaluate(() => !S.carnets && document.querySelectorAll('#voile [data-a="r-mode"]').length === 3 && document.querySelectorAll("#voile .r-pli").length === 0));
+    lacherAcces();
+    await page.waitForSelector('#voile .r-pli[data-pli="dubai"]', { state: "attached", timeout: 5000 }).catch(() => {});
+    await page.waitForFunction(() => S.carnets);
+    cas("…puis les sites, Dubaï sous son mot de passe, le même", await page.evaluate(() => document.querySelectorAll("#voile .r-pli").length === 4 && document.querySelector('#voile [data-a="porte"][data-k="dubai"]').checked)
+      && await page.inputValue("#mdp-dubai") === mdpDubai);
+    await page.unroute("**/api/gestion/acces");
+    await page.click('#voile [data-a="r-pli"][data-v="dubai"]');
     // Le serveur refuse : la case revient à ce qui est enregistré.
     await page.route("**/api/gestion/**", (route) => (route.request().method() === "GET" ? route.continue() : route.fulfill({ status: 500, contentType: "application/json", body: '{"erreur":"Refus d’essai"}' })));
     await page.click('#voile [data-a="verrou"][data-k="dubai"]');
@@ -261,7 +279,7 @@ try {
     await page.uncheck(reactions);
     await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("Enregistré"));
     await page.reload();
-    await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await page.waitForFunction(() => typeof S !== "undefined" && S.pret && S.carnets);
     await partie("Ses réponses");
     cas("une case s'enregistre (décochée, relue après rechargement)", !(await page.isChecked(reactions)));
     await page.check(reactions);

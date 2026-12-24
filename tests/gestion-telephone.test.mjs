@@ -820,9 +820,13 @@ try {
   await page.tap('.n-feuille [data-a="n-heure"][data-v="1080"]');
   const tTexte = (await page.textContent(".n-feuille .n-valider")).trim();
   cas("le calendrier : un jour, « 18 h », « Rappeler le … à 18:00 »", /^Rappeler le .+ à 18:00$/.test(tTexte));
+  // La page relit les notes chaque seconde : coupée, cette relecture ne fait pas le travail du geste à sa place.
+  const sansRelecture = (u) => u.searchParams.has("depuis");
+  await page.route(sansRelecture, (r) => r.abort());
   await page.tap(".n-feuille .n-valider");
   await page.waitForFunction((id) => API.notes().then((r) => r.notes.find((n) => n.id === id).rappel), tLiee.note.id, { timeout: 8000 });
-  cas("le rappel est réglé, la puce le montre", await page.locator(".n-page .n-p-rappel").count() === 1 && new Date((await page.evaluate((id) => API.notes().then((r) => r.notes.find((n) => n.id === id).rappel.le), tLiee.note.id))).getHours() === 18);
+  cas("le rappel est réglé, la puce le montre", await page.locator(".n-page .n-p-rappel").waitFor({ timeout: 5000 }).then(() => true, () => false) && new Date((await page.evaluate((id) => API.notes().then((r) => r.notes.find((n) => n.id === id).rappel.le), tLiee.note.id))).getHours() === 18);
+  await page.unroute(sansRelecture);
   const ciblesPage = await petitesNotes(".n-page");
   cas("note ouverte : aucune cible sous 44 px", !ciblesPage.length);
   if (ciblesPage.length) console.log("       " + ciblesPage.join(" | "));

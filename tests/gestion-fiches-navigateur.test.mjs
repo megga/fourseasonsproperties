@@ -520,6 +520,8 @@ try {
   await page.click('.fp-insp [data-a="fp-saut-page"]');
   cas("Saut de page : la page suivante s'ouvre sur le paragraphe du curseur", await page.evaluate(() => FICHES.ed.doc.some((b) => b.k === "saut")));
   await page.click('.fp-tete [data-a="fp-enregistrer"]');
+  // Le « Enregistré. » d'avant est peut-être encore à l'écran : on attend la fiche rangée, puis on regarde.
+  for (const fin = Date.now() + 8000; Date.now() < fin && !(annonce(SLUG).fiche.fr.description || []).some((x) => Array.isArray(x) && x[0] === "saut");) await page.waitForTimeout(100);
   cas("verrou changé, fiche inchangée : enregistré sans rien demander", await toast(page, "Enregistré.") && await page.locator("#voile:not([hidden]) .fp-fen").count() === 0
     && (annonce(SLUG).fiche.fr.description || []).some((x) => Array.isArray(x) && x[0] === "saut"));
   await compose(page);
@@ -549,7 +551,8 @@ try {
   await page.click('[data-a="fp-conflit-garder"]');
   cas("conflit : « Garder mes changements » enregistre la fiche de Greg", await toast(page, "Enregistré.") && annonce(SLUG).fiche.fr.titre !== "Le titre posé ailleurs");
 
-  // Télécharger : le panneau sous le bouton, le PDF prêt.
+  // Télécharger : le panneau sous le bouton, le PDF prêt. La fiche est enregistrée quand la page a sa réponse.
+  await page.waitForFunction(() => !FICHES.ed.enr && document.querySelector('.fp-tete [data-a="fp-enregistrer"]').disabled, null, { timeout: 8000 }).catch(() => {});
   await page.click("#fp-pdf-bouton");
   cas("Télécharger : le panneau s'ouvre sous le bouton", await page.evaluate(() => { const p = document.querySelector("#fp-pdf").getBoundingClientRect(), b = document.querySelector("#fp-pdf-bouton").getBoundingClientRect(); return p.top >= b.bottom && Math.abs(p.right - b.right) < 2; }));
   cas("Télécharger : « Télécharger le PDF », le panneau modal", (await page.textContent('#fp-pdf [data-a="fp-pdf-lancer"]')).trim() === "Télécharger le PDF"

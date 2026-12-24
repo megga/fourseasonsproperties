@@ -114,7 +114,8 @@ async function entrer(viewport = { width: 1440, height: 900 }, { sombre = false,
   await page.fill('input[name="email"]', ADMIN);
   await page.fill('input[name="pass"]', MDP);
   await Promise.all([page.waitForURL(/\/gestion\/$/), page.locator('#formulaire [type="submit"]').click()]);
-  await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
+  // S.carnets : les clients et leurs envois arrivent après les annonces.
+  await page.waitForFunction(() => typeof S !== "undefined" && S.pret && S.carnets);
   return { page, ctx, erreurs };
 }
 const textes = (page, sel) => page.evaluate((s) => [...document.querySelectorAll(s)].map((e) => e.textContent.replace(/\s+/g, " ").trim()), sel);
