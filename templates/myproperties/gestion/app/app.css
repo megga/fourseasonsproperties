@@ -387,6 +387,13 @@ label:active>.case{transform:scale(.92)}
   .fenetre.fenetre-biens:has(#biens-liste){height:auto}
   .fenetre-biens:has(#biens-liste) .f-champs{flex:none}
   .fenetre-biens .biens-liste{height:auto;max-height:none;overflow:visible}
+  /* Couché, l'en-tête et le pied se resserrent : le premier bien se voit au-dessus d'« Enregistrer ». */
+  .fenetre-biens:has(#biens-liste){scroll-padding-bottom:76px}
+  .fenetre-biens:has(#biens-liste) .f-entete-fen{display:flex;align-items:baseline;gap:12px;padding-block:var(--e2) 4px}
+  .fenetre-biens:has(#biens-liste) .f-champs{padding-top:var(--e1);row-gap:4px}
+  .fenetre-biens:has(#biens-liste) .pied{padding-block:12px}
+  .biens-tout{min-height:44px}
+  .biens-site{padding:4px 0}
 }
 
 .voile{position:fixed;inset:0;z-index:50;background:var(--voile);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:var(--e3) max(16px,env(safe-area-inset-right,0px)) var(--e3) max(16px,env(safe-area-inset-left,0px))}
