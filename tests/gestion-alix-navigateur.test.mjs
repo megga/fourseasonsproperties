@@ -102,6 +102,7 @@ const PORTE = {
     if (porte.issue && meme(porte.issue.quand, corps.quand)) return { ...porte.issue, deja: true };
     return { etat: "aucun", nom: null, numero: null, slug: null };
   },
+  "POST /dictee": () => { const jeton = "jeton" + "x".repeat(20); return { jeton, adresse: `wss://api.elevenlabs.io/v1/speech-to-text/realtime?token=${jeton}`, mots: [], duree: 300 }; },
   "GET /rappels": () => ({ rappels: porte.rappels, heure: "09:00" }),
   "GET /appels": () => ({ appels: porte.appels }),
   "GET /journal": () => ({ periode: "", total: porte.journal.length, personnes: porte.journal }),
@@ -115,7 +116,7 @@ const PORTE = {
     const barriere = ici.barrieres[cle]?.shift();
     if (barriere && cle !== "POST /conversation") await barriere;
     if (ici.panne[cle]) return Response.json({ erreur: "panne" }, { status: ici.panne[cle] });
-    if (cle !== "GET /journal" && !/^v3:[a-z0-9][a-z0-9._-]{0,79}:[0-9]+:[0-9a-f]{64}$/.test(init?.headers?.["x-gestion-compte"] ?? "")) return Response.json({ erreur: "compte refusé" }, { status: 403 });
+    if (cle !== "GET /journal" && cle !== "POST /dictee" && !/^v3:[a-z0-9][a-z0-9._-]{0,79}:[0-9]+:[0-9a-f]{64}$/.test(init?.headers?.["x-gestion-compte"] ?? "")) return Response.json({ erreur: "compte refusé" }, { status: 403 });
     if (!PORTE[cle]) return Response.json({ erreur: "inconnu" }, { status: 404 });
     const r = await PORTE[cle](u, init?.body ? JSON.parse(init.body) : null, barriere);
     if (ici.perdre.delete(cle)) throw new TypeError("réponse perdue");
@@ -181,6 +182,31 @@ const TAILLES = {
   ordi: { viewport: { width: 1440, height: 900 } },
   tel: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
 };
+// La dictée : un micro qui rend un son continu (refusé si __refus), et le service de transcription, qui n'ouvre sa session
+// que quand l'essai le dit (__ws.demarrer) et fige le provisoire au « commit ».
+const FAUSSE_DICTEE = () => {
+  window.WebSocket = class {
+    constructor() { this.readyState = 0; this.recus = []; this.p = ""; window.__ws = this; }
+    send(t) { const m = JSON.parse(t); this.recus.push(m); if (m.commit) setTimeout(() => this.fige(this.p || window.__dit || ""), 30); }
+    close() { this.readyState = 3; setTimeout(() => this.onclose && this.onclose({}), 0); }
+    demarrer() { this.readyState = 1; this.dire({ message_type: "session_started" }); }
+    dire(m) { if (this.onmessage) this.onmessage({ data: JSON.stringify(m) }); }
+    partiel(t) { this.p = t; this.dire({ message_type: "partial_transcript", text: t }); }
+    fige(t) { this.p = ""; this.dire({ message_type: "committed_transcript", text: t }); }
+  };
+  // Les notes jouées au clic (le faux micro garde ses 440 Hz).
+  window.__sons = [];
+  const jouer = OscillatorNode.prototype.start;
+  OscillatorNode.prototype.start = function (t) { if (this.frequency.value !== 440) window.__sons.push(Math.round(this.frequency.value)); return jouer.call(this, t); };
+  if (!navigator.mediaDevices) return;
+  navigator.mediaDevices.getUserMedia = async () => {
+    if (window.__micro) await window.__micro;
+    if (window.__refus) throw new DOMException("refusé", "NotAllowedError");
+    const c = new AudioContext(), o = c.createOscillator(), d = c.createMediaStreamDestination();
+    o.connect(d); o.start();
+    return d.stream;
+  };
+};
 async function connecter(taille) {
   // Sans animation, une réponse s'écrit d'un coup ; les essais de l'écriture mot à mot la rallument.
   const contexte = await navigateur.newContext({ ...TAILLES[taille], reducedMotion: "reduce" });
@@ -189,6 +215,7 @@ async function connecter(taille) {
     // « Appeler » (tel:) et « WhatsApp » (wa.me) ne quittent pas la page.
     document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest('a[href^="tel:"], a[href^="https://wa.me/"]'); if (a) e.preventDefault(); }, true);
   });
+  await contexte.addInitScript(FAUSSE_DICTEE);
   const p = await contexte.newPage();
   p.setDefaultTimeout(5000);
   p.taille = taille;
@@ -294,6 +321,77 @@ function modifierAnnonce(slug, f) {
 
 // ─── Les essais ──────────────────────────────────────────────────
 const SECTIONS = {
+  // Julien, 24.12.2026 : le micro répond au clic, un égaliseur au lieu du minuteur, « Envoyer » sans arrêter la dictée.
+  async dictee(p, taille) {
+    const micro = () => p.evaluate(() => { const b = document.querySelector(".ax-dictee button"); return [b.className, b.getAttribute("aria-label"), b.textContent, b.querySelectorAll(".ax-egaliseur i").length].join("|"); });
+    const cliquer = () => p.click(".ax-dictee button");
+    const capte = () => attendre(p, () => !!document.querySelector(".ax-ecoute:not(.ax-ouvre)"));
+    const wsLa = () => attendre(p, () => !!window.__ws);
+    const image = async (nom) => { if (process.env.CAPTURES) await p.locator(".ax-saisie").screenshot({ path: path.join(process.env.CAPTURES, `dictee-${taille}-${nom}.png`) }); };
+    await neuve(p);
+    await ouvrir(p);
+    await image("0-repos");
+    // Le micro qui tarde : la pastille grise tout de suite, « Envoyer » éteint.
+    await p.evaluate(() => { window.__micro = new Promise((ok) => { window.__ouvrirMicro = ok; }); });
+    let lacher = retenir("POST /dictee");
+    await cliquer();
+    cas("au clic, la pastille est là, grise, le micro pas encore ouvert", await micro() === "ax-ecoute ax-ouvre|Dicter||9" && await boutonEnvoi(p) === "Envoyer éteint", await micro());
+    cas("un son au clic : deux notes montantes", (await p.evaluate(() => __sons.join())) === "587,880");
+    const large = await p.evaluate(() => document.querySelector(".ax-ecoute").getBoundingClientRect().width);
+    await image("1-ouverture");
+    await p.emulateMedia({ reducedMotion: "no-preference" });
+    await p.evaluate(() => window.__ouvrirMicro());
+    cas("le micro ouvert, l'écoute commence sans attendre la session", await capte() && !(await p.evaluate(() => !!window.__ws)) && await micro() === "ax-ecoute|Arrêter la dictée||9", await micro());
+    cas("l'égaliseur suit la voix", await attendre(p, () => [...document.querySelectorAll(".ax-egaliseur i")].every((b) => new DOMMatrix(getComputedStyle(b).transform).d > 0.7)));
+    cas("la pastille garde sa largeur", Math.abs(await p.evaluate(() => document.querySelector(".ax-ecoute").getBoundingClientRect().width) - large) < 0.5);
+    await image("2-ecoute");
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    cas("« Envoyer » marche dès que le micro capte", await boutonEnvoi(p) === "Envoyer");
+    // Envoyé avant même que la session soit ouverte.
+    await p.evaluate(() => { window.__dit = "Bonjour Alix"; });
+    await p.click(".ax-envoyer");
+    cas("envoyé avant la session : le micro se ferme, rien ne part encore", (await micro()).startsWith("ax-rond|Dicter") && await boutonEnvoi(p) === "Envoyer éteint" && porte.recus.length === 0, await micro());
+    lacher();
+    await wsLa();
+    await p.evaluate(() => window.__ws.demarrer());
+    cas("…puis le message part avec ce qui a été dit, une fois", await filEst(p, ["G Bonjour Alix", "A Réponse à Bonjour Alix."]) && porte.recus.length === 1 && porte.recus[0].texte === "Bonjour Alix", porte.recus);
+    cas("…le champ est vide, le micro prêt", await p.inputValue("#ax-champ") === "" && (await micro()).startsWith("ax-rond|Dicter") && !(await p.evaluate(() => document.getElementById("ax-champ").readOnly)));
+
+    // Pendant l'écoute, à la suite d'un texte écrit : un seul clic, le texte tel que dicté.
+    await p.evaluate(() => { window.__ws = null; window.__dit = ""; window.__micro = null; });
+    await p.fill("#ax-champ", "Pour Claire :");
+    await cliquer();
+    await capte(); await wsLa();
+    await p.evaluate(() => { __ws.demarrer(); __ws.fige("euh rappelle-la"); __ws.partiel("demain à dix heures"); });
+    cas("le texte arrive en direct", await attendre(p, () => document.getElementById("ax-champ").value === "Pour Claire : euh rappelle-la demain à dix heures"));
+    await image("3-texte");
+    const t = Date.now();
+    await p.click(".ax-envoyer");
+    await attendre(p, () => [...document.querySelectorAll(".ax-msg.greg")].at(-1).textContent.includes("Pour Claire"));
+    const duree = Date.now() - t;
+    cas("« Envoyer » pendant la dictée : un clic, tel que dicté, sans remise au propre", porte.recus.at(-1).texte === "Pour Claire : euh rappelle-la demain à dix heures" && !porte.lus.some((x) => x.includes("propre")), porte.recus.at(-1));
+    cas("…en moins d'une seconde", duree < 1000, duree);
+
+    // Arrêter sans envoyer : le texte reste dans le champ.
+    await p.evaluate(() => { window.__ws = null; });
+    await cliquer();
+    await capte(); await wsLa();
+    await p.evaluate(() => { __ws.demarrer(); __ws.partiel("À relire"); window.__sons = []; });
+    await cliquer();
+    cas("un son au second clic : deux notes descendantes", (await p.evaluate(() => __sons.join())) === "880,587");
+    const n = porte.recus.length;
+    cas("arrêter laisse le texte dans le champ, sans l'envoyer", await attendre(p, () => { const c = document.getElementById("ax-champ"); return c.value === "À relire" && !c.readOnly; }) && porte.recus.length === n && await boutonEnvoi(p) === "Envoyer");
+
+    // Annulé pendant l'ouverture, puis le micro refusé : rien ne part.
+    await p.evaluate(() => { window.__micro = new Promise((ok) => { window.__ouvrirMicro = ok; }); });
+    await cliquer(); await cliquer();
+    await p.evaluate(() => window.__ouvrirMicro());
+    await calme(p);
+    cas("un second clic avant l'ouverture annule", (await micro()).startsWith("ax-rond|Dicter") && await p.inputValue("#ax-champ") === "À relire");
+    await p.evaluate(() => { window.__micro = null; window.__refus = true; });
+    await cliquer();
+    cas("le micro refusé se dit, le texte écrit reste", await attendre(p, () => /Le micro est bloqué/.test(document.querySelector(".ax-saisie").textContent)) && await p.inputValue("#ax-champ") === "À relire" && porte.recus.length === n);
+  },
   // Point 3 : la réponse d'un geste se perd ; point 3 des décisions : « Pas fait. Réessayez. »
   async envoi(p) {
     const parti = `J’ai envoyé le message à ${CLIENTE.nom} sur WhatsApp.`;

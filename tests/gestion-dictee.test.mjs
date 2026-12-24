@@ -75,7 +75,11 @@ const socle = (corps = BONNE, statut = 200, entetes = {}) => async (url, o) => {
 const req = (route, corps, entetes = {}) => new Request("https://gestion.fourseasonsproperties.ch/api/gestion" + route, {
   method: "POST", headers: { "content-type": "application/json", ...entetes }, body: corps == null ? undefined : typeof corps === "string" ? corps : JSON.stringify(corps),
 });
-const dicter = (session = GREG, appeler = socle(), env = ENV, corps) => dicteeRoute(req("/dictee", corps), env, "/dictee", CONFIG, session, github, appeler);
+// Les mots-clés vont à la page dans la réponse : `rendu` garde ceux de la dernière dictée ouverte.
+let rendu = [];
+const garder = async (r) => { if (r.status === 200) rendu = (await r.clone().json()).mots; return r; };
+const enFond = [];
+const dicter = (session = GREG, appeler = socle(), env = ENV, corps) => dicteeRoute(req("/dictee", corps), env, "/dictee", CONFIG, session, github, appeler, (p) => enFond.push(p)).then(garder);
 const propre = (corps, appeler = socle({ texte: "Un texte propre." }), session = GREG, env = ENV) => dicteeRoute(req("/dictee/propre", corps), env, "/dictee/propre", CONFIG, session, github, appeler);
 const rendus = [];
 const delai = (ms) => new Promise((ok) => setTimeout(ok, ms, "délai"));
@@ -94,8 +98,8 @@ cas("200, no-store, exactement {jeton, adresse, mots, duree}", r.status === 200 
 cas("au socle : POST /site/<client>/dictee, la clé du site, le compte en en-tête, rien dans l'URL", premier.url === `${SOCLE_URL}/site/four-seasons-properties/dictee`
   && premier.o.method === "POST" && premier.o.headers.authorization === `Bearer ${CLE}` && premier.o.headers["x-gestion-compte"] === "gl@fourseasonsgroup.ch"
   && premier.o.redirect === "manual" && !premier.url.includes("?"));
-cas("le corps de la page est ignoré : ni ses mots ni sa durée", JSON.stringify(Object.keys(premier.corps)) === '["mots"]' && !premier.corps.mots.includes("Choisi par la page"));
-const mots = premier.corps.mots;
+cas("le corps de la page est ignoré : ni ses mots ni sa durée ; le socle n'attend pas les mots-clés", JSON.stringify(premier.corps) === '{"mots":[]}' && !j.mots.includes("Choisi par la page"));
+const mots = j.mots;
 cas("les clients d'abord, le plus récent en tête, puis les communes des biens, puis celles des recherches",
   JSON.stringify(mots) === JSON.stringify(["Tour", "Jean Martin", "Marion Dubois", "Cologny", "Vandœuvres", "Perroy", "Geneve", "Champel"]));
 cas("nettoyés : <> retirés, un nom de plus de 5 mots réduit au nom, doublons (casse, accents) retirés",
@@ -106,14 +110,14 @@ cas("le dépôt lu une fois (3 appels à GitHub)", lecturesGithub === 3);
 await dicter();
 cas("la deuxième ouverture ne relit pas GitHub", lecturesGithub === 3);
 await dicter(LEA);
-const deLea = appels.at(-1);
-cas("un courtier : ses clients et ses communes seulement, son compte en en-tête", JSON.stringify(deLea.corps.mots) === JSON.stringify(["Paul Secret", "Marbella", "Estepona"])
+const deLea = { ...appels.at(-1), mots: rendu };
+cas("un courtier : ses clients et ses communes seulement, son compte en en-tête", JSON.stringify(deLea.mots) === JSON.stringify(["Paul Secret", "Marbella", "Estepona"])
   && deLea.o.headers["x-gestion-compte"] === "lea@fourseasonsproperties.ch" && lecturesGithub === 3);
 
 // Les bornes.
 for (let i = 0; i < 160; i++) poser("borne", `Prénom${i}`, `Nom-assez-long-${i}`, [`Commune ${i}`]);
-await dicteeRoute(req("/dictee"), ENV, "/dictee", { comptes: [] }, { courtier: "borne", role: "courtier" }, github, socle());
-const bornes = appels.at(-1).corps.mots;
+await garder(await dicteeRoute(req("/dictee"), ENV, "/dictee", { comptes: [] }, { courtier: "borne", role: "courtier" }, github, socle()));
+const bornes = rendu;
 cas(`bornés : ${MAX_MOTS} au plus, ${MAX_CARACTERES_MOTS} caractères en tout, 50 et 5 mots par terme`, bornes.length > 0 && bornes.length <= MAX_MOTS
   && bornes.reduce((s, m) => s + [...m].length, 0) <= MAX_CARACTERES_MOTS && bornes.every((m) => [...m].length <= 50 && m.split(" ").length <= 5 && !/[<>{}[\]\\`]/.test(m)));
 const cent = borner(Array.from({ length: 300 }, (_, i) => `m${i}`));
@@ -135,25 +139,41 @@ cas("150 clients : un tiers de communes garde sa place, les bornes tiennent",
 
 // Sans base, ou le dépôt en panne : moins de mots, jamais une erreur ; une panne n'est pas gardée.
 r = await dicter(GREG, socle(), ENV_SOCLE);
-cas("sans base des recherches : les communes des biens seulement", r.status === 200 && JSON.stringify(appels.at(-1).corps.mots) === '["Cologny","Vandœuvres","Perroy"]');
+cas("sans base des recherches : les communes des biens seulement", r.status === 200 && JSON.stringify(rendu) === '["Cologny","Vandœuvres","Perroy"]');
 oublierBiens();
 githubEnPanne = true;
 r = await dicter();
-cas("le dépôt illisible : les noms et les communes des recherches, 200", r.status === 200 && appels.at(-1).corps.mots[0] === "Tour" && !appels.at(-1).corps.mots.includes("Cologny"));
+cas("le dépôt illisible : les noms et les communes des recherches, 200", r.status === 200 && rendu[0] === "Tour" && !rendu.includes("Cologny"));
 githubEnPanne = false;
 const avant = lecturesGithub;
 await dicter();
-cas("la panne n'est pas gardée : le dépôt est relu", lecturesGithub === avant + 3 && appels.at(-1).corps.mots.includes("Cologny"));
-// Le dépôt sans réponse : les mots-clés attendent 3 s au plus, et la requête suivante ne partage pas la lecture suspendue.
+cas("la panne n'est pas gardée : le dépôt est relu", lecturesGithub === avant + 3 && rendu.includes("Cologny"));
+// Le dépôt sans réponse : le jeton pris, les mots-clés ont 300 ms, et la requête suivante ne partage pas la lecture suspendue.
 oublierBiens();
 githubSuspendu = true;
 const debut = Date.now();
 r = await Promise.race([dicter(), delai(5000)]);
-cas("le dépôt sans réponse : 200 en moins de 4 s, sans les communes des biens", r !== "délai" && r.status === 200 && Date.now() - debut < 4000
-  && appels.at(-1).corps.mots[0] === "Tour" && !appels.at(-1).corps.mots.includes("Cologny"));
+cas("le dépôt sans réponse : 200 en moins d'une seconde, sans les communes des biens", r !== "délai" && r.status === 200 && Date.now() - debut < 1000
+  && rendu[0] === "Tour" && !rendu.includes("Cologny"));
 githubSuspendu = false;
 r = await Promise.race([dicter(), delai(2000)]);
-cas("la requête suivante relit le dépôt elle-même", r !== "délai" && r.status === 200 && appels.at(-1).corps.mots.includes("Cologny"));
+cas("la requête suivante relit le dépôt elle-même", r !== "délai" && r.status === 200 && rendu.includes("Cologny"));
+// Un dépôt lent : la réponse part sans lui, la lecture finit en fond, et la dictée suivante a ses communes.
+oublierBiens();
+{
+  const lent = async (...a) => { await delai(200); return github(...a); };
+  const ouvrir = () => dicteeRoute(req("/dictee"), ENV, "/dictee", CONFIG, GREG, lent, socle(), (p) => enFond.push(p)).then(garder);
+  await ouvrir();
+  const sans = !rendu.includes("Cologny");
+  await enFond.at(-1);
+  await ouvrir();
+  cas("un dépôt lent ne retient pas la dictée, et sert à la suivante", sans && rendu.includes("Cologny"));
+}
+{
+  const t = Date.now();
+  await dicter(GREG, async (...a) => { await delai(300); return socle()(...a); });
+  cas("le jeton et les mots-clés se prennent ensemble", Date.now() - t < 550 && rendu.includes("Cologny"));
+}
 
 // Les refus.
 const nAppels = appels.length;
@@ -260,7 +280,7 @@ cas("délais vers le socle : 15 s pour le jeton, 90 s pour la remise au propre",
   const w = await par("/api/gestion/dictee", cookie);
   const wj = await w.json();
   cas("avec la session : branchée, 200, le dépôt lu par GitHub", w.status === 200 && wj.jeton === BONNE.jeton && auSocle.length === 1 && etat.appels === 3
-    && JSON.parse(auSocle[0].o.body).mots.includes("Cologny"));
+    && wj.mots.includes("Cologny"));
   cas("une autre origine : 403", (await par("/api/gestion/dictee", { ...cookie, Origin: "https://ailleurs.example" })).status === 403 && auSocle.length === 1);
   cas("Alix par sa clé : 403", (await par("/api/gestion/dictee", { Authorization: `Bearer ${"k".repeat(40)}`, "X-Gestion-Compte": "gl@fourseasonsgroup.ch" })).status === 403 && auSocle.length === 1);
   const page = await par("/gestion/", cookie, "GET");

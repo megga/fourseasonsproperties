@@ -157,7 +157,7 @@ export async function actions(request, env, route, config, session, github, atte
   // Le journal des conversations d'Alix, lu sur le socle MEGGA (gestion/alix.mjs).
   if (relevantDAlix(route)) return alixRoute(request, env, route, session, fetch, { config, github });
   // La dictée en direct : la session et la remise au propre, par le socle MEGGA (gestion/dictee.mjs).
-  if (relevantDeLaDictee(route)) return dicteeRoute(request, env, route, config, session, github);
+  if (relevantDeLaDictee(route)) return dicteeRoute(request, env, route, config, session, github, fetch, attendre);
   // Les paramètres d'Alix que Greg règle dans la gestion ; Alix les relit avant de répondre (gestion/alix-reglages.mjs).
   if (relevantDesReglages(route)) return reglagesRoute(request, env, session, traduire);
   // Les accès nominatifs aux sites, un identifiant et un mot de passe par personne (Greg, 06.12.2026).
