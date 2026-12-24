@@ -119,8 +119,15 @@ button.ax-carte{cursor:pointer}
 .ax-envoyer{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:var(--btn);color:var(--btn-encre);transition:background .3s,opacity .2s}
 @media (hover:hover) and (pointer:fine){.ax-envoyer:hover{background:var(--btn-survol)}}
 .ax-envoyer[disabled]{opacity:.3;cursor:default;background:var(--btn)}
-/* L'écoute de la dictée : la pastille de la gestion (notes.css, .n-micro-on). */
-.ax-ecoute{height:32px;flex:none;display:inline-flex;align-items:center;gap:6px;margin:4px;touch-action:manipulation;padding:0 10px 0 8px;border:0;border-radius:8px;background:var(--rouge-fond);color:var(--rouge);font-size:13px;font-weight:500;font-variant-numeric:tabular-nums}
+/* L'écoute de la dictée : la pastille de la gestion (notes.css, .n-micro-on), avec un égaliseur que la voix fait bouger
+   (un niveau toutes les 100 ms, app/alix.js). Grise tant que le micro s'ouvre. */
+.ax-ecoute{height:32px;flex:none;display:inline-flex;align-items:center;margin:4px;touch-action:manipulation;padding:0 12px;border:0;border-radius:8px;background:var(--rouge-fond);color:var(--rouge);transition:background .15s,color .15s,transform .12s cubic-bezier(.23,1,.32,1)}
+.ax-ecoute.ax-ouvre{background:var(--survol);color:var(--gris-texte)}
+.ax-ecoute:active{transform:scale(.97)}
+.ax-egaliseur{display:flex;align-items:center;gap:2px;height:16px}
+.ax-egaliseur i{width:3px;height:100%;border-radius:2px;background:currentColor;transform:scaleY(.2);transition:transform .1s linear}
+.ax-ouvre .ax-egaliseur i{transform:scaleY(.2)!important}
+@media (prefers-reduced-motion:reduce){.ax-ecoute:active{transform:none}.ax-egaliseur i{transform:scaleY(.5);transition:none}}
 
 /* Le plan resserré par le panneau (ordinateur) : la forme de la gestion sur tablette (mobile.css), pour ce qui le demande
    le plus. body.ax-serre reste posé le temps que le panneau se rabatte. */

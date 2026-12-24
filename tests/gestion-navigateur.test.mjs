@@ -4596,7 +4596,9 @@ try {
 
       // 4. La dictée au clavier.
       await page9.route((u) => u.pathname.endsWith("/api/gestion/dictee"), async (r) => { await page9.waitForTimeout(300); return r.fulfill({ json: { jeton: "jeton-essai", adresse: "wss://dictee.essai.test/", mots: [], duree: 300 } }); });
-      await page9.route((u) => u.pathname.endsWith("/api/gestion/dictee/propre"), (r) => r.fulfill({ json: { texte: "Dicté essai." } }));
+      // Le panneau pose le texte tel que dicté : la remise au propre de Notes n'est pas appelée (24.12.2026).
+      let propres9 = 0;
+      await page9.route((u) => u.pathname.endsWith("/api/gestion/dictee/propre"), (r) => { propres9++; return r.fulfill({ json: { texte: "Dicté essai." } }); });
       const micro = page9.locator(".ax-dictee button");
       await page9.evaluate(() => { window.__dit = []; new MutationObserver(() => { const t = document.querySelector(".ax-cache[role=status]").textContent; if (t) window.__dit.push(t); }).observe(document.querySelector(".ax-cache[role=status]"), { childList: true, characterData: true, subtree: true }); });
       await champ.fill("Mon texte");
@@ -4611,8 +4613,8 @@ try {
       if (doigt) cas(`${taille} : dictee_cible : « Arrêter la dictée » fait au moins 44 px`, await micro.evaluate((e) => { const r = e.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; }));
       await capture9("dictee");
       await page9.keyboard.press("Enter");
-      const dicte = await vrai9(page9.waitForFunction(() => document.getElementById("ax-champ").value === "Mon texte Dicté essai.", null, { timeout: 8000 }));
-      cas(`${taille} : dictee_finie : le texte dicté suit le brouillon ; le focus ${doigt ? "reste sur le micro, sans ouvrir le clavier" : "va au champ"}`, dicte && (doigt ? (await tenu()).endsWith("|Dicter") : (await tenu()).startsWith("ax-champ")), `${await champ.inputValue()} ${await tenu()}`);
+      const dicte = await vrai9(page9.waitForFunction(() => { const c = document.getElementById("ax-champ"); return c.value === "Mon texte dicté essai" && !c.readOnly; }, null, { timeout: 8000 }));
+      cas(`${taille} : dictee_finie : le texte dicté suit le brouillon ; le focus ${doigt ? "reste sur le micro, sans ouvrir le clavier" : "va au champ"}`, dicte && propres9 === 0 && (doigt ? (await tenu()).endsWith("|Dicter") : (await tenu()).startsWith("ax-champ")), `${await champ.inputValue()} ${await tenu()}`);
       await champ.fill("");
 
       // Un prix annulé, puis une carte ouverte.
