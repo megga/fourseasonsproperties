@@ -274,7 +274,10 @@ const erreurs = [];
 page.on("pageerror", (e) => erreurs.push(e.message));
 const toast = async (texte) => { await page.locator("#toast", { hasText: texte }).waitFor({ timeout: 8000 }); return true; };
 // Rechargée, la page revient où elle était (V2.20.0) : les biens ne sont attendus que dans le portefeuille.
-const pret = () => page.waitForFunction(() => typeof S !== "undefined" && S.pret && (S.vue !== "portefeuille" || document.querySelectorAll(".carte, .liste-ligne, .vide").length > 0));
+// S.carnets : les clients, les partenaires et les accès sont lus aussi, après les annonces (24.12.2026).
+const pret = () => page.waitForFunction(() => typeof S !== "undefined" && S.pret && S.carnets && (S.vue !== "portefeuille" || document.querySelectorAll(".carte, .liste-ligne, .vide").length > 0));
+// Le serveur a fini avant que l'écran le montre : ce qu'on attend à l'écran s'attend, il ne se lit pas aussitôt.
+const parti = (sel) => page.locator(sel).waitFor({ state: "detached", timeout: 5000 }).then(() => true, () => false);
 // Les gestes envoyés au serveur sont tous partis (le rangement des photos n'attend plus le serveur pour s'afficher).
 const calme = () => page.waitForFunction(() => !document.body.classList.contains("occupe"));
 // Les entrées du menu de gauche et de la barre du bas, dans l'ordre, telles que l'application les dessine.
@@ -1577,6 +1580,7 @@ try {
   await page.keyboard.press("Tab");
   await page.waitForFunction((id) => fetch("/api/gestion/notes?client=" + id).then((r) => r.json()).then((j) => j.notes.length === 2), morel.id, { timeout: 5000 }).catch(() => {});
   surServeur = await notesDuClient(morel.id);
+  await page.waitForFunction(() => document.querySelector("#nf-panneau .nf-nb")?.textContent === "2", null, { timeout: 5000 }).catch(() => {});
   cas("client : quitter le champ crée aussi la note", surServeur.length === 2);
   cas("client : 2 notes, toutes visibles : pas de lien vers Notes, le nombre près du titre", (await page.locator("#nf-panneau .nf-voir").count()) === 0
     && (await page.textContent("#nf-panneau .nf-nb")) === "2");
@@ -1586,6 +1590,28 @@ try {
   await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("Le serveur ne répond pas"));
   await page.waitForFunction(() => document.querySelector("#nf-texte")?.value === "Note qui échoue", null, { timeout: 3000 }).catch(() => {});
   cas("client : un échec du serveur montre l'erreur, le texte revient", (await compose.inputValue()) === "Note qui échoue" && (await notesDuClient(morel.id)).length === 2);
+  await page.unroute("**/api/gestion/notes");
+  await compose.fill("");
+  // Deux notes à la suite, la première encore en route (V2.23.2) : Entrée marche pour la seconde aussi.
+  const deuxNotes = async (suite) => {
+    let lacher;
+    const retenue = new Promise((ok) => { lacher = ok; });
+    await page.route("**/api/gestion/notes", async (r) => { if (r.request().method() === "POST") await retenue; await suite(r); });
+    await compose.click();
+    for (const t of ["Première à la suite", "Seconde à la suite"]) { await page.keyboard.type(t); await page.keyboard.press("Enter"); }
+    const vide = (await compose.inputValue()) === "";
+    lacher();
+    return vide;
+  };
+  const parties = async () => (await notesDuClient(morel.id)).filter((n) => /à la suite$/.test(n.texte)).map((n) => n.texte).sort().join();
+  await deuxNotes((r) => (r.request().method() === "POST" ? r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ erreur: "Le serveur ne répond pas." }) }) : r.continue()));
+  cas("client : deux notes à la suite que le serveur refuse : les deux textes reviennent dans le champ", await page.waitForFunction(() => document.querySelector("#nf-texte")?.value === "Première à la suite\nSeconde à la suite", null, { timeout: 4000 }).then(() => true, () => false)
+    && await parties() === "", await compose.inputValue());
+  await page.unroute("**/api/gestion/notes");
+  await compose.fill("");
+  const videEnRoute = await deuxNotes((r) => r.continue());
+  await page.waitForFunction((id) => fetch("/api/gestion/notes?client=" + id).then((r) => r.json()).then((j) => j.notes.length === 4), morel.id, { timeout: 4000 }).catch(() => {});
+  cas("client : Entrée marche pendant que la note d'avant s'enregistre : le champ se vide, les deux notes arrivent", videEnRoute && await parties() === "Première à la suite,Seconde à la suite", await parties());
   await page.unroute("**/api/gestion/notes");
   await compose.fill("");
   // Le brouillon de la saisie (relecture du 14.12.2026) : le texte en cours survit à un rechargement, sans créer de note ;
@@ -2637,12 +2663,15 @@ try {
     && (await page.textContent("#n-note .n-p-rappel")).trim() === "Demain 09:00");
   cas("la note avec rappel compte dans « Avec rappel »", (await page.textContent('#n-nav [data-v="rappel"] .nb')) === String(await page.evaluate(() => ESPACE_NOTES.liste.filter((n) => n.rappel).length)));
   await page.click("#n-note .n-p-rappel");
+  // La page relit les notes chaque seconde : coupée, cette relecture ne fait pas le travail du geste à sa place.
+  const nSansRelecture = (u) => u.searchParams.has("depuis");
+  await page.route(nSansRelecture, (r) => r.abort());
   await page.click('#n-calque [data-a="n-rappel-retirer"]');
   await page.waitForFunction((id) => API.notes().then((r) => !r.notes.find((n) => n.id === id).rappel), nNote.id, { timeout: 8000 });
-  cas("« Retirer le rappel » l'enlève", await page.locator("#n-note .n-p-rappel").count() === 0);
+  cas("« Retirer le rappel » l'enlève", await parti("#n-note .n-p-rappel"));
+  await page.unroute(nSansRelecture);
   // Une note écrite ailleurs juste avant une écriture de l'écran : la relecture la trouve quand même (la rev ne suit
   // que la relecture, jamais la réponse d'une écriture).
-  const nSansRelecture = (u) => u.searchParams.has("depuis");
   await page.route(nSansRelecture, (r) => r.abort());
   const nPendant = await appelNotes("POST", "/notes", { texte: "Écrite pendant un envoi" });
   await page.evaluate((id) => A["n-epingler"](id), nNote.id);
@@ -2740,9 +2769,11 @@ try {
   await appelNotes("POST", "/notes/" + nAilleurs.note.id + "/corbeille");
   await page.waitForSelector(nLigne(nAilleurs.note.id), { timeout: 5000 });
   await page.click(nLigne(nAilleurs.note.id));
+  await page.route(nSansRelecture, (r) => r.abort());
   await page.click('#n-note [data-a="n-effacer"]');
   await page.waitForFunction((id) => fetch("/api/gestion/notes/" + id).then((r) => r.status === 404), nAilleurs.note.id, { timeout: 8000 });
-  cas("« Supprimer pour de bon » l'efface du serveur", await page.locator(nLigne(nAilleurs.note.id)).count() === 0);
+  cas("« Supprimer pour de bon » l'efface du serveur", await parti(nLigne(nAilleurs.note.id)));
+  await page.unroute(nSansRelecture);
   await page.click('#n-nav [data-a="n-dossier"][data-v="tout"]');
   // « Mettre à la corbeille » pendant l'écriture : le texte tapé part d'abord, la note va à la corbeille telle que Greg l'a laissée.
   const nVite = (await appelNotes("POST", "/notes", { texte: "Jetée vite\nAvant" })).note.id;
@@ -2782,6 +2813,8 @@ try {
     window.fetch = (u, o) => { if (String(u).startsWith("/api/gestion/notes/")) vus.push(!!(o && o.keepalive)); return vrai(u, o); };
     Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
     document.dispatchEvent(new Event("visibilitychange"));
+    // Les écritures partent l'une après l'autre : celle-ci attend la fin de la précédente.
+    for (let i = 0; i < 60 && !vus.length; i++) await new Promise((ok) => setTimeout(ok, 50));
     await new Promise((ok) => setTimeout(ok, 50));
     delete document.visibilityState;
     window.fetch = vrai;
@@ -2819,7 +2852,7 @@ try {
     } else cas(`${nom} : le tri à côté des filtres, sur une ligne, rien ne déborde`, await page.locator(".contacts-barre .deroulant").isVisible() && barre.uneLigne && !barre.deborde);
   }
 
-  cas("le portrait de Greg s'affiche", await page.evaluate(() => { const i = document.querySelector(".moi img"); return i.complete && i.naturalWidth > 0; }));
+  cas("le portrait de Greg s'affiche", await page.waitForFunction(() => { const i = document.querySelector(".moi img"); return i.complete && i.naturalWidth > 0; }, null, { timeout: 5000 }).then(() => true, () => false));
   cas("aucune erreur dans la page", !erreurs.length);
   // Une annonce en cours de modification survit à une page rechargée (batterie à plat, onglet fermé).
   const s1 = await page.evaluate(() => BIENS.find((b) => b.statut !== "archivee").slug);
@@ -3327,10 +3360,10 @@ try {
       cas(`${taille} : « À traiter » montre 2 : la relance, puis la fiche en brouillon`, await nombre() === "2" && lignes.length === 2
         && lignes[0].nom === client && lignes[0].quoi === "À relancer aujourd’hui" && lignes[1].nom === (brouillon.fiche?.titre || brouillon.titre) && lignes[1].quoi === "Fiche PDF en brouillon"
         || (console.log("   lignes :", JSON.stringify(lignes), await nombre()), false));
-      cas(`${taille} : le titre « À traiter » au-dessus du fil, dans l'en-tête, à gauche du bouton`, await page5.evaluate(() => {
+      cas(`${taille} : le titre « À traiter » au-dessus du fil, dans l'en-tête, à gauche du bouton`, await page5.waitForFunction(() => {
         const t = document.querySelector(".ax-taches-t").getBoundingClientRect(), b = document.getElementById("ax-bouton").getBoundingClientRect(), f = document.querySelector(".ax-fil").getBoundingClientRect(), l = document.querySelector(".ax-taches-l").getBoundingClientRect();
         return t.right < b.left && Math.abs((t.top + t.bottom) / 2 - (b.top + b.bottom) / 2) <= 2 && l.bottom - parseFloat(getComputedStyle(document.querySelector(".ax-taches-l")).paddingBottom) + 12 <= f.top + 1 && document.querySelector(".ax-taches-t").textContent.trim().startsWith("À traiter");
-      }));
+      }, null, { timeout: 5000 }).then(() => true, () => false));
       if (CAPT5) await page5.screenshot({ path: path.join(CAPT5, `alix-a-traiter-ouvert-${largeur}.png`) });
 
       // Le titre replie le bandeau : « › À traiter 2 » seul ; replié, il le reste à la lecture suivante.
@@ -3796,7 +3829,9 @@ try {
       // Sans nom, le numéro lisible (lot 6), comme telephone() de app/socle.js.
       const qui = piecesAlix.envoi.nom || piecesAlix.envoi.numero.replace(/^\+41(\d\d)(\d{3})(\d\d)(\d\d)$/, "+41 $1 $2 $3 $4");
       const ligne = page6.locator(".ax-taches .ax-tache", { has: page6.locator(".ax-tache-nom", { hasText: "Envoyer à" }) });
-      const vue = await vraiSi(ligne.waitFor({ timeout: 8000 }));
+      // La ligne de l'essai précédent reste jusqu'à la relecture : on attend celle de cet envoi.
+      const vue = await vraiSi(page6.waitForFunction(([nom, quoi]) => [...document.querySelectorAll(".ax-taches .ax-tache")].some((t) => t.querySelector(".ax-tache-nom").textContent === nom && t.querySelector(".ax-tache-quoi").textContent === quoi),
+        [`Envoyer à ${qui}\u00a0?`, fiche ? "Villa d’essai" : "Villa d’essai, avec le mot de passe"], { timeout: 8000 }));
       cas(`${taille} : la ligne « Envoyer à ${qui} ? », ${fiche ? "le document dessous" : "« Villa d’essai, avec le mot de passe » dessous"}, « Envoyer » et « Annuler »`, vue
         && (await ligne.locator(".ax-tache-nom").textContent()) === `Envoyer à ${qui}\u00a0?` && await ligne.locator(".ax-tache-quoi").textContent() === (fiche ? "Villa d’essai" : "Villa d’essai, avec le mot de passe")
         && JSON.stringify(await ligne.locator(".ax-tache-gestes button").allTextContents()) === JSON.stringify(["Envoyer", "Annuler"]));
@@ -3990,9 +4025,10 @@ try {
       const demande = await ecrire7("Baisse le prix de la villa d'essai à 2 400 000", "Je passe le prix à CHF 2400000 ? Répondez oui pour confirmer.");
       const faite = await ecrire7("oui", "C'est fait.");
       cas(`${taille} : la baisse demandée, puis faite, « Annuler » dessous`, demande && faite && await reponse7("C'est fait.").locator(".ax-annuler").count() === 1);
-      const phrase = `Le prix de la villa d’essai est de nouveau ${prixAffiche(essai5.prix)}.`;
+      // La même phrase est déjà au fil depuis l'autre taille : on en attend une de plus.
+      const avantAnn = await page7.evaluate(() => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent.replace(/\u00a0/g, " ").startsWith("Le prix ") && b.textContent.includes("est de nouveau")).length);
       await reponse7("C'est fait.").locator(".ax-annuler").click({ timeout: 5000 });
-      const entree = await vrai7(page7.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent.replace(/\u00a0/g, " ").startsWith("Le prix ") && b.textContent.includes("est de nouveau")), phrase, { timeout: 8000 }));
+      const entree = await vrai7(page7.waitForFunction((n) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent.replace(/\u00a0/g, " ").startsWith("Le prix ") && b.textContent.includes("est de nouveau")).length > n, avantAnn, { timeout: 8000 }));
       const msgAnn = page7.locator(".ax-msg.alix", { has: page7.locator(".ax-bulle", { hasText: "est de nouveau" }) }).last();
       cas(`${taille} : « Annuler » : la phrase d'Alix entre au fil, sans répéter la carte du bien`, entree && await msgAnn.locator(".ax-carte").count() === 0
         && await reponse7("C'est fait.").locator(`.ax-carte[data-ax-bien="${essai5.slug}"]`).count() === 1
@@ -4009,8 +4045,11 @@ try {
       // Un message d'Alix posé au fil entre deux relectures : panneau ouvert, il entre une fois.
       const q0 = Math.floor(Date.now() / 1000);
       listeAlix.fil.push({ id: "lx" + largeur + "a", de: "alix", texte: `Une visite est demandée (${largeur}).`, quand: q0 });
-      await revenir7();
-      const neufOuvert = await vrai7(page7.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent.replace(/\u00a0/g, " ") === t), `Une visite est demandée (${largeur}).`, { timeout: 5000 }));
+      let neufOuvert = false;
+      for (let i = 0; i < 8 && !neufOuvert; i++) {
+        await revenir7();
+        neufOuvert = await vrai7(page7.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent.replace(/\u00a0/g, " ") === t), `Une visite est demandée (${largeur}).`, { timeout: 1000 }));
+      }
       await revenir7();
       await page7.waitForTimeout(800);
       cas(`${taille} : panneau ouvert, le message relu entre une seule fois`, neufOuvert && await nb7(`Une visite est demandée (${largeur}).`) === 1);
@@ -4042,9 +4081,10 @@ try {
       // « Dans les notes ? » : la question d'Alix dans « À traiter » ; Oui : la phrase au fil, la note dans Notes.
       const noteTexte = `Visite chez Lina Essai jeudi à 10 h (${largeur})`;
       listeAlix.fil.push({ id: "ln" + largeur + "g", de: "greg", texte: noteTexte, quand: q0 + 2 }, { id: "ln" + largeur + "a", de: "alix", texte: "Je le mets dans les notes ?", quand: q0 + 3 });
-      await revenir7();
       const tache = page7.locator(".ax-taches .ax-tache-note");
-      const vueTache = await vrai7(tache.waitFor({ state: "attached", timeout: 8000 }));
+      // Une lecture partie avant la question rend l'ancien fil, et la page n'en lance pas une seconde pendant ce temps : on relit.
+      let vueTache = false;
+      for (let i = 0; i < 8 && !vueTache; i++) { await revenir7(); vueTache = await vrai7(tache.waitFor({ state: "attached", timeout: 1000 })); }
       if (vueTache && await page7.locator('.ax-taches-t[aria-expanded="false"]').count()) await page7.locator(".ax-taches-t").click();
       cas(`${taille} : « Dans les notes ? » dans « À traiter », le texte dessous, Oui et Non à droite`, vueTache
         && (await tache.locator(".ax-tache-nom").textContent()) === "Dans les notes\u00a0?" && (await tache.locator(".ax-tache-quoi").textContent()) === noteTexte
@@ -4795,7 +4835,8 @@ try {
       await envoi.waitFor({ timeout: 8000 });
       const entier = await vuEnvoi();
       const sansVoile = !await voile();
-      cas(`${taille} : envoi_message_entier : un message de quelques phrases se lit en entier, sans voile, « Envoyer » en vue`, entier[0] <= 0 && entier[2] && entier[3] && sansVoile, `${entier} ${sansVoile}`);
+      // Un pixel au plus, l'arrondi des hauteurs : la gestion ne fond le message qu'au-delà (suiteDessous, app/alix.js).
+      cas(`${taille} : envoi_message_entier : un message de quelques phrases se lit en entier, sans voile, « Envoyer » en vue`, entier[0] <= 1 && entier[2] && entier[3] && sansVoile, `${entier} ${sansVoile}`);
       // Les rappels d'après ne prennent rien au fil : la liste s'ouvre à la hauteur de l'envoi (4 px de marge en haut et en bas).
       const [enTrop, depasse] = await envoi.evaluate((e) => { const l = e.closest(".ax-taches-l").getBoundingClientRect(), b = e.getBoundingClientRect();
         return [Math.round(l.height - b.height), Math.round(l.bottom - e.nextElementSibling.getBoundingClientRect().top)]; });

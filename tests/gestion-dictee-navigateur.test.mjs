@@ -101,6 +101,8 @@ function cas(nom, ok) {
   console.log(`  ${ok ? "ok  " : "ÉCHEC"} ${nom}`);
 }
 const att = (ms) => new Promise((r) => setTimeout(r, ms));
+// Ce qu'on attend du serveur s'attend, au plus huit secondes ; l'essai qui suit dit si c'est arrivé.
+const jusqua = async (f, ms = 8000) => { for (const t = Date.now(); Date.now() - t < ms; await att(150)) if (await f()) return; };
 // Le faux micro de Chromium : l'accord donné d'office, un son de test.
 const ARGS = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"];
 const navigateur = await chromium.launch({ args: ARGS }).catch(() => chromium.launch({ channel: "chrome", args: ARGS }));
@@ -493,6 +495,7 @@ try {
   await page.evaluate(() => A["n-nouvelle"]());
   await page.waitForFunction(() => ESPACE_NOTES.choix === "neuve");
   await att(4000);
+  await jusqua(async () => (await T.api("GET", "/notes")).notes.some((n) => n.texte.includes("Note neuve dictée.")));
   const neuves = await page.evaluate(() => ({ choix: ESPACE_NOTES.choix, ed: ESPACE_NOTES.ed && ESPACE_NOTES.ed.id, carte: document.getElementById("n-note").dataset.pour === "neuve" && !!document.querySelector("#n-note #n-titre") }));
   cas("la note neuve dictée est créée sans prendre la place de la nouvelle note ouverte", neuves.choix === "neuve" && neuves.ed === "neuve" && neuves.carte
     && (await T.api("GET", "/notes")).notes.some((n) => n.texte.includes("Note neuve dictée.")));
@@ -569,7 +572,9 @@ try {
   await page.evaluate((id) => A["n-supprimer"](id), id);
   SOCLE.delaiPropre = 0;
   await att(5000);
-  const jetee = (await T.api("GET", "/notes?corbeille=1")).notes.find((n) => n.id === id);
+  const jeteeDe = async () => (await T.api("GET", "/notes?corbeille=1")).notes.find((n) => n.id === id);
+  await jusqua(async () => (await jeteeDe())?.texte.includes("Dicté avant la corbeille."));
+  const jetee = await jeteeDe();
   cas("iPhone : la note mise à la corbeille pendant sa mise au propre y reste, avec le texte dicté", !!jetee && jetee.texte.includes("Dicté avant la corbeille.") && !(await T.api("GET", "/notes")).notes.some((n) => n.id === id));
   if (!jetee) console.log("       la note n'est plus à la corbeille");
   await ctxB.close();

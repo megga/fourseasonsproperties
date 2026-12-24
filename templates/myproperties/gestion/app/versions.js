@@ -6,6 +6,14 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.23.2",
+    date: "24 décembre 2026",
+    changements: [
+      ["Fix", "Sur la page d'un client, Entrée ne faisait rien tant que la note précédente s'enregistrait. Deux notes à la suite partent maintenant toutes les deux, et leurs textes reviennent dans le champ si l'enregistrement échoue."],
+      ["Fix", "Ouverte pendant le chargement de la page, la fenêtre Réglages montrait un site sous mot de passe comme visible par tout le monde. Les sites s'y affichent maintenant une fois leurs réglages lus."],
+    ],
+  },
+  {
     numero: "V2.23.1",
     date: "24 décembre 2026",
     changements: [

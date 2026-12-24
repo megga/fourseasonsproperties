@@ -35,20 +35,21 @@ fenetreReglages = function (retour) {
   const apparence = `<div class="r-bloc"><h3 class="r-titre"><span class="r-nom">Apparence</span></h3><div class="r-lignes">
       ${ligne("Mode", choix("Mode", AP_MODES, c.mode, "r-mode"))}${ligne("Couleur", choix("Couleur", AP_TEINTES, c.teinte, "r-teinte", "", true))}</div></div>`;
   // Les sites et le cadenas : pour l'admin, et seulement chez un client qui a le module sites (leurs routes en dépendent).
-  const avecSites = REGLAGES.admin && allume("sites");
+  // Pas avant d'avoir lu leurs réglages (24.12.2026) : un site fermé paraissait ouvert, et le cocher changeait son mot de passe.
+  const avecSites = REGLAGES.admin && allume("sites") && REGLAGES.lus;
   const reste = avecSites ? `<div class="r-espace"></div>${SITES.map(site).join("")}${pli("cadenas", "Cadenas des annonces", "", ligne("Mot de passe", code("mdp-cadenas", REGLAGES.cadenas, "Mot de passe du cadenas", "cadenas")))}` : "";
   fenetre({ titre: "Réglages", large: true, cls: "r-fen" + (avecSites ? "" : " seule"), corps: `<div class="r-corps">${apparence}${reste}</div>`,
     pied: `<button type="button" class="btn" data-a="fermer">Fermer</button>` });
   if (garde) $("#voile " + garde)?.focus({ preventScroll: true });
-  // Ouvert avant la fin du chargement, le rôle n'est pas encore connu : la fenêtre se refait une fois prête, si elle
-  // est toujours ouverte, pour que l'admin y trouve les sites et le cadenas.
-  if (typeof S !== "undefined" && !S.pret) apAttendrePret();
+  // Ouvert avant la fin du chargement, le rôle et les réglages des sites ne sont pas encore connus : la fenêtre se refait
+  // une fois prête, si elle est toujours ouverte, pour que l'admin y trouve les sites et le cadenas.
+  if (typeof S !== "undefined" && !S.carnets) apAttendrePret();
 };
 let apAttente = null;
 function apAttendrePret() {
   if (apAttente) return;
   apAttente = setInterval(() => {
-    if (!S.pret) return;
+    if (!S.carnets) return;
     clearInterval(apAttente); apAttente = null;
     if ($("#voile .r-fen") && !$("#voile").hidden) fenetreReglages();
   }, 50);

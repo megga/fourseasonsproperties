@@ -44,7 +44,7 @@ const RECHERCHES = [];
 // Les partenaires de Greg (vocal du 09.12.2026) : un carnet à part des clients, sous Contacts.
 const PARTENAIRES = [];
 let LIEUX = { geneve: [], dubai: [], marbella: [] };
-const REGLAGES = { sites: { geneve: { ouvert: true, mdp: "", commun: true }, dubai: { ouvert: true, mdp: "", commun: true }, marbella: { ouvert: true, mdp: "", commun: true } }, cadenas: "", admin: false, verrous: { geneve: false, dubai: false, marbella: false } };
+const REGLAGES = { sites: { geneve: { ouvert: true, mdp: "", commun: true }, dubai: { ouvert: true, mdp: "", commun: true }, marbella: { ouvert: true, mdp: "", commun: true } }, cadenas: "", lus: false, admin: false, verrous: { geneve: false, dubai: false, marbella: false } };
 const MOI = { role: "", via: "" };
 // Les modules allumés de ce client (gestion/modules.mjs), que /donnees dit à charger(). Un écran, une entrée du menu ou
 // un appel d'un module éteint ne se font pas. Avant la réponse, un module à scripts compte comme allumé si ses scripts
@@ -295,6 +295,7 @@ async function charger() {
     if (acces.verrous) Object.assign(REGLAGES.verrous, acces.verrous);
     if (acces.portes) for (const s of Object.keys(REGLAGES.sites)) { const p = acces.portes[s]; if (p) REGLAGES.sites[s] = { ouvert: !p.actif, mdp: p.motDePasse || "", commun: p.commun !== false }; }
     REGLAGES.cadenas = acces.cadenas || "";
+    REGLAGES.lus = true;
   }
   if (clients) {
     BIENS.forEach((b) => { const p = clients.biens?.[b.slug]; if (p) { if (p.proprietaire) b.proprietaire = { nom: "", email: "", adresse: "", note: "", ...p.proprietaire, tel: p.proprietaire.telephone || "" }; if (p.partage) b.partage = { mode: "direct", agence: "", agent: "", ...p.partage }; b.commission = p.commission ?? null; } });
