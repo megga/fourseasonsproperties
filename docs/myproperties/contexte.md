@@ -942,8 +942,10 @@ quand c'est elle qui l'admet) est touchée.
   carte avec cadenas, photo nette, texte visible, mot de passe du bien
   accepté. Une règle illisible vaut ce blocage, jamais « ouvert »
   (`regleDuBien`, `gestion/personnes.mjs`).
-- **Les routes** (administrateur) : `PUT /personnes/<id>` `{ biens }` (la
-  gestion seule) ; `PUT /personnes/<id>/biens/<slug>` `{ regle }` (la gestion
+- **Les routes** (administrateur) : `PUT /personnes/<id>`
+  `{ biens, biensAvant }` (la gestion seule ; `biensAvant` porte les biens lus
+  à l'ouverture de la fenêtre, et la route refuse en 409 s'ils ont changé
+  depuis ou s'il manque) ; `PUT /personnes/<id>/biens/<slug>` `{ regle }` (la gestion
   et Alix, pour la seconde étape sur WhatsApp) ; `PUT /personnes/flous`
   (la gestion seule). `GET /acces` rend `reserves`, les biens bloqués avec
   mot de passe pour au moins un accès, et leur donne un mot de passe de verrou
