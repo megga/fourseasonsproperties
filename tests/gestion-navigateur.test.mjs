@@ -359,6 +359,19 @@ try {
     && (await page.textContent("#f-surface + .deroulant")).trim() === "Trier par surface"
     && (await page.textContent("#f-prix + .deroulant")).trim() === "Trier par prix" && (await page.getAttribute("#vue .liste-ligne", "data-v")) === derniere);
 
+  // Un message arrivé pendant que le précédent s'effaçait disparaissait avec lui (vu sur la CI le 24.12.2026).
+  const message = await page.evaluate(async () => {
+    const e = document.querySelector("#toast"), image = () => new Promise((r) => requestAnimationFrame(r)), dors = (ms) => new Promise((r) => setTimeout(r, ms));
+    toast("Premier message"); await dors(3000);
+    const fin = performance.now() + 3000;
+    while (!e.hidden && +getComputedStyle(e).opacity === 1 && performance.now() < fin) await image();
+    const pris = !e.hidden && +getComputedStyle(e).opacity < 1;
+    toast("Second message"); await dors(900);
+    const vu = [pris, e.textContent, e.hidden, +getComputedStyle(e).opacity, getComputedStyle(e).transform];
+    e.hidden = true;
+    return vu;
+  });
+  cas("un message qui arrive pendant que le précédent s'efface reste à l'écran", JSON.stringify(message.slice(0, 4)) === JSON.stringify([true, "Second message", false, 1]), JSON.stringify(message));
   console.log("La version");
   cas("le numéro de version est sous Réglages et Déconnexion", (await page.textContent("#version")).trim() === await page.evaluate(() => VERSIONS[0].numero) && /^V\d+\.\d+\.\d+$/.test((await page.textContent("#version")).trim()));
   await page.click("#version");

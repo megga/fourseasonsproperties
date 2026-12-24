@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.23.1",
+    date: "24 décembre 2026",
+    changements: [
+      ["Fix", "Un message, par exemple « Biens enregistrés. », disparaissait aussitôt s'il arrivait au moment où le précédent s'effaçait. Il reste maintenant affiché le temps de le lire."],
+    ],
+  },
+  {
     numero: "V2.23.0",
     date: "24 décembre 2026",
     changements: [
