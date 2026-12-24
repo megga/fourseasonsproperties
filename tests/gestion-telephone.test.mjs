@@ -488,7 +488,7 @@ try {
   await page.waitForSelector("#voile .ac-feuille");
   const feuille = await page.evaluate(() => { const f = document.querySelector("#voile .fenetre").getBoundingClientRect();
     return { bas: Math.round(innerHeight - f.bottom), gestes: [...document.querySelectorAll("#voile .ac-f-l")].map((b) => b.textContent.trim()).join(","), carte: !!document.querySelector(".ac-carte.menu-ouvert") }; });
-  cas("« … » au doigt : une feuille en bas, les gestes de la maquette, « Annuler »", feuille.bas <= 1 && feuille.gestes === "Mot de passe,Biens,Modifier,Révoquer,Supprimer"
+  cas("« … » au doigt : une feuille en bas, les gestes de la maquette, « Annuler »", feuille.bas <= 1 && feuille.gestes === "Mot de passe,Biens,Modifier,Fermer les sessions,Révoquer,Supprimer"
     && await page.locator('#voile .ac-f-annuler').count() === 1 && !feuille.carte);
   const ciblesGestesAc = await petites("#voile .fenetre");
   await page.tap("#voile .ac-f-annuler");

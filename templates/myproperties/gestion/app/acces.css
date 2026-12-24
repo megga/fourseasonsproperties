@@ -72,6 +72,15 @@
     -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 32px),transparent)}
   #ac-liste::-webkit-scrollbar{display:none}
   .ac-communs{flex:none;margin-top:var(--e2)}
+  .ac{container:ac/inline-size}
+}
+/* Le panneau d'Alix ouvert sur un petit écran : la page ne garde qu'une colonne. Les filtres tiennent sur une ligne, le tri
+   passe dessous, comme sur iPhone, et le titre laisse la place de Nouveau. */
+@container ac (max-width:520px){
+  .ac-tete .titre-page{font-size:var(--t-54)}
+  .acces-barre{flex-wrap:wrap}
+  .acces-barre .ac-filtres{flex:1 1 100%;flex-wrap:nowrap}
+  .ac-filtres button{flex:none;padding:0 12px;font-size:var(--t-13)}
 }
 .ac-commun{display:flex;align-items:center;gap:var(--e2);width:min(100%,520px);box-sizing:border-box;padding:12px 12px 12px 20px;border-radius:16px;background:var(--carte)}
 .ac-commun-t{flex:1;min-width:0}

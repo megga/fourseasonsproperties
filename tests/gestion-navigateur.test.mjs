@@ -2015,7 +2015,7 @@ try {
     const ligne = page.locator(".ac-carte", { hasText: "Mélanie Tappin" });
     const ouvrirMenu = async () => { await ligne.hover(); await ligne.locator(".ac-plus").click(); await page.waitForSelector(".ac-menu"); };
     await ouvrirMenu();
-    const bouton = page.locator('.ac-menu [data-a="acces-fermer-sessions"]');
+    const bouton = page.locator('.ac-menu [data-k="acces-fermer-sessions"]');
     cas("Accès : « Fermer les sessions » sur un accès actif", await bouton.count() === 1 && (await bouton.textContent()).trim() === "Fermer les sessions"
       && await page.$$eval(".ac-menu .ac-menu-groupe:last-child [role=menuitem]", (l) => l.map((x) => x.textContent.trim()).join("|")) === "Fermer les sessions|Révoquer|Supprimer");
     // Caché pour un accès révoqué ou expiré : la même ligne, dessinée dans ces deux états.
@@ -2036,6 +2036,8 @@ try {
       await capture("lot3b-fiche-acces-ordinateur-sombre");
       await page.evaluate(() => { delete document.documentElement.dataset.mode; });
     }
+    // Redessiner la page a fermé le menu.
+    await ouvrirMenu();
     const fermetures = [];
     const noter = (r) => { if (/\/api\/gestion\/personnes\/[0-9a-f]{12}\/fermer-sessions$/.test(r.url())) fermetures.push({ methode: r.method(), corps: r.postDataJSON() }); };
     page.on("request", noter);
@@ -2067,7 +2069,7 @@ try {
   }
   // Le tri des accès (Greg, vocal du 10.12.2026), comme les clients : « Dernière connexion » d'abord (maquette du
   // 19.12.2026), le dernier accès donné, ou l'alphabet.
-  const nomsAcces = () => page.$$eval("#ac-liste > .ac-cartes:first-child .ac-nom", (l) => l.map((x) => x.textContent));
+  const nomsAcces = () => page.$$eval("#ac-personnes > .ac-cartes:first-child .ac-nom", (l) => l.map((x) => x.textContent));
   const actifs = await page.evaluate(() => ACCES.donnees.personnes.filter((p) => p.etat === "active").map((p) => p.nom));
   cas("Accès : « Dernière connexion » par défaut", (await page.inputValue("#acces-tri")) === "connexion");
   await page.click(".acces-barre .deroulant"); await page.click('.menu-deroulant .sugg[data-valeur="recent"]');
