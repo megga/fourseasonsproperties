@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.20.3",
+    date: "24 décembre 2026",
+    changements: [
+      ["Amélioration", "Dans Notes, la dictée démarre plus vite après un clic sur le micro."],
+    ],
+  },
+  {
     numero: "V2.20.2",
     date: "23 décembre 2026",
     changements: [

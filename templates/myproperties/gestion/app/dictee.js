@@ -2,8 +2,9 @@
 // Ce fichier tient le moteur, sans écran : le micro, les sessions de transcription, le texte qui arrive, sa remise au
 // propre par morceaux. L'écran (app/notes.js) le branche sur l'éditeur de la note.
 //
-// Le chemin : le micro s'ouvre (le navigateur demande l'accord), puis la gestion demande une session
-// (POST /api/gestion/dictee → {jeton, adresse, mots, duree}, gestion/dictee.mjs) et ouvre le WebSocket de l'adresse.
+// Le chemin : le micro s'ouvre (le navigateur demande l'accord) pendant que la gestion demande une session
+// (POST /api/gestion/dictee → {jeton, adresse, mots, duree}, gestion/dictee.mjs) ; les deux obtenus, le WebSocket de
+// l'adresse s'ouvre. Dès que le micro capte (`capte`), Greg peut parler, et même arrêter : rien ne se perd.
 // L'audio part en PCM 16 kHz par paquets de 100 ms ; ce qui est dit avant l'ouverture attend dans un tampon.
 // Le service rend un texte provisoire (partial_transcript), puis le fige à chaque pause (committed_transcript).
 //
@@ -101,6 +102,15 @@
     return btoa(s);
   }
   const SILENCE = new Int16Array(TAUX / 10);
+  // Le niveau de la voix dans un paquet, en n tranches de 0 (-55 dB et moins) à 1 (-15 dB et plus).
+  function niveaux(pcm, n = 9) {
+    const pas = Math.floor(pcm.length / n);
+    return Array.from({ length: n }, (_, k) => {
+      let s = 0;
+      for (let i = k * pas; i < (k + 1) * pas; i++) s += pcm[i] * pcm[i];
+      return Math.max(0, Math.min(1, (20 * Math.log10(Math.sqrt(s / pas) / 32768 || 1e-9) + 55) / 40));
+    });
+  }
 
   const horlogeNavigateur = {
     maintenant: () => Date.now(),
@@ -110,7 +120,8 @@
 
   /**
    * Le moteur d'une dictée. o : { ouvrir() → Promise<{jeton, adresse, mots, duree}> (une erreur porte .statut),
-   * propre(texte) → Promise<texte>, WebSocket, capteur(surAudio) → Promise<{arreter()}> (surAudio reçoit des Int16 à
+   * propre(texte) → Promise<texte> (facultatif : sans lui, le texte est posé tel que dicté), surNiveau([9 niveaux de 0 à 1])
+   * à chaque paquet du micro, WebSocket, capteur(surAudio) → Promise<{arreter()}> (surAudio reçoit des Int16 à
    * 16 kHz), horloge, surChange(moteur), surMorceau(moteur), taille, avance }.
    * États : repos, ouverture, ecoute, propre (mise au propre), echec (en attente du choix), pose (texte posé).
    */
@@ -118,7 +129,7 @@
     const h = o.horloge || horlogeNavigateur;
     const taille = o.taille || TAILLE, avance = o.avance ?? AVANCE;
     let etat = "repos", raison = "", erreur = "", debut = null, finLe = null, relais = 0;
-    let pistes = [], courante = null, morceaux = [], capteur = null, attente = [], minuteurRelais = null, nettoyage = null, generation = 0;
+    let pistes = [], courante = null, morceaux = [], capteur = null, attente = [], minuteurRelais = null, nettoyage = null, generation = 0, finDemandee = "";
     const signaler = () => { if (o.surChange) o.surChange(moteur); };
 
     function arreterCapteur() {
@@ -139,6 +150,7 @@
     }
     function audio(g, pcm) {
       if (g !== generation || (etat !== "ouverture" && etat !== "ecoute")) return;
+      if (o.surNiveau) o.surNiveau(niveaux(pcm));
       if (courante && courante.prete && !courante.retiree) envoyerWs(courante, paquet(pcm));
       else { attente.push(pcm); if (attente.length > TAMPON) attente.shift(); }
     }
@@ -213,7 +225,8 @@
         p.surFige = () => { h.annuler(grace); grace = h.attendre(() => { if (!p.partiel) fin(); }, GRACE); };
         p.surPartiel = () => h.annuler(grace);
         envoyerWs(p, paquet(SILENCE, true));
-        limite = h.attendre(fin, p.partiel ? ATTENTE_FIN : ATTENTE_FIN / 2);
+        // Arrêtée avant l'ouverture, la session a encore tout à transcrire : elle a le délai entier.
+        limite = h.attendre(fin, p.partiel || p.rattrape ? ATTENTE_FIN : ATTENTE_FIN / 2);
       }));
     }
 
@@ -238,7 +251,7 @@
           if (!m || g !== generation) break;
           m.enCours = true;
           try {
-            const r = String(await o.propre(m.brut) || "").trim();
+            const r = String((o.propre ? await o.propre(m.brut) : m.brut) || "").trim();
             if (g !== generation) return;
             if (r) m.propre = r; else m.echec = true;
           } catch {
@@ -283,6 +296,7 @@
     function remettreAZero() {
       h.annuler(minuteurRelais); minuteurRelais = null;
       arreterCapteur();
+      finDemandee = "";
       pistes.forEach(fermerWs);
       pistes = []; courante = null; attente = [];
     }
@@ -299,17 +313,22 @@
       remettreAZero();
       etat = "ouverture"; raison = ""; erreur = ""; morceaux = []; debut = null; finLe = null; relais = 0;
       signaler();
-      let cap;
+      let cap, session;
       try { cap = Promise.resolve(o.capteur((pcm) => audio(g, pcm), () => microPerdu(g))); } catch (e) { cap = Promise.reject(e); }
+      // La session se demande sans attendre le micro. Un micro refusé passe avant une session en panne : c'est lui qu'on dit.
+      try { session = Promise.resolve(o.ouvrir()); } catch (e) { session = Promise.reject(e); }
+      session.catch(() => {});
       cap.then(async (c) => {
         if (g !== generation || etat !== "ouverture") { try { c.arreter(); } catch {} return; }
         capteur = c;
-        const s = await o.ouvrir();
+        signaler();
+        const s = await session;
         if (g !== generation || etat !== "ouverture") return;
         const p = await ouvrirPiste(g, s);
         if (g !== generation || etat !== "ouverture") { fermerWs(p); return; }
         courante = p; etat = "ecoute"; debut = h.maintenant();
         viderAttente();
+        if (finDemandee) { p.rattrape = true; finir(finDemandee); return; }
         planifierRelais(g, p);
         signaler();
       }).catch((e) => { if (g === generation && etat === "ouverture") echouerOuverture(e); });
@@ -325,6 +344,11 @@
     // La fin de l'écoute : par Greg (stop), une coupure (coupee), la page quittée sur l'iPhone (arriere-plan), la note
     // fermée (fermee).
     async function finir(r) {
+      // Arrêtée alors que le micro capte déjà : ce qui est dit attend la session, puis la dictée se termine.
+      if (etat === "ouverture" && r === "stop" && (finDemandee || (capteur && attente.length))) {
+        if (!finDemandee) { finDemandee = r; arreterCapteur(); signaler(); }
+        return;
+      }
       if (etat === "ouverture") { generation++; remettreAZero(); etat = "repos"; signaler(); return; }
       if (etat !== "ecoute") return;
       const g = generation;
@@ -332,6 +356,7 @@
       h.annuler(minuteurRelais); minuteurRelais = null;
       arreterCapteur();
       if (courante && attente.length) viderAttente();
+      signaler();
       await Promise.all(pistes.filter((p) => !p.retiree || p.partiel).map(terminerPiste));
       if (g !== generation) return;
       courante = null;
@@ -386,6 +411,10 @@
       get raison() { return raison; },
       get erreur() { return erreur; },
       get relais() { return relais; },
+      // Le micro capte : ce qui est dit est gardé, que la session soit ouverte ou pas encore.
+      get capte() { return !!capteur && (etat === "ouverture" || etat === "ecoute"); },
+      // Le micro s'ouvre encore (l'accord du navigateur compris) : ce qui est dit n'est pas entendu.
+      get ouvre() { return etat === "ouverture" && !capteur && !finDemandee; },
       get occupe() { return etat === "ouverture" || etat === "ecoute" || etat === "propre" || etat === "echec"; },
       ecoule: () => (debut == null ? 0 : (finLe ?? h.maintenant()) - debut),
       minuteur: () => minuteur(debut == null ? 0 : (finLe ?? h.maintenant()) - debut),
@@ -418,13 +447,16 @@
       promesse.then((v) => { if (fini) { if (tard) tard(v); return; } fini = true; clearTimeout(t); ok(v); },
         (e) => { if (fini) return; fini = true; clearTimeout(t); ko(e); });
     });
+    // Le module du capteur se charge pendant que le micro s'ouvre.
+    const module = Promise.resolve(ctx.audioWorklet.addModule("app/dictee-capteur.js"));
+    module.catch(() => {});
     const demande = md.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     return borner(demande, arreterFlux)
       .then(async (flux) => {
         let fin = false;
         try {
           if (ctx.state === "suspended") await borner(Promise.resolve(ctx.resume()));
-          await ctx.audioWorklet.addModule("app/dictee-capteur.js");
+          await module;
           const source = ctx.createMediaStreamSource(flux);
           const noeud = new Noeud(ctx, "dictee-capteur", { processorOptions: { taux: TAUX } });
           const muet = ctx.createGain(); muet.gain.value = 0;
@@ -442,5 +474,5 @@
       .catch((e) => { Promise.resolve(ctx.close()).catch(() => {}); throw e; });
   }
 
-  globalThis.Dictee = { creer, capteurNavigateur, minuteur, couperLong, TEXTES, TAILLE, MAX_OCTETS };
+  globalThis.Dictee = { creer, capteurNavigateur, minuteur, niveaux, couperLong, TEXTES, TAILLE, MAX_OCTETS };
 })();

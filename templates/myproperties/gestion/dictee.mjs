@@ -23,7 +23,9 @@
 //
 // Ce que coûte un appel : une lecture D1 (les recherches du courtier) ; le dépôt (trois appels à GitHub, dont la donnée
 // de plus d'un mégaoctet) une fois par isolat et par 10 minutes, les communes des biens étant gardées en mémoire le temps
-// de la dictée et de sa remise au propre. Les mots-clés attendent 3 s au plus : au-delà, ceux déjà lus.
+// de la dictée et de sa remise au propre. Les mots-clés attendent 3 s au plus : au-delà, ceux déjà lus. À l'ouverture d'une
+// dictée, ils se lisent pendant que le socle prend le jeton, sans lui être envoyés (il ne ferait que les rendre) : le jeton
+// obtenu, ils ont encore 300 ms.
 
 import { CHEMIN_DONNEES, lire } from "./depot.mjs";
 import { json } from "./serveur.mjs";
@@ -40,6 +42,7 @@ const MAX_TERME = 50;
 const MAX_MOTS_TERME = 5;
 const DUREE_BIENS = 10 * 60 * 1000;
 const DELAI_MOTS = 3000;
+const SURSIS_MOTS = 300;
 const POIDS_PORTE = 64 * 1024 - 256; // la porte coupe un corps à 64 Kio
 const POIDS_CORPS = 64 * 1024; // 10 000 caractères, même tous sur 4 octets et échappés, y tiennent
 
@@ -56,7 +59,7 @@ const ERREURS = {
   attente: "Trop de dictées en peu de temps. Réessayez dans un instant.",
 };
 
-export async function dicteeRoute(request, env, route, config, session, github, appeler = fetch) {
+export async function dicteeRoute(request, env, route, config, session, github, appeler = fetch, attendre = () => {}) {
   if (request.method !== "POST") return json({ erreur: "Introuvable." }, 404);
   if (session.via === "alix") return json({ erreur: ERREURS.alix }, 403);
   const s = socle(env);
@@ -64,12 +67,16 @@ export async function dicteeRoute(request, env, route, config, session, github, 
   const compte = String(config.comptes.find((c) => c.courtier === session.courtier)?.email || "");
 
   if (route === "/dictee") {
-    const mots = await motsCles(env, config, session, github);
-    const j = await versLeSocle(appeler, s, compte, "dictee", { mots }, 15_000);
+    let jetonPris;
+    const limite = new Promise((ok) => { jetonPris = () => setTimeout(ok, SURSIS_MOTS); });
+    const [j, mots] = await Promise.all([
+      versLeSocle(appeler, s, compte, "dictee", { mots: [] }, 15_000).finally(() => jetonPris()),
+      motsCles(env, config, session, github, { limite, attendre }),
+    ]);
     if (j.erreur) return j.erreur;
     const session_ = sessionDeDictee(j.corps);
     if (!session_) return refuse("réponse d'une autre forme");
-    return json(session_);
+    return json({ ...session_, mots });
   }
 
   // /dictee/propre : le texte vérifié avant tout appel.
@@ -203,10 +210,14 @@ const longueur = (termes) => termes.reduce((n, t) => n + [...t].length, 0);
 // et ce que les clients laissent revient aux communes.
 const PART_COMMUNES = { mots: Math.floor(MAX_MOTS / 3), caracteres: Math.floor(MAX_CARACTERES_MOTS / 3) };
 
-/** Les mots-clés du courtier connecté : ses clients, les lieux de ses biens (commune, quartier, rue), les communes de ses recherches. */
-export async function motsCles(env, config, session, github) {
-  const borne = (p) => { let t; return Promise.race([p, new Promise((ok) => { t = setTimeout(ok, DELAI_MOTS, []); })]).finally(() => clearTimeout(t)); };
-  const [recherches, communesBiens] = await Promise.all([borne(recherchesDe(env, session.courtier)), borne(communesDesBiens(config, github, session.courtier))]);
+/** `limite` : une promesse qui, tenue, rend les mots déjà lus sans attendre les autres.
+ *  Les mots-clés du courtier connecté : ses clients, les lieux de ses biens (commune, quartier, rue), les communes de ses recherches. */
+export async function motsCles(env, config, session, github, { limite, attendre = () => {} } = {}) {
+  const borne = (p) => { let t; return Promise.race([p, new Promise((ok) => { t = setTimeout(ok, DELAI_MOTS, []); limite?.then(() => ok([])); })]).finally(() => clearTimeout(t)); };
+  // Laissés par la réponse, les biens finissent de se lire après elle : la dictée suivante les trouve en mémoire.
+  const lieux = communesDesBiens(config, github, session.courtier);
+  attendre(lieux);
+  const [recherches, communesBiens] = await Promise.all([borne(recherchesDe(env, session.courtier)), borne(lieux)]);
   // « Prénom Nom », ou le nom seul si le tout ne tient pas dans un terme.
   const clients = recherches.map((r) => [`${r.prenom || ""} ${r.nom || ""}`, r.nom || ""]);
   const communes = [...communesBiens, ...recherches.flatMap((r) => r.communes)];
