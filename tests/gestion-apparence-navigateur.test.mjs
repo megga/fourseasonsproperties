@@ -230,6 +230,23 @@ try {
     cas("décocher « Avec mot de passe » demande une confirmation", (await page.textContent("#f-titre")) === "Rendre le site Dubaï visible par tout le monde\u00a0?" && await page.evaluate(() => REGLAGES.sites.dubai.ouvert === false));
     await page.click('#voile [data-a="porte-non"]');
     cas("« Annuler » revient aux Réglages, Dubaï ouvert et la case cochée", await deplie());
+    // Les réglages des sites pas encore lus (V2.23.2) : aucun site ne se montre, il paraîtrait ouvert, et le cocher
+    // changerait son mot de passe.
+    const mdpDubai = await page.inputValue("#mdp-dubai");
+    let lacherAcces;
+    const accesRetenus = new Promise((ok) => { lacherAcces = ok; });
+    await page.route("**/api/gestion/acces", async (r) => { await accesRetenus; await r.continue(); });
+    await page.reload();
+    await page.waitForFunction(() => typeof S !== "undefined" && S.pret && !document.querySelector("#voile").hidden);
+    await page.waitForTimeout(300);
+    cas("Réglages ouvert avant la lecture des accès : l'Apparence seule, aucun site", await page.evaluate(() => !S.carnets && document.querySelectorAll('#voile [data-a="r-mode"]').length === 3 && document.querySelectorAll("#voile .r-pli").length === 0));
+    lacherAcces();
+    await page.waitForSelector('#voile .r-pli[data-pli="dubai"]', { state: "attached", timeout: 5000 }).catch(() => {});
+    await page.waitForFunction(() => S.carnets);
+    cas("…puis les sites, Dubaï sous son mot de passe, le même", await page.evaluate(() => document.querySelectorAll("#voile .r-pli").length === 4 && document.querySelector('#voile [data-a="porte"][data-k="dubai"]').checked)
+      && await page.inputValue("#mdp-dubai") === mdpDubai);
+    await page.unroute("**/api/gestion/acces");
+    await page.click('#voile [data-a="r-pli"][data-v="dubai"]');
     // Le serveur refuse : la case revient à ce qui est enregistré.
     await page.route("**/api/gestion/**", (route) => (route.request().method() === "GET" ? route.continue() : route.fulfill({ status: 500, contentType: "application/json", body: '{"erreur":"Refus d’essai"}' })));
     await page.click('#voile [data-a="verrou"][data-k="dubai"]');

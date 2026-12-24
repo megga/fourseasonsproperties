@@ -16,7 +16,7 @@
     cle: "", genre: "", cible: "", nom: "", notes: [], charge: false, erreur: "", demande: 0,
     // La saisie : ecriture (bureau, fiche d'un bien), feuille (iPhone, fiche d'un bien), texte et titre en cours, les
     // noms liés par @ (jetons), la liste des noms ouverte (mention).
-    ecriture: false, feuille: false, texte: "", titre: "", jetons: [], mention: null, envoi: false, vu: 0, neuves: new Set(),
+    ecriture: false, feuille: false, texte: "", titre: "", jetons: [], mention: null, rendu: "", vu: 0, neuves: new Set(),
     // Le menu « … » ouvert : l'id de sa carte.
     menu: null,
   };
@@ -203,9 +203,9 @@
   }
   function creer() {
     const texte = composer();
-    if (!texte || P.envoi) return;
+    if (!texte) return;
     const garde = { texte: P.texte, titre: P.titre, jetons: P.jetons }, cle = P.cle;
-    P.envoi = true; P.texte = ""; P.titre = ""; P.jetons = []; P.mention = null;
+    P.texte = ""; P.titre = ""; P.jetons = []; P.mention = null;
     // Le brouillon s'efface au départ : rien ne se renvoie deux fois après un rechargement. Un échec le remet.
     garderBrouillon(cle, null);
     const t = document.getElementById("nf-texte");
@@ -222,14 +222,20 @@
     }).catch((e) => {
       // Sur l'iPhone, la feuille « Nouvelle note » revient : le message passe devant elle (le toast des notes).
       (P.genre === "bien" && telephone() ? O().toastN : toast)(e.message);
-      // Le texte revient dans la saisie si elle est restée vide entre-temps ; une autre fiche ouverte : dans son brouillon.
-      if (P.cle !== cle) { if (B() && !B().lireNote("note:" + cle)) garderBrouillon(cle, garde); return; }
-      if (P.texte || P.titre) return;
-      Object.assign(P, garde);
+      // Le texte revient dans la saisie, avant ce qui s'y écrit déjà ; une autre fiche ouverte : dans son brouillon.
+      if (P.cle !== cle) { if (B()) garderBrouillon(cle, joindre(garde, B().lireNote("note:" + cle))); return; }
+      // Deux notes refusées de suite reviennent dans l'ordre où elles ont été écrites.
+      Object.assign(P, P.rendu && P.texte === P.rendu ? joindre(P, garde) : joindre(garde, P));
+      P.rendu = P.texte; P.mention = null; majSugg();
       garderBrouillon();
-      const x = document.getElementById("nf-texte");
+      const x = document.getElementById("nf-texte"), t = document.getElementById("nf-titre");
+      if (t) t.value = P.titre;
       if (x) { x.value = P.texte; ajuster(x); } else if (P.genre === "bien") { P.ecriture = !telephone(); P.feuille = telephone(); dessinerSaisie(); }
-    }).finally(() => { P.envoi = false; });
+    });
+  }
+  // Une note qui n'est pas partie et ce qui s'écrit depuis : un seul texte, rien ne se perd.
+  function joindre(a, b) {
+    return { titre: a.titre, texte: [a.texte, b?.titre, b?.texte].filter((x) => x && x.trim()).join("\n"), jetons: [...a.jetons, ...(b?.jetons || [])] };
   }
   function montrerEnregistre() {
     const e = document.getElementById("nf-etat");

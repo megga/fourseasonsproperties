@@ -1592,6 +1592,28 @@ try {
   cas("client : un échec du serveur montre l'erreur, le texte revient", (await compose.inputValue()) === "Note qui échoue" && (await notesDuClient(morel.id)).length === 2);
   await page.unroute("**/api/gestion/notes");
   await compose.fill("");
+  // Deux notes à la suite, la première encore en route (V2.23.2) : Entrée marche pour la seconde aussi.
+  const deuxNotes = async (suite) => {
+    let lacher;
+    const retenue = new Promise((ok) => { lacher = ok; });
+    await page.route("**/api/gestion/notes", async (r) => { if (r.request().method() === "POST") await retenue; await suite(r); });
+    await compose.click();
+    for (const t of ["Première à la suite", "Seconde à la suite"]) { await page.keyboard.type(t); await page.keyboard.press("Enter"); }
+    const vide = (await compose.inputValue()) === "";
+    lacher();
+    return vide;
+  };
+  const parties = async () => (await notesDuClient(morel.id)).filter((n) => /à la suite$/.test(n.texte)).map((n) => n.texte).sort().join();
+  await deuxNotes((r) => (r.request().method() === "POST" ? r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ erreur: "Le serveur ne répond pas." }) }) : r.continue()));
+  cas("client : deux notes à la suite que le serveur refuse : les deux textes reviennent dans le champ", await page.waitForFunction(() => document.querySelector("#nf-texte")?.value === "Première à la suite\nSeconde à la suite", null, { timeout: 4000 }).then(() => true, () => false)
+    && await parties() === "", await compose.inputValue());
+  await page.unroute("**/api/gestion/notes");
+  await compose.fill("");
+  const videEnRoute = await deuxNotes((r) => r.continue());
+  await page.waitForFunction((id) => fetch("/api/gestion/notes?client=" + id).then((r) => r.json()).then((j) => j.notes.length === 4), morel.id, { timeout: 4000 }).catch(() => {});
+  cas("client : Entrée marche pendant que la note d'avant s'enregistre : le champ se vide, les deux notes arrivent", videEnRoute && await parties() === "Première à la suite,Seconde à la suite", await parties());
+  await page.unroute("**/api/gestion/notes");
+  await compose.fill("");
   // Le brouillon de la saisie (relecture du 14.12.2026) : le texte en cours survit à un rechargement, sans créer de note ;
   // il s'efface quand la note part.
   const rouvrirClient = async () => { await page.reload(); await page.waitForSelector("#nav"); await page.evaluate((id) => { A.aller("recherches"); A["c-ouvrir"](id); }, morel.id); await compose.waitFor(); };
