@@ -24,7 +24,7 @@ const PORT = Number(process.env.PORT || 48214);
 fauxGithub(RACINE);
 fauxGemini();
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".jpg": "image/jpeg",
-  ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json" };
+  ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".mp4": "video/mp4", ".json": "application/json" };
 const client = lireClient("fourseasons");
 const MODULES = process.env.APPARENCE === "0" ? client.modules.filter((m) => m !== "apparence") : [...new Set([...client.modules, "apparence"])];
 const copie = siteDeTest(SITE);
