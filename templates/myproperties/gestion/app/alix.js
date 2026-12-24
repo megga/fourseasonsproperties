@@ -38,6 +38,11 @@
 // « Réessayer » sous « Pas de réponse » relit le fil avant de renvoyer ; ce qu'on lit plus haut ne bouge pas quand le fil
 // change (sansBouger) ; la recherche lit les pages plus anciennes ; le retour du téléphone ferme le panneau
 // (window.alixArriere, app/historique.js) ; l'étoile ne s'allume que pour ce qui est arrivé depuis la dernière ouverture.
+//
+// Agrandir (Julien, 24.12.2026) : à gauche de la loupe, un bouton donne au panneau toute la page blanche (body.ax-grand),
+// le texte au centre et plus large ; le menu de gauche reste. La page dessous ne bouge pas et devient inerte. Le bouton,
+// Échap, le retour du navigateur, le menu et ce qui ouvre un écran depuis Alix rendent sa taille au panneau, qui rouvre
+// toujours à 400 px. Rien au téléphone, où il prend déjà l'écran.
 
 (() => {
   if (window.AlixPanneau) return;
@@ -67,6 +72,7 @@
     // Lot 6 : la note « textes » de la maquette, au mot près.
     rechercher: "Rechercher dans le fil", fermerRecherche: "Fermer la recherche", message: "message", messages: "messages",
     pasEnvoye: "Pas envoyé", reessayer: "Réessayer", reessayerDe: "Réessayer\u00a0: ",
+    agrandir: "Agrandir", reduire: "Réduire",
   };
   const IC = {
     etoile: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5C12.8 9.4 14.6 11.2 21.5 12C14.6 12.8 12.8 14.6 12 21.5C11.2 14.6 9.4 12.8 2.5 12C9.4 11.2 11.2 9.4 12 2.5Z"/></svg>',
@@ -94,13 +100,15 @@
     loupe: fa("magnifying-glass", 18),
     croix: fa("xmark", 18),
     coche: fa("check", 16),
+    agrandir: fa("expand", 18),
+    reduire: fa("compress", 18),
   };
   const CALME_AX = matchMedia("(prefers-reduced-motion: reduce)");
   const TELEPHONE = matchMedia("(max-width: 767px)");
   const AU_DOIGT = matchMedia("(pointer: coarse)");
 
   const E = {
-    ouvert: false, demarre: false, messages: [], suite: null, lu: false, lecture: null,
+    ouvert: false, grand: false, demarre: false, messages: [], suite: null, lu: false, lecture: null,
     // La page d'avant en train de se lire ; celle qui n'a pas pu se lire (un défilement ou un autre mot cherché la redemande).
     ancien: false, rate: false,
     attente: false, flux: null, nonLu: false,
@@ -186,7 +194,7 @@
     panneau.id = "ax-panneau";
     panneau.setAttribute("aria-label", T.alix);
     const dictee = !!(window.Dictee && window.WebSocket && allume("dictee"));
-    panneau.innerHTML = `<div class="ax-pan-in"><div class="ax-pan-tete"><button type="button" class="ax-loupe" id="ax-loupe" aria-label="${T.rechercher}" title="${T.rechercher}" aria-expanded="false">${IC.loupe}</button></div>
+    panneau.innerHTML = `<div class="ax-pan-in"><div class="ax-pan-tete"><button type="button" class="ax-loupe ax-agrandir" id="ax-agrandir" aria-label="${T.agrandir}" title="${T.agrandir}">${IC.agrandir}</button><button type="button" class="ax-loupe" id="ax-loupe" aria-label="${T.rechercher}" title="${T.rechercher}" aria-expanded="false">${IC.loupe}</button></div>
 <div class="ax-taches" role="region" aria-label="${T.aTraiter}" hidden></div>
 <div class="ax-fil"><div class="ax-fil-in" role="log" aria-live="polite" aria-label="${T.fil}"></div></div>
 <div class="ax-saisie"><div class="ax-jointes" hidden></div><div class="ax-ligne"><div class="ax-menu-plus" id="ax-menu-plus" role="menu" aria-label="${T.plus}" hidden><button type="button" role="menuitem" data-ax-prendre="photo">${IC.photo}<span>${T.prendrePhoto}</span></button><button type="button" role="menuitem" data-ax-prendre="document">${IC.document}<span>${T.joindre}</span></button></div><button type="button" class="ax-rond ax-plus" id="ax-plus" aria-label="${T.plus}" title="${T.plus}" aria-haspopup="menu" aria-controls="ax-menu-plus" aria-expanded="false">${IC.plus}</button><label class="ax-cache" for="ax-champ">${T.etiquette}</label><textarea id="ax-champ" class="ax-champ" rows="1" placeholder="${T.ecrire}" autocomplete="off" enterkeyhint="send" maxlength="4000"></textarea>${dictee ? '<span class="ax-dictee"></span>' : ""}<button type="button" class="ax-envoyer" aria-label="${T.envoyer}" title="${T.envoyer}" disabled>${IC.envoyer}</button></div><p class="ax-depot-err" role="alert" hidden></p><input type="file" class="ax-fichier" data-ax-fichier="photo" accept="image/*" capture="environment" hidden tabindex="-1"><input type="file" class="ax-fichier" data-ax-fichier="document" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden tabindex="-1"></div></div>`;
@@ -197,7 +205,7 @@
       envoyer: panneau.querySelector(".ax-envoyer"), dictee: panneau.querySelector(".ax-dictee"), plan: document.getElementById("plan"), bas,
       taches: panneau.querySelector(".ax-taches"), plus: panneau.querySelector("#ax-plus"), menuPlus: panneau.querySelector("#ax-menu-plus"),
       jointes: panneau.querySelector(".ax-jointes"), depotErr: panneau.querySelector(".ax-depot-err"),
-      tete: panneau.querySelector(".ax-pan-tete"), loupe: panneau.querySelector("#ax-loupe"), q: null, qStatut: null };
+      tete: panneau.querySelector(".ax-pan-tete"), loupe: panneau.querySelector("#ax-loupe"), agrandir: panneau.querySelector("#ax-agrandir"), q: null, qStatut: null };
     document.body.classList.add("ax-actif");
 
     bouton.addEventListener("click", () => basculer());
@@ -224,6 +232,9 @@
       arreter();
     });
     D.log.addEventListener("click", clicGeste);
+    D.agrandir.addEventListener("click", () => agrandir(!E.grand));
+    // Le menu de gauche et la barre du bas (tablette) changent de page : le panneau rend la place d'abord.
+    for (const menu of [document.querySelector(".rail"), bas]) if (menu) menu.addEventListener("click", (e) => { if (e.target.closest("[data-a]")) agrandir(false); }, true);
     // Lot 6 : la loupe ; « Réessayer » sous un message pas envoyé ou sans réponse ; le retour du réseau.
     D.loupe.addEventListener("click", () => (E.cherche === null ? ouvrirRecherche() : fermerRecherche(true)));
     D.log.addEventListener("click", (e) => {
@@ -241,18 +252,19 @@
     // Notes réécrit sa liste sans réécrire #vue : « Ajoutées par Alix » suit tout le sous-arbre, seulement dans Notes.
     if (vue) new MutationObserver(() => { if (S.vue === "notes") regrouperNotes(); }).observe(vue, { childList: true, subtree: true });
     D.fil.addEventListener("scroll", () => { if (resteEnHaut() < 120) chargerAncien(); }, { passive: true });
-    // Le retour du navigateur (app/historique.js) : l'aperçu d'une pièce ou le menu du plus se ferme, puis, au téléphone, le
-    // panneau. À l'ordinateur, le panneau est à côté de la page : le retour change de page.
+    // Le retour du navigateur (app/historique.js) : l'aperçu d'une pièce ou le menu du plus se ferme, le panneau agrandi se
+    // réduit, puis, au téléphone, il se ferme. À l'ordinateur, le panneau est à côté de la page : le retour change de page.
     window.alixArriere = () => {
       if (AP.el) { fermerApercu(true); return true; }
       if (!D.menuPlus.hidden) { fermerMenuPlus(true); return true; }
+      if (E.grand) { agrandir(false); return true; }
       if (!E.ouvert || !TELEPHONE.matches) return false;
       fermer(true);
       return true;
     };
     // Sur iPhone, un toucher dans la barre du bas rabat le panneau (puis l'onglet fait son travail).
     if (bas) bas.addEventListener("click", () => { if (E.ouvert && TELEPHONE.matches) fermer(false); }, true);
-    TELEPHONE.addEventListener("change", () => { poserInerte(); mesurerBas(); });
+    TELEPHONE.addEventListener("change", () => { agrandir(false); poserInerte(); mesurerBas(); });
     window.addEventListener("resize", () => { mesurerBas(); mesurerEnvoi(); ajusterChamp(); }, { passive: true });
     if (dictee) brancherDictee();
     reprendreGardes();
@@ -276,6 +288,7 @@
     E.nonLu = false;
     titreSuivi = 0;
     clearTimeout(tSerre);
+    document.body.classList.remove("ax-grand");
     planifierRelecture();
     mesurerBas();
     document.body.classList.add("ax-ouvert", "ax-serre");
@@ -301,7 +314,7 @@
     if (rendre && (rienTenu() || D.panneau.contains(document.activeElement))) D.bouton.focus({ preventScroll: true });
     // La recherche se ferme avec le panneau : rouvert, le fil revient entier.
     fermerRecherche(false);
-    E.ouvert = false;
+    E.ouvert = E.grand = false;
     clearTimeout(tFocus);
     clearTimeout(tRelecture);
     finirFlux();
@@ -309,10 +322,38 @@
     document.body.classList.remove("ax-ouvert");
     D.bouton.setAttribute("aria-expanded", "false");
     majBouton();
+    majAgrandir();
     poserInerte();
-    // La gestion garde sa forme resserrée le temps que le panneau se rabatte.
-    tSerre = setTimeout(() => { if (!E.ouvert) document.body.classList.remove("ax-serre"); }, CALME_AX.matches ? 0 : 280);
+    // La gestion garde sa forme resserrée, et le panneau son texte large, le temps qu'il se rabatte.
+    tSerre = setTimeout(() => { if (!E.ouvert) document.body.classList.remove("ax-serre", "ax-grand"); }, CALME_AX.matches ? 0 : 280);
   }
+  // Toute la page blanche, ou 400 px. Le texte change de largeur d'un coup : ce qu'on lit garde sa place (sansBouger), et le
+  // contenu revient en fondu pendant que le panneau glisse.
+  function agrandir(oui) {
+    if (E.grand === oui || (oui && (!E.ouvert || TELEPHONE.matches))) return;
+    const tenu = document.activeElement === D.agrandir;
+    E.grand = oui;
+    sansBouger(() => {
+      document.body.classList.toggle("ax-grand", oui);
+      ajusterChamp();
+      mesurerEnvoi();
+    });
+    majAgrandir();
+    poserInerte();
+    remplir();
+    // Réduit pendant une recherche, le bouton cède sa place au champ.
+    if (tenu && !D.agrandir.getClientRects().length && D.q) D.q.focus({ preventScroll: true });
+    if (!CALME_AX.matches) for (const el of [D.taches, D.fil, D.panneau.querySelector(".ax-saisie")]) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: "cubic-bezier(.23,1,.32,1)" });
+  }
+  function majAgrandir() {
+    const t = E.grand ? T.reduire : T.agrandir;
+    if (D.agrandir.title === t) return;
+    D.agrandir.title = t;
+    D.agrandir.setAttribute("aria-label", t);
+    D.agrandir.innerHTML = E.grand ? IC.reduire : IC.agrandir;
+  }
+  // Ce qui ouvre un écran depuis Alix : au téléphone, le panneau se rabat ; agrandi, il revient à 400 px, l'écran à côté.
+  function montrerPage() { if (TELEPHONE.matches) fermer(false); else agrandir(false); }
   // Échap ferme le panneau depuis lui, depuis son bouton, et depuis la page après un clic dans le panneau (dans une bulle,
   // le focus revient à la page). Une fenêtre de la gestion ouverte garde Échap pour elle : son état se lit en capture,
   // avant qu'elle ne se ferme (app/evenements.js). Celles du plan inerte (iPhone) sont derrière le panneau.
@@ -332,9 +373,11 @@
     const echap = (e) => {
       if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || !E.ouvert || fenetre) return;
       const a = document.activeElement;
-      if (!D.panneau.contains(a) && a !== D.bouton && !(rienTenu() && clicDedans)) return;
+      if (!D.panneau.contains(a) && a !== D.bouton && !(rienTenu() && (clicDedans || E.grand))) return;
       e.preventDefault();
-      fermer(true);
+      // Agrandi, il se réduit d'abord.
+      if (E.grand) agrandir(false);
+      else fermer(true);
     };
     D.panneau.addEventListener("keydown", echap);
     document.addEventListener("keydown", echap);
@@ -364,10 +407,10 @@
     if (!titreSuivi || E.ouvert || Date.now() - titreSuivi > 4000) return;
     if (rienTenu() || document.activeElement === D.bouton || D.panneau.contains(document.activeElement)) poserFocus(document.querySelector("#vue h1") || D.bouton);
   }
-  // Sur iPhone, la gestion sous le panneau ne se lit ni ne se focalise ; la barre du bas reste là pour le rabattre.
-  function poserInerte() { if (D.plan) D.plan.inert = E.ouvert && TELEPHONE.matches; }
+  // Sur iPhone et sous le panneau agrandi, la gestion ne se lit ni ne se focalise ; la barre du bas et le menu restent là.
+  function poserInerte() { if (D.plan) D.plan.inert = E.ouvert && (TELEPHONE.matches || E.grand); }
   function mesurerBas() {
-    const h = D.bas && getComputedStyle(D.bas).display !== "none" && getComputedStyle(D.bas).position === "fixed" ? D.bas.offsetHeight : 0;
+    const h = D.bas && getComputedStyle(D.bas).display !== "none" && getComputedStyle(D.bas).position === "fixed" ? D.bas.getBoundingClientRect().height : 0;
     document.documentElement.style.setProperty("--ax-bas", h + "px");
   }
   // En bleu et lu « Alix, nouveau message » : une réponse non lue, ou une ligne « À traiter » arrivée depuis la dernière
@@ -739,14 +782,14 @@
       const slug = bien.dataset.axBien;
       if (!bienDe(slug)) return;
       // Sur iPhone, le panneau se rabat pour montrer la fiche ; ailleurs, elle s'ouvre à côté, panneau ouvert (maquette).
-      if (TELEPHONE.matches) fermer(false);
+      montrerPage();
       A.ouvrir(slug);
       if (!E.ouvert) viserTitre();
       return;
     }
     const client = e.target.closest("[data-ax-client]");
     if (client && clientOuvrable(client.dataset.axClient)) {
-      if (TELEPHONE.matches) fermer(false);
+      montrerPage();
       A["voir-recherche"](client.dataset.axClient);
       if (!E.ouvert) viserTitre();
     }
@@ -812,7 +855,7 @@
   function voirListe(m) {
     const b = m && m.voir && m.liste.map((ref) => bienDe(ref)).find(Boolean);
     if (!b) return;
-    if (TELEPHONE.matches) fermer(false);
+    montrerPage();
     // Comme « aller-site » (app/actions.js), puis le type et la commune ; les autres filtres et la recherche s'effacent.
     quitterRecherche();
     Object.assign(S, { onglet: "", statut: "", trans: "", site: b.site, groupe: GROUPES[m.voir.type] || "Tous", vue: "portefeuille", bien: null });
@@ -1777,7 +1820,7 @@
     const module = { contact: "contacts", conversation: "alix", fiche: "fiche-pdf", match: "match" }[ou];
     if (module && !allume(module)) return;
     if (ou === "contact" && !clientOuvrable(l.ref)) return;
-    if (TELEPHONE.matches) fermer(false);
+    montrerPage();
     if (ou === "contact") A["voir-recherche"](l.ref);
     else if (ou === "fiche") ouvrirBrouillon(l.bien.slug);
     else if (ou === "match") A.aller("match");

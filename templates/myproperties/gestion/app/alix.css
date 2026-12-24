@@ -510,3 +510,33 @@ html[data-mode="sombre"]{--ax-trouve:rgba(var(--accent-rgb),.3)}
 @media (pointer:coarse) and (min-width:1100px){.ax-ecoute{margin:-2px 2px}}
 /* Après un toucher, aucun anneau sur ce que le script focalise (app/alix.js, ax-toucher) ; un champ garde le sien. */
 body.ax-toucher .ax-panneau :focus-visible:not(input,textarea),body.ax-toucher .ax-jointe:has(:focus-visible),body.ax-toucher .ax-bouton:focus-visible,body.ax-toucher #vue h1:focus-visible{outline:none}
+
+/* Agrandir (Julien, 24.12.2026) : le bouton à gauche de la loupe ; le panneau prend toute la page blanche, le contenu une
+   colonne de 640 px au centre, le texte 520 px. À 400 px, la recherche prend la place du bouton. */
+.ax-agrandir{display:none}
+@media (min-width:768px){
+  .ax-agrandir{display:flex;right:152px}
+  body:not(.ax-grand) .ax-en-cherche .ax-agrandir{display:none}
+  /* Le trait suit le bord du panneau qui glisse ; il s'efface une fois la page couverte. */
+  .ax-pan-in{box-shadow:none}
+  .ax-panneau::before{content:"";position:absolute;z-index:3;left:0;top:0;bottom:0;width:var(--ax-fin);background:var(--trait)}
+  body.ax-grand .ax-panneau::before{opacity:0;transition:opacity .08s linear .24s}
+  body.ax-ouvert.ax-grand .ax-panneau{width:calc(100% - 266px);border-radius:6px}
+  body.ax-grand .ax-pan-in{width:calc(100vw - 266px)}
+  /* La barre de défilement réserve la même place des deux côtés : la colonne reste au centre du panneau. */
+  body.ax-grand .ax-fil{scrollbar-gutter:stable both-edges}
+  body.ax-grand .ax-fil-in{align-self:center;box-sizing:border-box;width:100%;max-width:640px}
+  body.ax-grand :is(.ax-taches,.ax-saisie){align-self:center;box-sizing:border-box;width:100%;max-width:688px}
+  body.ax-grand .ax-taches{border-bottom-color:transparent}
+  body.ax-grand .ax-msg{max-width:min(520px,100%)}
+  body.ax-grand .ax-msg .ax-bulle{max-width:100%;box-sizing:border-box}
+  body.ax-grand .ax-tache-texte{max-width:520px;box-sizing:border-box}
+  body.ax-grand .ax-fil-q{left:max(24px,calc(50% - 320px));right:max(208px,calc(50% - 320px))}
+}
+@media (min-width:768px) and (max-width:1099px){
+  .ax-agrandir{right:calc(max(16px,env(safe-area-inset-right,0px)) + 112px)}
+  body.ax-ouvert.ax-grand .ax-panneau{width:100%;border-radius:0}
+  body.ax-grand .ax-pan-in{width:100vw}
+  body.ax-grand .ax-fil-q{right:max(calc(max(16px,env(safe-area-inset-right,0px)) + 172px),calc(50% - 320px))}
+}
+@media (prefers-reduced-motion:reduce){body.ax-grand .ax-panneau::before{transition:none}}
