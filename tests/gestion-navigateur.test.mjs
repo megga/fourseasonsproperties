@@ -2473,8 +2473,18 @@ try {
   envois.length = 0;
   await choisir("Mélanie Tappin", "bloque");
   await page.click('#voile [data-a="nouveau-ok"]');
+  await toast("Les biens ont changé entre-temps. Vérifiez, puis enregistrez."); await calme();
+  cas("un bien bloqué ailleurs, question ouverte : elle le dit et le montre bloqué, sans rien envoyer", reglesParties() === 0
+    && (await choisi("Visiteur")) === "Bloqué" && (await choisi("Mélanie Tappin")) === "Bloqué");
+  await page.click('#voile [data-a="nouveau-ok"]');
   await toast("Accès enregistrés"); await calme();
-  cas("un bien bloqué ailleurs, question ouverte, reste bloqué pour qui on n'a pas touché", (await enPlace("Visiteur")) === JSON.stringify(MASQUEE) && reglesParties() === 1, await enPlace("Visiteur"));
+  cas("…enregistrer de nouveau le laisse bloqué et n'envoie que le choix changé", (await enPlace("Visiteur")) === JSON.stringify(MASQUEE) && reglesParties() === 1, await enPlace("Visiteur"));
+  // Une règle changée sans que le choix affiché change (cadenas, puis carte masquée) n'arrête pas l'enregistrement.
+  await poserQuestion();
+  await reglerAilleurs("Visiteur", neuf, BLOQUE);
+  await page.click('#voile [data-a="nouveau-ok"]');
+  await toast("Accès enregistrés"); await calme();
+  cas("bloqué autrement ailleurs : l'écran ne change pas, la question se ferme et garde ce blocage", (await enPlace("Visiteur")) === JSON.stringify(BLOQUE) && await page.evaluate(() => document.querySelector("#voile").hidden));
   await reglerAilleurs("Visiteur", neuf, MASQUEE);
   await poserQuestion();
   await page.click('#voile [data-a="nouveau-ok"]');
@@ -2491,7 +2501,21 @@ try {
   cas("un bien réglé ailleurs et ici : la question le dit, reste ouverte et le montre bloqué", refusee && !(await page.evaluate(() => document.querySelector("#voile").hidden))
     && (await page.textContent("#f-titre")) === "Accès à ce bien" && (await choisi("Visiteur")) === "Bloqué" && (await choisi("Mélanie Tappin")) === "Ouvert");
   cas("…le serveur garde le blocage", (await enPlace("Visiteur")) === JSON.stringify(BLOQUE), await enPlace("Visiteur"));
+  // Réglé ailleurs pendant l'envoi même, après la relecture : le serveur refuse, la question le montre.
   if (refusee) {
+    await choisir("Visiteur", "ouvert");
+    let reste = 1;
+    const doubler = async (route) => {
+      if (route.request().method() !== "PUT" || !reste--) return route.fallback();
+      const rep = await route.fetch({ postData: JSON.stringify({ regle: MASQUEE, regleAvant: BLOQUE }) });
+      return rep.ok() ? route.continue() : route.abort();
+    };
+    const visiteur = (await personne("Visiteur")).id;
+    await page.route(`**/api/gestion/personnes/${visiteur}/biens/${neuf}`, doubler);
+    await page.click('#voile [data-a="nouveau-ok"]');
+    await toast("Les biens ont changé entre-temps. Vérifiez, puis enregistrez."); await calme();
+    await page.unroute(`**/api/gestion/personnes/${visiteur}/biens/${neuf}`, doubler);
+    cas("réglé ailleurs pendant l'envoi : refusé, la question reste ouverte et le montre bloqué", (await enPlace("Visiteur")) === JSON.stringify(MASQUEE) && (await choisi("Visiteur")) === "Bloqué", await enPlace("Visiteur"));
     await choisir("Visiteur", "ouvert");
     await page.click('#voile [data-a="nouveau-ok"]');
     await toast("Accès enregistrés"); await calme();
