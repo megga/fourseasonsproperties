@@ -1,0 +1,192 @@
+/* La page Accès repensée (app/acces.js, maquette validée par Julien le 19.12.2026) : des cartes légères, le menu « … »,
+   la personne ouverte, la fenêtre Nouvel accès. Préfixe ac-. Les couleurs viennent des variables de l'Apparence
+   (app/app.css en clair, app/apparence.css en sombre) ; les teintes des avatars, des groupes de Notes (n-t0 à n-t3). */
+:root{--ac-ease:cubic-bezier(.23,1,.32,1)}
+.ac-i{display:inline-flex;flex:none;color:var(--gris-texte)}
+.ac-q{max-width:640px}
+.ac .ac-q{flex:none;margin-bottom:var(--e2)}
+.ac .acces-barre{margin-bottom:var(--e2)}
+
+/* La grille : 4 colonnes à 1440 px, 232 px au moins, 16 px d'écart. */
+.ac-cartes{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:var(--e2)}
+.ac-carte{position:relative;min-width:0;border-radius:18px;background:var(--carte);color:var(--nuit);transition:background .2s ease,transform .16s var(--ac-ease)}
+@media (hover:hover) and (pointer:fine){.ac-carte:hover{background:var(--carte-survol)}}
+.ac-carte:has(.ac-ouvrir:active){transform:scale(.98)}
+.ac-ouvrir{display:flex;align-items:flex-start;gap:10px;width:100%;height:100%;padding:16px;border:0;border-radius:inherit;background:none;color:inherit;text-align:left;font:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.ac-av{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,var(--g-encre) 16%,transparent);color:var(--g-encre);font-size:var(--t-15);font-weight:500;letter-spacing:.02em}
+.ac-corps{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;flex:1}
+.ac-nom{display:block;box-sizing:border-box;width:100%;padding-right:28px;font-size:17px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-sites{display:flex;gap:3px}
+.ac-site{font-size:var(--t-11);line-height:16px;padding:1px 6px;border-radius:6px;background:var(--blanc);color:var(--gris-texte);white-space:nowrap}
+.ac-mini{display:flex;align-items:center;gap:6px;font-size:var(--t-13);color:var(--gris-texte);white-space:nowrap}
+.ac-etat{display:inline-flex;align-items:center;gap:6px;font-size:var(--t-13);line-height:18px;padding:2px 8px;border-radius:8px;white-space:nowrap}
+.ac-bientot{background:var(--ambre-fond);color:var(--ambre)}
+.ac-termine{background:var(--brume);color:var(--brume-encre)}
+/* Les expirés et révoqués restent en retrait. */
+.ac-fini{background:none;box-shadow:inset 0 0 0 1px var(--trait)}
+.ac-fini .ac-av{background:var(--brume);color:var(--brume-encre)}
+.ac-fini .ac-nom{color:var(--gris-texte)}
+.ac-pli{display:inline-flex;align-items:center;gap:8px;margin:var(--e3) 0 var(--e2);padding:8px 0;border:0;background:none;color:var(--gris-texte);font:inherit;font-size:var(--t-15)}
+.ac-pli sup{font-size:var(--t-11);line-height:1;margin-left:-4px}
+.ac-pli svg{color:var(--gris-onglet)}
+@media (hover:hover) and (pointer:fine){.ac-pli:hover{color:var(--nuit)}}
+
+/* Le « … » : au survol ou au focus, toujours visible au toucher. */
+.ac-plus{position:absolute;top:10px;right:10px;display:flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:none;color:var(--gris-texte);opacity:0;transition:opacity .15s ease,background .15s ease;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.ac-carte:hover .ac-plus,.ac-carte:focus-within .ac-plus,.ac-carte.menu-ouvert .ac-plus{opacity:1}
+@media (hover:none),(pointer:coarse){.ac-plus{opacity:1;width:44px;height:44px;top:4px;right:4px}.ac-nom{padding-right:32px}.ac-pli{min-height:44px}}
+@media (hover:hover) and (pointer:fine){.ac-plus:hover{background:var(--survol);color:var(--nuit)}}
+.ac-carte.menu-ouvert .ac-plus{background:var(--survol);color:var(--nuit)}
+.ac-menu{box-sizing:border-box;position:fixed;z-index:70;width:220px;max-height:calc(100% - 16px);overflow:auto;padding:6px;border-radius:14px;background:var(--eleve);box-shadow:var(--ombre-fen);transform-origin:top right;transition:opacity .16s var(--ac-ease),transform .16s var(--ac-ease)}
+@starting-style{.ac-menu{opacity:0;transform:scale(.96)}}
+.ac-menu.haut{transform-origin:bottom right}
+@media (prefers-reduced-motion:reduce){@starting-style{.ac-menu{transform:none}}}
+.ac-menu-groupe+.ac-menu-groupe{margin-top:6px;padding-top:6px;box-shadow:0 -1px 0 var(--trait)}
+.ac-menu-l{display:flex;align-items:center;gap:12px;width:100%;height:40px;padding:0 12px;border:0;border-radius:9px;background:none;color:var(--nuit);font:inherit;font-size:var(--t-15);text-align:left}
+.ac-menu-l svg{color:var(--gris-texte)}
+.ac-menu-l:focus-visible{outline:0;background:var(--survol)}
+@media (hover:hover) and (pointer:fine){.ac-menu-l:hover{background:var(--survol)}}
+.ac-menu-l.rouge,.ac-menu-l.rouge svg,.ac-f-l.rouge,.ac-f-l.rouge svg{color:var(--rouge)}
+
+/* La feuille des gestes sur iPhone. */
+.ac-feuille .f-entete-fen h2{display:flex;align-items:center;gap:12px;font-size:17px;font-weight:500}
+.ac-feuille .f-champs{display:flex;flex-direction:column;gap:12px;padding-top:var(--e1)}
+.ac-f-groupe{display:flex;flex-direction:column;border-radius:14px;background:var(--sable);overflow:hidden}
+.ac-f-l{display:flex;align-items:center;gap:14px;height:52px;padding:0 16px;border:0;background:none;color:var(--nuit);font:inherit;font-size:17px;text-align:left;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.ac-f-l:active{background:var(--survol)}
+.ac-f-l+.ac-f-l{box-shadow:0 -1px 0 var(--trait)}
+.ac-f-l svg{color:var(--gris-texte)}
+.ac-feuille .pied{padding-top:12px}
+.ac-f-annuler{width:100%;height:52px;border:0;border-radius:14px;background:var(--sable);color:var(--accent);font:inherit;font-size:17px;font-weight:500}
+
+/* Le mot de passe commun : une petite carte par site fermé, en bas. */
+.ac-communs{display:flex;flex-direction:column;gap:var(--e2);margin-top:var(--e4)}
+.ac-pli:disabled{opacity:1;cursor:default}
+@media (min-width:768px){
+  .ac{container:ac/inline-size}
+  .vue:has(>.ac-p){container:ac-p/inline-size}
+}
+/* Sur ordinateur, l'écran reste fixe (planches 45 et 47) : la liste défile dans son cadre et s'efface en bas, sous le
+   titre, les outils et le mot de passe commun qui restent en place. Un écran trop bas (l'iPhone couché) défile en entier. */
+@media (min-width:768px) and (min-height:600px){
+  #vue:has(>.ac){height:100%;box-sizing:border-box;padding-bottom:var(--e3)}
+  .ac{display:flex;flex-direction:column;height:100%;min-height:0}
+  /* position : les tableaux des visites, lus par les lecteurs d'écran, restent dans la liste et ne font pas défiler la page. */
+  #ac-liste{position:relative;flex:1;min-height:180px;overflow:auto;scroll-padding-bottom:40px;scrollbar-width:none;margin:0 -4px;padding:4px 4px var(--e3);
+    -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 32px),transparent)}
+  #ac-liste::-webkit-scrollbar{display:none}
+  .ac>:not(#ac-liste){flex:none}
+  .ac-communs{margin-top:var(--e2)}
+}
+/* Le panneau d'Alix ouvert sur un petit écran : la page ne garde qu'une colonne. Les filtres tiennent sur une ligne, le tri
+   passe dessous, comme sur iPhone, et le titre laisse la place de Nouveau. */
+@container ac (max-width:520px){
+  .ac-tete .titre-page{font-size:var(--t-54)}
+  .acces-barre{flex-wrap:wrap}
+  .acces-barre .ac-filtres{flex:1 1 100%;flex-wrap:nowrap}
+  .ac-filtres button{flex:none;padding:0 12px;font-size:var(--t-13)}
+}
+.ac-commun{display:flex;align-items:center;gap:var(--e2);width:min(100%,520px);box-sizing:border-box;padding:12px 12px 12px 20px;border-radius:16px;background:var(--carte)}
+.ac-commun-t{flex:1;min-width:0}
+.ac-commun-t .lab{display:block;font-size:var(--t-13);color:var(--gris-texte)}
+.ac-commun-t .sous{margin-top:0}
+.ac-commun .choix-groupe{flex:none;flex-wrap:nowrap}
+.ac-commun .choix-groupe button[aria-pressed="false"]{background:var(--blanc)}
+
+/* La personne ouverte. */
+.ac-p{display:flex;flex-direction:column;align-items:flex-start}
+.ac-p-tete{align-self:stretch;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--e3);padding:var(--e2) 0 0}
+.ac-p-nom{font-size:var(--t-54);line-height:1.05;letter-spacing:-.02em;min-width:0;overflow-wrap:anywhere}
+.ac-actions{display:flex;flex-wrap:wrap;gap:var(--e1);padding-bottom:6px}
+.ac-actions .btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px;font-size:var(--t-15)}
+.ac-actions .btn .ac-i{color:currentColor}
+.ac-infos{display:flex;flex-wrap:wrap;align-items:center;gap:var(--e1) var(--e4);margin:var(--e2) 0 var(--e4)}
+.ac-infos>span:not(.ac-etat){display:inline-flex;align-items:center;gap:10px;font-size:var(--t-15);color:var(--nuit)}
+.ac-cols{align-self:stretch;display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:var(--e5);align-items:start}
+.ac-bloc+.ac-bloc{margin-top:var(--e4)}
+.ac-bloc h2{display:flex;align-items:baseline;gap:8px;font-size:var(--t-11);font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--gris-texte);margin:0 0 6px}
+.ac-bloc h2 .num{letter-spacing:0}
+.ac-resume{font-size:var(--t-13);color:var(--gris-texte);margin:0 0 var(--e2)}
+.ac-hist{display:flex;flex-direction:column}
+.ac-h{display:grid;grid-template-columns:18px 52px 72px minmax(0,1fr);gap:12px;align-items:center;height:34px;font-size:var(--t-15);color:var(--nuit)}
+.ac-h .h{color:var(--gris-texte)}
+.ac-biens{display:flex;flex-direction:column;gap:4px}
+.ac-bien{display:grid;grid-template-columns:72px minmax(0,1fr);gap:var(--e2);align-items:center;padding:6px 0}
+.ac-bien-photo{position:relative;overflow:hidden;width:72px;height:52px;border-radius:10px;background:var(--fond-photo)}
+.ac-bien-photo .photo{width:100%;height:100%;object-fit:cover}
+.ac-bien-texte{min-width:0}
+.ac-bien-t{display:block;font-size:var(--t-15);line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-bloque .ac-bien-photo{opacity:.45}
+.ac-bloque .ac-bien-t{color:var(--gris-texte)}
+.ac-regle{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:var(--t-13);color:var(--gris-texte);white-space:nowrap}
+.ac-gestes{display:flex;flex-wrap:wrap;gap:0 var(--e4);margin-top:var(--e4)}
+.ac-geste-bas{border:0;background:none;padding:8px 0;font:inherit;font-size:var(--t-15);color:var(--gris-texte)}
+@media (hover:hover) and (pointer:fine){.ac-geste-bas:hover{color:var(--nuit)}.ac-supprimer:hover{color:var(--rouge)}}
+@media (max-width:1099px){.ac-cols{grid-template-columns:minmax(0,1fr);gap:var(--e4)}}
+/* Le panneau d'Alix ouvert : une colonne dès que la page est étroite. */
+@container ac-p (max-width:760px){.ac-cols{grid-template-columns:minmax(0,1fr);gap:var(--e4)}}
+@container ac-p (max-width:520px){.ac-p-nom{font-size:34px;line-height:1.1;letter-spacing:-.01em}}
+@media (min-width:768px) and (pointer:coarse){.ac-actions .btn,.ac-menu-l{height:44px}.ac-geste-bas{min-height:44px}}
+
+/* La fenêtre Nouvel accès : les sites cochés, « Générer » dans le champ, la fin calculée sous la durée. */
+.fenetre-acces{max-width:700px}
+.ac-coches button{display:inline-flex;align-items:center;gap:8px}
+.ac-coches button svg{display:none}
+.ac-coches button[aria-pressed="true"] svg{display:block}
+.ac-mdp{position:relative;display:flex;align-items:center}
+.ac-mdp .saisie{padding-left:16px;padding-right:120px;letter-spacing:0;text-overflow:ellipsis}
+.ac-generer{position:absolute;right:5px;top:50%;transform:translateY(-50%);height:32px;padding:0 11px;border:0;border-radius:99px;background:var(--blanc);color:var(--nuit);font:inherit;font-size:var(--t-13);transition:transform .16s var(--ac-ease)}
+.ac-generer:active{transform:translateY(-50%) scale(.97)}
+.ac-copier-mdp{position:absolute;right:88px;top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;width:28px;height:32px;padding:0;border:0;border-radius:50%;background:none;color:var(--gris-texte);transition:color .15s ease,transform .16s var(--ac-ease)}
+@media (hover:hover) and (pointer:fine){.ac-copier-mdp:hover{color:var(--nuit)}}
+.ac-copier-mdp:active{transform:translateY(-50%) scale(.92)}
+.ac-fin{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:var(--t-13);color:var(--gris-texte)}
+
+/* Sur iPhone : une colonne de cartes, Nouveau en haut à droite, le titre à la taille de l'appareil. */
+@media (max-width:767px){
+  .ac-tete{flex-direction:column-reverse;align-items:stretch;gap:0}
+  .ac-tete .titre-page{font-size:34px;line-height:1.1;letter-spacing:-.01em;padding:12px 0 var(--e2)}
+  .ac-tete .titre-page em{color:var(--nuit)}
+  .ac-tete .ac-nouveau{align-self:flex-end;width:auto;height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--accent);font-size:17px}
+  .ac-tete .ac-nouveau .plus-signe{display:none}
+  .ac-tete .ac-nouveau .plus-mot{display:inline}
+  /* Sur iPhone, le champ garde la place d'un mot de passe entier (19 signes) : Copier et « Générer » montent sur la ligne du libellé. */
+  .champ:has(>.ac-mdp){position:relative}
+  .ac-mdp{position:static}
+  .ac-mdp .saisie{padding-right:16px}
+  .ac-generer,.ac-generer:active{top:-10px;right:0;transform:none;height:38px;padding:0 4px;background:none;color:var(--accent);font-size:var(--t-15)}
+  .ac-generer:active,.ac-copier-mdp:active{opacity:.6}
+  .ac-copier-mdp,.ac-copier-mdp:active{top:-10px;right:76px;width:38px;height:38px;transform:none}
+  .ac-q{font-size:16px}
+  .ac .acces-barre{flex-wrap:wrap;gap:12px 8px;margin-bottom:4px}
+  .ac .ac-filtres{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 calc(var(--e2) * -1);padding:0 var(--e2)}
+  .ac .ac-filtres button{flex:none;height:36px;padding:0 14px;font-size:var(--t-13)}
+  .ac .acces-barre .deroulant{display:flex;height:36px;color:var(--gris-texte);font-size:var(--t-13)}
+  .ac-cartes{grid-template-columns:minmax(0,1fr);gap:12px}
+  .ac-commun{width:100%;padding:12px 12px 12px 16px}
+  .ac-p-tel{display:block}
+  .ac-haut{display:flex;justify-content:space-between;align-items:center;height:44px}
+  .ac-haut-l{border:0;background:none;padding:0;min-height:44px;font:inherit;font-size:17px;color:var(--accent)}
+  .ac-p-tel .ac-p-nom{font-size:34px;line-height:1.1;letter-spacing:-.01em;margin:12px 0 0}
+  .ac-ronds{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:var(--e3) 0}
+  .ac-ronds.un{grid-template-columns:1fr}
+  .ac-ronds button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 0;border:0;border-radius:14px;background:var(--sable);color:var(--nuit);font:inherit;font-size:var(--t-13);transition:transform .16s var(--ac-ease)}
+  .ac-ronds button:active{transform:scale(.97)}
+  .ac-ronds .ac-i{color:var(--accent)}
+  .ac-p-tel .ac-infos{flex-direction:column;align-items:flex-start;gap:12px;margin:0 0 32px}
+  .ac-p-tel .ac-bloc+.ac-bloc{margin-top:32px}
+  .ac-p-tel .ac-bien{grid-template-columns:56px minmax(0,1fr)}
+  .ac-p-tel .ac-bien-photo{width:56px;height:42px}
+  .ac-p-tel .ac-gestes{margin-top:32px}
+  .ac-geste-bas{min-height:44px}
+}
+
+/* Sous l'encoche de l'iPhone, comme les autres pages ; avec Alix, son bouton (44 px, en haut à droite) garde sa place :
+   Nouveau et Modifier passent à sa gauche, à la même hauteur (app/alix.css le fait pour les autres pages). */
+@media (max-width:767px){
+  #vue.sans-barre>.ac:first-child{margin-top:env(safe-area-inset-top,0px)}
+  #vue.sans-barre>.ac-p:first-child{margin-top:calc(var(--e1) + env(safe-area-inset-top,0px))}
+  body.ax-actif #vue.sans-barre>:is(.ac,.ac-p):first-child{margin-top:calc(var(--e2) + env(safe-area-inset-top,0px))}
+  body.ax-actif .ac-tete .ac-nouveau{margin-right:60px}
+  body.ax-actif .ac-haut{padding-right:60px}
+}

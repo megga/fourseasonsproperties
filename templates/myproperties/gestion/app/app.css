@@ -307,8 +307,6 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .rech-bien:hover{opacity:.72}
 .rech-actions{display:flex;gap:10px;margin-top:14px}
 .rech-actions .btn{height:38px;padding:0 var(--e2)}
-/* Les gestes d'un accès (app/acces.js) passent à la ligne sur téléphone. */
-.acces-actions{flex-wrap:wrap}
 /* La fenêtre Biens d'un accès (app/acces.js, 09.12.2026) : l'en-tête et le pied restent, la liste défile seule. */
 .fenetre.fenetre-biens:has(#biens-liste){max-width:760px}
 .biens-tete{display:flex;align-items:center;justify-content:space-between;gap:var(--e1) var(--e2);flex-wrap:wrap}
