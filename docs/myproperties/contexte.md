@@ -944,7 +944,9 @@ quand c'est elle qui l'admet) est touchée.
   (`regleDuBien`, `gestion/personnes.mjs`).
 - **Les routes** (administrateur) : `PUT /personnes/<id>` `{ biens }` (la
   gestion seule) ; `PUT /personnes/<id>/biens/<slug>` `{ regle }` (la gestion
-  et Alix, pour la seconde étape sur WhatsApp) ; `PUT /personnes/flous`
+  et Alix, pour la seconde étape sur WhatsApp ; la gestion y joint
+  `regleAvant`, la règle qu'elle a lue, et reçoit 409 avec la personne à jour
+  si elle a changé depuis ; Alix n'envoie que la règle) ; `PUT /personnes/flous`
   (la gestion seule). `GET /acces` rend `reserves`, les biens bloqués avec
   mot de passe pour au moins un accès, et leur donne un mot de passe de verrou
   neuf ou non brûlé, sans changer l'état du verrou du site
@@ -1025,8 +1027,9 @@ quand c'est elle qui l'admet) est touchée.
   sous sa flèche ; les communs sont ceux d'`autres`, ou à défaut ceux du
   plus grand nombre de biens bloqués. La ligne de l'accès dit « N biens ouverts sur M ». À la création d'un
   bien, une fenêtre « Accès à ce bien » demande Ouvert ou Bloqué pour chaque
-  accès actif qui a une liste et ouvre ce site ; « Plus tard » le laisse
-  suivre `autres`. La fiche d'un bien de `reserves` montre son mot de passe.
+  accès actif qui a une liste et ouvre ce site ; « Enregistrer » n'envoie que
+  les choix changés, « Plus tard » laisse le bien suivre `autres`. La fiche
+  d'un bien de `reserves` montre son mot de passe.
 - **Pas encore** : Alix sur WhatsApp (« ouvre la villa de Cologny à
   Mélanie », et la question quand elle crée un bien) se fait dans le socle
   (megga-agents, `packs/immobilier/acces.py`) avec la route

@@ -590,7 +590,7 @@ try {
   // Un bien change ailleurs, fenêtre ouverte : le message demande d'enregistrer, il ne couvre donc pas le bouton.
   await page.tap('#vue .ac-p [data-a="acces-biens"]');
   await page.waitForSelector("#biens-liste");
-  await page.evaluate((slug) => API.regleBien(ACCES.biens.id, slug, { carte: "cadenas", flou: false, texte: false, mdp: true }), premierBien);
+  await page.evaluate((slug) => API.regleBien(ACCES.biens.id, slug, regleDe(ACCES.biens.avant, slug), { carte: "cadenas", flou: false, texte: false, mdp: true }), premierBien);
   await page.tap('#voile [data-a="biens-ok"]');
   await page.locator("#manque", { hasText: "Les biens ont changé entre-temps" }).waitFor({ timeout: 8000 });
   await finies();
@@ -635,6 +635,26 @@ try {
   await page.tap('#voile [data-a="annuler-fen"]');
   cas("« Plus tard » ferme sans rien changer", await page.evaluate(() => document.querySelector("#voile").hidden)
     && await page.evaluate((x) => API.personnes().then((r) => r.personnes.every((p) => !p.biens || !(x in p.biens.liste))), neufTel));
+  // Ce bien réglé ailleurs, question ouverte : le message demande d'enregistrer, il ne couvre donc pas le bouton.
+  await page.evaluate((x) => { questionNouveauBien(bienDe(x)); }, neufTel);
+  await page.waitForSelector('#voile [data-a="nouveau-ok"]');
+  await page.evaluate((x) => API.personnes().then((r) => { const p = r.personnes.find((q) => q.nom === "Maître Rochat"); return API.regleBien(p.id, x, regleDe(p.biens, x), { carte: "masquee", flou: false, texte: true, mdp: true }); }), neufTel);
+  await page.tap('#voile .bien-acces:has-text("Maître Rochat") [data-a="nouveau-choix"][data-v="ouvert"]');
+  await page.tap('#voile [data-a="nouveau-ok"]');
+  await toast("Les biens ont changé entre-temps");
+  await finies();
+  await capture("question-changee-tel");
+  cas("la question, bien réglé ailleurs, au doigt : le bien s'y montre bloqué", (await page.textContent('#voile .bien-acces:has-text("Maître Rochat") [aria-pressed="true"]')) === "Bloqué");
+  // La fenêtre grandit avec le nombre de personnes : mesuré de une à huit lignes.
+  const couverts = await page.evaluate(() => Array.from({ length: 8 }, (_, k) => {
+    const l = document.querySelector("#voile .biens-liste");
+    if (k) l.append(l.firstElementChild.cloneNode(true));
+    const [m, b] = ["#toast", '#voile [data-a="nouveau-ok"]'].map((s) => document.querySelector(s).getBoundingClientRect());
+    return m.top < b.bottom && m.bottom > b.top ? `${k + 1} : message ${Math.round(m.top)} à ${Math.round(m.bottom)}, bouton ${Math.round(b.top)} à ${Math.round(b.bottom)}` : "";
+  }).filter(Boolean));
+  cas("…le message ne couvre jamais Enregistrer", !couverts.length);
+  if (couverts.length) console.log("       " + couverts.join(" | "));
+  await page.evaluate(() => fermer());
   // Rochat retrouve tous ses biens, et la gestion relit les mots de passe des biens qui ne sont plus réservés.
   await page.evaluate(() => API.personnes().then((r) => { const p = r.personnes.find((q) => q.nom === "Maître Rochat"); return API.biensPersonne(p.id, p.biens, null); }).then(() => API.acces()).then(lireAccesBiens));
   await page.tap('#bas [data-v="portefeuille"]');

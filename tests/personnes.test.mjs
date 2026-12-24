@@ -1266,9 +1266,30 @@ console.log("\nles biens par accès");
   // La réponse s'est perdue en route : le même enregistrement repart avec les biens lus d'avant.
   const deuxFois = { biens: { autres: "ouvert", liste: { [C]: bloque() } }, biensAvant: { autres: "ouvert", liste: { [A]: bloque() } } };
   cas("le même enregistrement envoyé deux fois passe deux fois", (await regler(deuxFois)).status === 200 && (await regler(deuxFois)).status === 200 && Object.keys(biensDeVera().liste).join() === C);
-  await gestionB(`/api/gestion/personnes/${idVera}/biens/${D}`, { methode: "PUT", entetes: gregB, corps: { regle: "ouvert" } });
+  await gestionB(`/api/gestion/personnes/${idVera}/biens/${D}`, { methode: "PUT", entetes: gregB, corps: { regle: "ouvert", regleAvant: "ouvert" } });
   cas("un bien dit ouvert quand les autres le sont déjà n'est pas un changement", (await regler({ biens: { autres: "ouvert", liste: { [A]: bloque(), [C]: bloque() } }, biensAvant: deuxFois.biens })).status === 200);
   cas("un autre réglage de la personne part sans la liste", (await regler({ nom: "Véra" })).status === 200 && !!biensDeVera()?.liste[A]);
+
+  // La question « Accès à ce bien » écrit un seul bien, avec la règle qu'elle a lue (regleAvant). Restée ouverte pendant
+  // qu'Alix ou un autre appareil bloque ce bien, elle le rouvrait (24.12.2026).
+  console.log("\nun bien réglé sur une lecture périmée");
+  const idZoe = await nouvelle("zoe", ["geneve"]);
+  const reglerUn = (slug, corps, entetes = gregB) => gestionB(`/api/gestion/personnes/${idZoe}/biens/${slug}`, { methode: "PUT", entetes, corps });
+  const regleDeZoe = (slug) => JSON.stringify(luB("acces/personnes.json").personnes[idZoe].biens?.liste[slug]);
+  const masquee = bloque({ carte: "masquee" });
+  cas("Alix règle un bien avec la règle seule", (await reglerUn(A, { regle: masquee }, alixB)).status === 200 && regleDeZoe(A) === JSON.stringify(masquee));
+  const rouvre = await reglerUn(A, { regle: "ouvert", regleAvant: "ouvert" });
+  cas("un bien bloqué ailleurs reste bloqué quand la question, ouverte avant, l'ouvre", regleDeZoe(A) === JSON.stringify(masquee));
+  cas("…la règle périmée est refusée (409), avec la personne à jour", rouvre.status === 409 && rouvre.corps.erreur === perimee.corps.erreur
+    && rouvre.corps.personne?.id === idZoe && JSON.stringify(rouvre.corps.personne.biens.liste[A]) === JSON.stringify(masquee));
+  cas("un blocage changé ailleurs est refusé de même", (await reglerUn(A, { regle: "ouvert", regleAvant: bloque() })).status === 409 && regleDeZoe(A) === JSON.stringify(masquee));
+  cas("sans la règle lue (un onglet d'avant cette version), rien ne s'écrit", (await reglerUn(A, { regle: "ouvert" })).status === 409 && regleDeZoe(A) === JSON.stringify(masquee));
+  cas("la règle lue sans la règle choisie est refusée", (await reglerUn(A, { regleAvant: masquee })).status === 409);
+  cas("une règle lue illisible est refusée", (await reglerUn(A, { regle: "ouvert", regleAvant: { carte: "cadenas" } })).status === 400 && regleDeZoe(A) === JSON.stringify(masquee));
+  cas("bâtie sur la règle en place, elle s'écrit", (await reglerUn(A, { regle: "ouvert", regleAvant: masquee })).status === 200 && regleDeZoe(A) === '"ouvert"');
+  cas("le même envoi répété passe (une réponse perdue en route)", (await reglerUn(A, { regle: "ouvert", regleAvant: masquee })).status === 200 && regleDeZoe(A) === '"ouvert"');
+  cas("un autre bien changé ailleurs ne la gêne pas", (await reglerUn(B, { regle: bloque() }, alixB)).status === 200
+    && (await reglerUn(A, { regle: bloque(), regleAvant: "ouvert" })).status === 200 && regleDeZoe(A) === JSON.stringify(bloque()));
 
   console.log("\nune règle illisible ne rouvre rien");
   const etat = JSON.parse(new TextDecoder().decode(R2b.objets.get("acces/personnes.json").octets));
@@ -1298,7 +1319,7 @@ console.log("\nles biens par accès");
   };
   const marbellaB = (chemin, o) => aller("https://fspmarbella.com", wMb, { PHOTOS: R2b, ASSETS: { fetch: assetsDe([MB, A]) }, ACCES_SECRET, COMPTEURS: D1 }, chemin, o);
   await gestionB("/api/gestion/acces/porte/marbella", { methode: "PUT", entetes: gregB, corps: { actif: true, motDePasse: "Porte-3333" } });
-  await gestionB(`/api/gestion/personnes/${idMel}/biens/${MB}`, { methode: "PUT", entetes: gregB, corps: { regle: bloque({ carte: "masquee" }) } });
+  await gestionB(`/api/gestion/personnes/${idMel}/biens/${MB}`, { methode: "PUT", entetes: gregB, corps: { regle: bloque({ carte: "masquee" }), regleAvant: "ouvert" } });
   await oublierMbB();
   const melMb = await cookieDe("melanie", marbellaB);
   const accueilMb = await marbellaB("/", { cookie: melMb });
