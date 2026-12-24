@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.21.1",
+    date: "24 décembre 2026",
+    changements: [
+      ["Amélioration", "Dans la gestion, la bande grise à droite des pages a disparu : seul le curseur se voit quand on défile."],
+    ],
+  },
+  {
     numero: "V2.21.0",
     date: "24 décembre 2026",
     changements: [

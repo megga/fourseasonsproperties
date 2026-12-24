@@ -30,6 +30,8 @@
   color-scheme:light;
 }
 html,body{height:100%}
+/* Le défilement : le curseur seul, sans la piste grise que le navigateur dessine derrière (Julien, 24.12.2026). Hérité partout, les modes suivent --nuit-rgb. */
+html{scrollbar-color:rgba(var(--nuit-rgb),.28) transparent}
 body{margin:0;background:var(--rail);color:var(--nuit);font-family:var(--police);font-size:var(--t-15);line-height:1.5;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
