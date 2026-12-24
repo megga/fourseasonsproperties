@@ -265,6 +265,8 @@ const filEst = async (p, voulu, ms = 4000) => {
 };
 const boutonEnvoi = (p) => p.evaluate(() => { const b = document.querySelector(".ax-envoyer"); return b.getAttribute("aria-label") + (b.disabled ? " éteint" : ""); });
 const ecrire = async (p, texte) => { await p.fill("#ax-champ", texte); await p.press("#ax-champ", "Enter"); };
+/** Le message est à l'écran avant d'arriver à la porte : on attend le premier, puis on compte. */
+const recus = async (p, n = 1, ms = 4000) => { for (const t = Date.now(); porte.recus.length < n && Date.now() - t < ms;) await p.waitForTimeout(40); return porte.recus.length; };
 const lignes = (p) => p.evaluate(() => [...document.querySelectorAll(".ax-taches .ax-tache")].map((t) => ({ id: t.dataset.axTache, nom: t.querySelector(".ax-tache-nom").textContent.replace(/\u00a0/g, " "),
   quoi: t.querySelector(".ax-tache-quoi").textContent.replace(/\u00a0/g, " "), err: t.querySelector(".ax-tache-err")?.textContent ?? "" })));
 const tache = (p, genre) => p.locator(`.ax-taches [data-ax-tache^="${genre}-"]`);
@@ -424,8 +426,9 @@ const SECTIONS = {
     cas("l'issue pas encore connue : « Pas de réponse » sous la ligne, une fois, jamais « Pas fait »", await attendre(p, () => document.querySelectorAll(".ax-tache-err").length === 1 && document.querySelector(".ax-tache-err").textContent === "Pas de réponse"), await lignes(p));
     porte.envoi = null;
     porte.issue = { quand, etat: "envoye", nom: CLIENTE.nom, numero: CLIENTE.numero, slug: null, document: false, recherche: null, par: "panneau", fini: maintenant() };
-    await relire(p);
-    cas("…puis l'issue connue s'écrit au fil d'elle-même, et la ligne s'en va", await filEst(p, ["A " + parti]) && (await lignes(p)).length === 0, await lignes(p));
+    // Une lecture partie avant l'issue rend l'ancien état, et la page n'en lance pas une seconde pendant ce temps : on relit.
+    for (let i = 0; i < 6 && !(await fil(p)).length; i++) { await relire(p); await p.waitForTimeout(500); }
+    cas("…puis l'issue connue s'écrit au fil d'elle-même, et la ligne s'en va", await filEst(p, ["A " + parti]) && await attendre(p, () => !document.querySelector(".ax-taches .ax-tache")), await lignes(p));
 
     await neuve(p, { envoi: envoiPrepare({ depart: "incertain" }) });
     await ouvrir(p);
@@ -460,7 +463,7 @@ const SECTIONS = {
     await p.fill("#ax-champ", "Deux");
     cas("…du texte dans le champ : le bouton envoie", await boutonEnvoi(p) === "Envoyer", await boutonEnvoi(p));
     await p.press("#ax-champ", "Enter");
-    cas("Entrée pose le message au fil, sous les trois points, sans rien arrêter", await filEst(p, ["G Un", "…", "G Deux"]) && await p.inputValue("#ax-champ") === "" && porte.recus.length === 1 && await boutonEnvoi(p) === "Arrêter");
+    cas("Entrée pose le message au fil, sous les trois points, sans rien arrêter", await filEst(p, ["G Un", "…", "G Deux"]) && await p.inputValue("#ax-champ") === "" && await recus(p) === 1 && await boutonEnvoi(p) === "Arrêter");
     await p.fill("#ax-champ", "Trois");
     await p.click(".ax-envoyer");
     cas("un clic sur le bouton envoie aussi", await filEst(p, ["G Un", "…", "G Deux", "G Trois"]) && porte.arretes.length === 0);

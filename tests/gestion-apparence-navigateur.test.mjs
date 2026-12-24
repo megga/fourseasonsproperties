@@ -99,7 +99,8 @@ async function entrer(email, viewport = { width: 1440, height: 900 }, mouvements
   await page.fill('input[name="email"]', email);
   await page.fill('input[name="pass"]', MDP);
   await Promise.all([page.waitForURL(/\/gestion\/$/), page.locator('#formulaire [type="submit"]').click()]);
-  await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
+  // S.carnets : l'accès à chaque site se lit après les annonces.
+  await page.waitForFunction(() => typeof S !== "undefined" && S.pret && S.carnets);
   return { page, ctx, erreurs };
 }
 const lignesPlus = (page) => page.evaluate(() => [...document.querySelectorAll("#voile .ligne-plus")].map((b) => b.firstChild.textContent.trim()));
@@ -179,7 +180,7 @@ try {
     await page.click('#voile [data-a="r-teinte"][data-v="bordeaux"]');
     cas("la couleur change --accent (Bordeaux, en sombre)", (await accent()) === "#e8939e" && avant !== "#e8939e", avant + " puis " + await accent());
     await page.reload();
-    await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await page.waitForFunction(() => typeof S !== "undefined" && S.pret && S.carnets);
     cas("Sombre et Bordeaux survivent au rechargement", await page.evaluate(() => document.documentElement.dataset.mode === "sombre" && document.documentElement.dataset.teinte === "bordeaux"));
     // La déconnexion efface le stockage du site (Clear-Site-Data) : le choix survit par son cookie.
     await page.evaluate(() => A["deconnexion-ok"]());
@@ -188,7 +189,7 @@ try {
     await page.fill('input[name="email"]', COURTIER);
     await page.fill('input[name="pass"]', MDP);
     await Promise.all([page.waitForURL(/\/gestion\/$/), page.locator('#formulaire [type="submit"]').click()]);
-    await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await page.waitForFunction(() => typeof S !== "undefined" && S.pret && S.carnets);
     cas("…et la gestion aussi, à la reconnexion", await page.evaluate(() => document.documentElement.dataset.mode === "sombre" && document.documentElement.dataset.teinte === "bordeaux"));
     await page.click('.rail-liens [data-a="reglages"]');
     await page.click('#voile [data-a="r-mode"][data-v="clair"]');
@@ -212,7 +213,7 @@ try {
     // Réglages ouvert avant la fin du chargement : la fenêtre se refait une fois le rôle connu.
     await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => { window.__avantPret = !S.pret; A.reglages(); }));
     await page.reload();
-    await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await page.waitForFunction(() => typeof S !== "undefined" && S.pret && S.carnets);
     await page.waitForFunction(() => document.querySelectorAll("#voile .r-pli").length === 4, null, { timeout: 3000 }).catch(() => {});
     cas("allumé, admin : Réglages ouvert avant le chargement montre ensuite les sites et le cadenas", await page.evaluate(() => window.__avantPret === true && !document.querySelector("#voile").hidden && document.querySelectorAll("#voile .r-pli").length === 4));
     cas("allumé, admin : Genève montre le vrai domaine", (await page.textContent('#voile .r-pli[data-pli="geneve"] .r-dom')) === "fspgeneva.com");
@@ -261,7 +262,7 @@ try {
     await page.uncheck(reactions);
     await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("Enregistré"));
     await page.reload();
-    await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await page.waitForFunction(() => typeof S !== "undefined" && S.pret && S.carnets);
     await partie("Ses réponses");
     cas("une case s'enregistre (décochée, relue après rechargement)", !(await page.isChecked(reactions)));
     await page.check(reactions);
