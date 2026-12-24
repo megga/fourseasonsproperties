@@ -126,6 +126,11 @@ em{font-style:normal;color:var(--accent)}
   .vs-filtres .onglets button{padding:0 10px;font-size:var(--t-15);letter-spacing:0}
   .vs-mois:first-child>h2{padding-top:var(--e1)}
 }
+/* 390 px : une dizaine de pixels de marge avant le bouton d'Alix, car les lettres n'ont pas la même largeur partout. */
+@media (max-width:409px){
+  .vs-filtres .onglets{margin-left:-8px}
+  .vs-filtres .onglets button{padding:0 8px}
+}
 @media (max-width:389px){
   .vs-filtres .onglets{margin-left:-7px}
   .vs-filtres .onglets button{padding:0 7px}
