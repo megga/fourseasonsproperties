@@ -18,9 +18,11 @@ function etatPage() {
     partenaire: S.vue === "partenaires" ? S.partenaires.ouvert || null : null,
     // Match sur la tablette et l'iPhone : le bien ouvert a sa page, « ← Match » la referme.
     match: S.vue === "match" && ecranEtroit() && S.match.ouvert ? S.match.bien : null,
+    // La personne ouverte dans Accès (module sites) : « ← Accès » et le retour du navigateur ramènent à la liste.
+    acces: S.vue === "acces" && typeof ACCES !== "undefined" ? ACCES.ouvert || null : null,
   };
 }
-const memePage = (a, b) => !!a && !!b && ["vue", "bien", "site", "onglet", "contact", "partenaire", "match"].every((k) => a[k] === b[k]);
+const memePage = (a, b) => !!a && !!b && ["vue", "bien", "site", "onglet", "contact", "partenaire", "match", "acces"].every((k) => (a[k] ?? null) === (b[k] ?? null));
 const pageDepart = etatPage();
 function noterPage() {
   if (pageRestauree || aReprendre) return;
@@ -55,6 +57,7 @@ function poserPage(p) {
   Object.assign(S, { vue: p.vue, bien: p.bien });
   if (p.vue === "recherches") { S.ouverte = p.contact; }
   if (p.vue === "partenaires") S.partenaires.ouvert = p.partenaire;
+  if (p.vue === "acces" && typeof ACCES !== "undefined") ACCES.ouvert = p.acces || null;
   if (p.vue === "match" && ecranEtroit()) { S.match.ouvert = !!p.match; if (p.match) S.match.bien = p.match; }
 }
 function reprendrePage() {
@@ -75,6 +78,7 @@ function reprendrePage() {
     if (st.gestion.site) Object.assign(S, l.biens, estOngletStatut() ? {} : { statut: l.statut });
     Object.assign(S.contacts, l.contacts); Object.assign(S.partenaires, l.partenaires);
     if (S.vue === "fiche") Object.assign(S, l.origine);
+    if (S.vue === "acces" && typeof ACCES !== "undefined") Object.assign(ACCES, l.acces);
   }
   if (S.vue === "fiche" && bienDe(S.bien)) recherchesDuBien(S.bien);
 }
@@ -93,6 +97,7 @@ function noterHauteur() {
   const f = S.avantQ || S, cherche = S.vue === "portefeuille" && !!S.avantQ;
   const listes = { biens: { lieu: f.lieu, groupe: f.groupe, trans: f.trans, tri: S.tri, prix: S.prix, surface: S.surface, affichage: S.affichage }, statut: f.onglet ? "" : f.statut,
     contacts: { filtre: S.contacts.filtre, tri: S.contacts.tri, n: S.contacts.n, nBiens: S.contacts.nBiens }, partenaires: { tri: S.partenaires.tri, n: S.partenaires.n },
+    acces: typeof ACCES !== "undefined" ? { filtre: ACCES.filtre, tri: ACCES.tri, defile: ACCES.defile || 0 } : null,
     origine: { depuis: S.depuis, yDepuis: S.yDepuis, ouverte: S.ouverte } };
   try { sessionStorage.setItem("fsp-hauteur", JSON.stringify({ rang: rangPage, y: cherche ? 0 : $("#plan").scrollTop, listes })); } catch {}
 }
@@ -101,6 +106,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 // Ce qui est ouvert par-dessus la page, du plus haut au plus bas, et comment le fermer.
 function fermerDessus() {
   if (menuOuvert) { fermerMenu(); return true; }
+  if (typeof ACCES !== "undefined" && ACCES.menu) { fermerMenuAc(true); return true; }
   if (document.querySelector(".menu-pdf")) { fermerMenuPdf(true); return true; }
   if (!$("#voile").hidden) { A["annuler-fen"](); return true; }
   // Alix en panneau : une pièce ouverte en grand, son menu, puis, au téléphone, le panneau lui-même.

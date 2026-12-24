@@ -27,7 +27,6 @@
   .photo-img .retirer{width:44px;height:44px;right:0;top:0;background:none;isolation:isolate}
   .photo-img .retirer::before{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--verre);z-index:-1}
   .deplier{min-height:44px}
-  .acces-actions .btn{height:44px}
   .biens-tout .btn{height:44px}
   .photo-carte{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
   .photo-carte.cible{outline:2px solid var(--accent);outline-offset:2px}
@@ -127,7 +126,6 @@
   .liste-prix-tel{margin-top:2px}
 }
 @media (max-width:767px){.contacts-barre .deroulant{display:none}.contacts-trier{display:block;flex:none}}
-.acces-barre .contacts-trier{margin-left:auto}
 /* Au doigt, une ligne de partenaire sans société garde une cible de 44 px ; les lignes de clients ne changent pas. */
 @media (max-width:1099px){.partenaire .rech-tete{min-height:44px}}
 /* Clients et Partenaires en tête des Contacts : le même air au-dessus que le titre qu'ils précèdent. */

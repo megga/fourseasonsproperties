@@ -6,6 +6,17 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.22.0",
+    date: "24 décembre 2026",
+    changements: [
+      ["Nouveauté", "La page Accès passe en cartes : chaque personne a son avatar, ses sites et sa dernière connexion. Les filtres Genève, Dubaï et Marbella et la recherche sont en haut, les accès expirés et révoqués sont regroupés en bas."],
+      ["Nouveauté", "Le menu « … » d'une carte donne Mot de passe, Biens, Modifier, Fermer les sessions, Révoquer et Supprimer, sans ouvrir la personne. Sur iPhone, il s'ouvre en bas de l'écran."],
+      ["Amélioration", "Un clic sur une carte ouvre la page de la personne : ses connexions, ses biens et ses gestes. Révoquer et Supprimer sont à l'écart, en bas."],
+      ["Amélioration", "Dans Nouvel accès, les sites se cochent, le mot de passe se génère et se copie dans son champ, et la date de fin s'affiche sous la durée."],
+      ["Fix", "Corriger le nom d'une personne pouvait lui rendre un site retiré entre-temps sur un autre appareil. Ses sites ne changent plus que si on les coche ou les décoche."],
+    ],
+  },
+  {
     numero: "V2.21.1",
     date: "24 décembre 2026",
     changements: [
