@@ -942,6 +942,65 @@ const SECTIONS = {
     await p.setViewportSize(TAILLES.ordi.viewport);
   },
 
+  // Notes à côté d'Alix (Julien, 24.12.2026) : à trois colonnes, la note n'avait plus que 65 px sur un écran de 1280.
+  async notes(p, taille) {
+    if (taille === "tel") return;
+    await neuve(p, { fil: filPasse(4) });
+    D1.sqlite.exec("INSERT OR IGNORE INTO notes_sequence VALUES (1, 0)");
+    const api = (c, corps) => p.evaluate(async ([c, corps]) => (await fetch("/api/gestion" + c, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) })).json(), [c, corps]);
+    const ids = [];
+    for (let i = 0; i < 6; i++) ids.push((await api("/notes", { texte: `Note ${i}\nSon texte.` })).note.id);
+    for (let i = 0; i < 3; i++) await api("/notes/groupes", { notes: ids.slice(i * 2, i * 2 + 2), nom: `Groupe au nom assez long ${i}` });
+    await api("/notes", { texte: "Un titre long qui prend deux lignes quand la note se resserre\nLa famille vient samedi à 14 h, avec son architecte." });
+    await recharger(p);
+    await p.click('#nav [data-v="notes"]');
+    await p.waitForSelector("#n-note .n-lecture");
+    const lire = () => p.evaluate(() => {
+      const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { g: Math.round(b.left), d: Math.round(b.right), h: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.width) }; };
+      const o = document.querySelector(".n-barre-n");
+      return { nav: r("#n-nav"), liste: r(".n-col-liste"), note: r("#n-note"), texte: r("#n-note .n-lecture"), boite: r("#n-boite"), outils: o.scrollWidth <= o.clientWidth };
+    });
+    const colonnes = (m) => m.nav.d <= m.liste.g + 1 && m.liste.d <= m.note.g + 1, rangee = (m) => m.nav.b <= m.liste.h + 1 && m.nav.b <= m.note.h + 1;
+    /** Le titre entier : sa hauteur est celle de ses lignes. */
+    const titreEntier = () => p.evaluate(() => { const t = document.getElementById("n-titre"), h = t.clientHeight, s = t.style.height; t.style.height = "auto"; const v = t.scrollHeight; t.style.height = s; return h === v; });
+    cas("sans Alix, trois colonnes", colonnes(await lire()), await lire());
+    await ouvrir(p);
+    for (const [l, mini] of [[1100, 300], [1199, 300], [1200, 230], [1280, 280], [1440, 380], [1719, 560], [1720, 320], [1920, 500]]) {
+      await p.setViewportSize({ width: l, height: 800 });
+      await calme(p);
+      const m = await lire();
+      cas(`${l} px, Alix ouverte : au moins ${mini} px pour le texte, les outils entiers`, m.texte.l >= mini && m.outils && m.note.d <= m.boite.d && m.note.b <= m.boite.b, m);
+      cas(l < 1720 ? "…les dossiers en rangée au-dessus" : "…trois colonnes, la place y est", l < 1720 ? rangee(m) : colonnes(m), m);
+      if (l < 1720) cas(l < 1200 ? "…la liste au-dessus de la note" : "…la liste à gauche de la note", l < 1200 ? m.liste.b <= m.note.h + 1 : m.liste.d <= m.note.g + 1, m);
+    }
+
+    // La rangée sert comme la colonne : un groupe s'ouvre, ses options aussi, et le dossier lu reste en vue.
+    await p.setViewportSize({ width: 1280, height: 800 });
+    await p.locator('#n-nav .n-grow [data-a="n-dossier"]').last().click();
+    cas("un groupe s'ouvre depuis la rangée", await attendre(p, () => document.querySelectorAll("#n-liste .n-ln").length === 2));
+    await p.locator("#n-nav .n-grow").last().hover();
+    await p.locator('#n-nav [data-a="n-g-menu"]').last().click();
+    cas("…son menu tient dans la boîte", await p.evaluate(() => { const m = document.querySelector(".n-g-pop").getBoundingClientRect(), b = document.getElementById("n-boite").getBoundingClientRect(); return m.left >= b.left && m.right <= b.right && m.bottom <= b.bottom; }));
+    await p.keyboard.press("Escape");
+    await fermer(p);
+    await calme(p);
+    cas("Alix fermée, les trois colonnes reviennent", colonnes(await lire()), await lire());
+    await ouvrir(p);
+    cas("…rouverte, le dossier lu est en vue dans la rangée", await attendre(p, () => { const o = document.querySelector("#n-nav .on")?.getBoundingClientRect(), n = document.getElementById("n-nav").getBoundingClientRect(); return !!o && o.left >= n.left && o.right <= n.right - 30; }));
+
+    // Le titre garde toutes ses lignes, avec le mouvement du panneau.
+    await p.click('#n-nav [data-v="tout"]');
+    await p.locator("#n-liste .n-ln").first().click();
+    await p.emulateMedia({ reducedMotion: "no-preference" });
+    await p.waitForTimeout(100);
+    cas("le titre est entier à côté d'Alix", await titreEntier());
+    await fermer(p);
+    await p.waitForTimeout(600);
+    cas("…et une fois Alix fermée", await titreEntier());
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    await p.setViewportSize(TAILLES.ordi.viewport);
+  },
+
   // Point 11 : ce qui manque dans les lignes.
   async lignes(p) {
     const quoi = (genre) => tache(p, genre).locator(".ax-tache-quoi"), clair = async (l) => (await l.textContent()).replace(/\u00a0/g, " ");

@@ -176,6 +176,37 @@ button.ax-carte{cursor:pointer}
 
 /* L'espace Notes a sa propre barre, « Nouvelle note » à droite : elle laisse la place du bouton. */
 body.ax-actif .n-barre{padding-right:104px}
+/* Notes à côté du panneau : trois colonnes ne laissaient que 65 px à la note sur un écran de 1280. Les dossiers passent
+   en rangée au-dessus, la liste se resserre, la note prend le reste. À partir de 1720 px, les trois colonnes tiennent. */
+@media (min-width:1100px) and (max-width:1719px){
+  body.ax-ouvert .n-barre{padding-right:16px}
+  body.ax-serre .n-q{flex:0 1 380px;min-width:0;max-width:none}
+  body.ax-serre .n-boite{display:grid;grid-template:auto minmax(0,1fr) / clamp(200px,40%,340px) minmax(0,1fr)}
+  /* La rangée défile de côté ; elle s'efface au bord droit, où d'autres groupes attendent. */
+  body.ax-serre .n-nav{grid-column:1 / -1;width:auto;flex-direction:row;align-items:center;gap:4px;padding:8px 32px 8px 8px;border-right:0;background:none;overflow:auto hidden;scrollbar-width:none;
+    -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent)}
+  body.ax-serre .n-nav :is(.n-dtit,.n-espace){display:none}
+  body.ax-serre .n-dos{width:auto;gap:8px;scroll-margin-inline:32px}
+  body.ax-serre .n-dos-nom{flex:none;max-width:180px}
+  body.ax-serre .n-grow .n-dos{padding-right:32px}
+  body.ax-serre .n-g-nomedit{width:150px}
+  body.ax-serre :is(.n-col-liste,.n-note){width:auto;border-top:1px solid var(--trait)}
+  body.ax-serre .n-selbar{flex-wrap:wrap}
+  body.ax-serre .n-sel-txt{flex:1 0 100%}
+  body.ax-serre .n-sel-jeter{margin-left:auto}
+  body.ax-serre .n-conf-v{flex-wrap:wrap}
+  body.ax-serre .n-conf-v > span{flex:1 0 100%}
+  body.ax-serre .n-barre-n{padding:0 12px 0 24px}
+  /* Le groupe se lit déjà dans la liste ou dans la rangée : la barre garde ses outils. */
+  body.ax-serre .n-bn-g{display:none}
+  body.ax-serre .n-note-int{padding:20px 24px 28px}
+  body.ax-serre :is(.n-titre-in,.n-titre-lu){font-size:24px}
+}
+/* Sous 1200 px, la liste passe au-dessus de la note, sur 200 px. */
+@media (min-width:1100px) and (max-width:1199px){
+  body.ax-serre .n-boite{grid-template:auto 200px minmax(0,1fr) / minmax(0,1fr)}
+  body.ax-serre .n-col-liste{border-right:0}
+}
 /* L'éditeur d'une fiche PDF : « Enregistrer » à gauche du bouton, à la même hauteur ; panneau ouvert, il reprend le bord. */
 @media (min-width:1100px){
   body.ax-actif .fp-tete{height:80px}

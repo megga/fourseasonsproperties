@@ -1004,6 +1004,7 @@
   function dessinerNote(force) {
     const z = $("#n-note");
     if (!z) return;
+    if (!largeurs.has(z)) suiviLargeur.observe(z);
     const ed = NOTES.ed, id = NOTES.choix || "", a = document.activeElement, dedans = !!(a && z.contains(a) && a.matches("input, textarea"));
     if (!force && ed && ed.id === id && (dedans || (z.dataset.pour === id && (!ed.lecture || dicteeDe(ed))))) {
       z.dataset.pour = id; majOutils(); majOrig(); majPuces(); majConflit();
@@ -1119,13 +1120,19 @@
   }
   addEventListener("resize", () => { if (S.vue === "notes" && !telephone()) placerCalque(); });
   // Le titre d'une note a la hauteur de son texte : une fenêtre rétrécie, un iPhone tourné ou le panneau d'Alix ouvert
-  // changent ses lignes.
-  let largeurVue = 0;
-  new ResizeObserver(([e]) => {
-    const l = Math.round(e.contentRect.width), t = document.getElementById("n-titre");
-    if (l !== largeurVue && t) requestAnimationFrame(() => ajuster(t));
-    largeurVue = l;
-  }).observe($("#vue"));
+  // changent ses lignes. Panneau rabattu, la note reprend sa largeur après la page : on suit les deux (dessinerNote).
+  const largeurs = new WeakMap();
+  const suiviLargeur = new ResizeObserver((l) => {
+    const change = l.filter((e) => { const x = Math.round(e.contentRect.width), autre = largeurs.get(e.target) !== x; largeurs.set(e.target, x); return autre; });
+    if (!change.length) return;
+    requestAnimationFrame(() => {
+      const t = document.getElementById("n-titre"), dos = $("#n-nav .n-dos.on");
+      if (t) ajuster(t);
+      // À côté d'Alix, les dossiers sont en rangée : celui qu'on lit reste en vue.
+      if (dos) dos.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+  });
+  suiviLargeur.observe($("#vue"));
   // Passé sous 1 099 px, l'écran montre la liste du dossier ouvert au bureau.
   matchMedia("(max-width:1099px)").addEventListener("change", () => { if (S.vue === "notes") { terminer(true); Object.assign(NOTES, { ouverte: null, feuille: "", choix: null, menuG: null, nomEdit: null, panneau: "", mention: null }); if (telephone()) NOTES.ecran = "liste"; rendreGarder(); } });
 
