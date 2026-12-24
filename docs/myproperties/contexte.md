@@ -900,7 +900,8 @@ chaque connexion. Tout dans la gestion ou par Alix, sans redéployer.
   lui donner un mot de passe neuf rétablit son mot de passe commun, une fois
   le mot de passe du site écrit ; tant qu'il est coupé, Réglages dit « Coupé »
   au lieu du mot de passe à donner aux visiteurs, avec « Générer » à côté.
-  Couper demande une confirmation.
+  Couper demande une confirmation, comme décocher « Avec mot de passe » dans
+  Réglages, qui rend le site visible par tout le monde.
 - Les biens hors marché et le verrou des fiches gardent leur propre mot de
   passe et leur compteur (`gestion/essais.mjs`, dans D1).
 - **Les autres essais de mot de passe** (`gestion/essais.mjs`, 23.12.2026),
@@ -942,9 +943,13 @@ quand c'est elle qui l'admet) est touchée.
   carte avec cadenas, photo nette, texte visible, mot de passe du bien
   accepté. Une règle illisible vaut ce blocage, jamais « ouvert »
   (`regleDuBien`, `gestion/personnes.mjs`).
-- **Les routes** (administrateur) : `PUT /personnes/<id>` `{ biens }` (la
-  gestion seule) ; `PUT /personnes/<id>/biens/<slug>` `{ regle }` (la gestion
-  et Alix, pour la seconde étape sur WhatsApp) ; `PUT /personnes/flous`
+- **Les routes** (administrateur) : `PUT /personnes/<id>`
+  `{ biens, biensAvant }` (la gestion seule ; `biensAvant` porte les biens lus
+  à l'ouverture de la fenêtre, et la route refuse en 409 s'ils ont changé
+  depuis ou s'il manque) ; `PUT /personnes/<id>/biens/<slug>` `{ regle }` (la gestion
+  et Alix, pour la seconde étape sur WhatsApp ; la gestion y joint
+  `regleAvant`, la règle qu'elle a lue, et reçoit 409 avec la personne à jour
+  si elle a changé depuis ; Alix n'envoie que la règle) ; `PUT /personnes/flous`
   (la gestion seule). `GET /acces` rend `reserves`, les biens bloqués avec
   mot de passe pour au moins un accès, et leur donne un mot de passe de verrou
   neuf ou non brûlé, sans changer l'état du verrou du site
@@ -1017,13 +1022,19 @@ quand c'est elle qui l'admet) est touchée.
   usage, protège le bien.
 - **La gestion** (`gestion/app/acces.js`) : « Biens » dans la ligne dépliée
   d'un accès ouvre la fenêtre Biens (les biens des sites de la personne, sans
-  les mandats hors marché ni les archivés ; « Tout ouvrir », « Tout
-  bloquer », la recherche ; chaque bien Ouvert ou Bloqué, puis Carte avec
-  cadenas ou Carte masquée, Photo floutée, Texte caché, Mot de passe du
-  bien). La ligne de l'accès dit « N biens ouverts sur M ». À la création d'un
-  bien, une fenêtre « Accès à ce bien » demande Ouvert ou Bloqué pour chaque
-  accès actif qui a une liste et ouvre ce site ; « Plus tard » le laisse
-  suivre `autres`. La fiche d'un bien de `reserves` montre son mot de passe.
+  les mandats hors marché ni les archivés ; une case par bien, cochée quand
+  il est ouvert). « Tout ouvrir » règle tous les biens et `autres`, ou les
+  seuls biens trouvés pendant une recherche ; un bien archivé garde son
+  blocage. « Bloqués » porte les réglages, communs à tous (Carte masquée,
+  Photo floutée, Texte caché, Mot de passe du bien) ou propres à un bien
+  sous sa flèche ; les communs sont ceux d'`autres`, ou à défaut ceux du
+  plus grand nombre de biens bloqués. La ligne de l'accès dit « N biens ouverts sur M ». À la création d'un
+  bien, une fenêtre « Accès à ce bien » montre une case par accès actif qui a
+  une liste et ouvre ce site, cochée quand le bien lui est ouvert ; « Enregistrer » relit les
+  accès, corrige les choix affichés qui ne sont plus vrais (la question reste
+  alors ouverte), puis n'envoie que les choix changés ; « Plus tard » laisse
+  le bien suivre `autres`. La fiche d'un bien de `reserves` montre son mot de
+  passe.
 - **Pas encore** : Alix sur WhatsApp (« ouvre la villa de Cologny à
   Mélanie », et la question quand elle crée un bien) se fait dans le socle
   (megga-agents, `packs/immobilier/acces.py`) avec la route

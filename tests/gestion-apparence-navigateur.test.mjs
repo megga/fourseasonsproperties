@@ -219,12 +219,26 @@ try {
     cas("allumé, admin : ni « Qui peut voir les sites » ni séparateur", await page.evaluate(() => !document.querySelector("#voile").textContent.includes("Qui peut voir les sites") && !document.querySelector("#voile .section")));
     await page.click('#voile [data-a="r-pli"][data-v="dubai"]');
     cas("un accordéon s'ouvre au clic", await page.evaluate(() => document.querySelector('.r-pli[data-pli="dubai"]').classList.contains("ouvert") && document.querySelector('[data-a="r-pli"][data-v="dubai"]').getAttribute("aria-expanded") === "true"));
-    await page.click('#voile [data-a="porte"][data-k="dubai"][data-v="ferme"]');
+    await page.check('#voile [data-a="porte"][data-k="dubai"]');
     await page.waitForFunction(() => REGLAGES.sites.dubai.ouvert === false && document.querySelector("#mdp-dubai"));
     cas("Avec mot de passe : le geste d'avant, l'accordéon reste ouvert, Copier en icône dans le champ", await page.evaluate(() => document.querySelector('.r-pli[data-pli="dubai"]').classList.contains("ouvert")
       && !!document.querySelector('#voile .r-champ #mdp-dubai + .r-copier[data-a="copier-mdp"][data-v="dubai"]') && !!document.querySelector('#voile .btn[data-a="generer"][data-v="dubai"]')));
-    await page.click('#voile [data-a="porte"][data-k="dubai"][data-v="ouvert"]');
+    // Décocher ouvre le site à tout le monde : confirmé d'abord, et la fenêtre Réglages revient avec Dubaï ouvert.
+    const deplie = () => page.evaluate(() => !!document.querySelector('#voile .r-pli.ouvert[data-pli="dubai"]') && REGLAGES.sites.dubai.ouvert === false && document.querySelector('#voile [data-a="porte"][data-k="dubai"]').checked);
+    await page.click('#voile [data-a="porte"][data-k="dubai"]');
+    cas("décocher « Avec mot de passe » demande une confirmation", (await page.textContent("#f-titre")) === "Rendre le site Dubaï visible par tout le monde\u00a0?" && await page.evaluate(() => REGLAGES.sites.dubai.ouvert === false));
+    await page.click('#voile [data-a="porte-non"]');
+    cas("« Annuler » revient aux Réglages, Dubaï ouvert et la case cochée", await deplie());
+    // Le serveur refuse : la case revient à ce qui est enregistré.
+    await page.route("**/api/gestion/**", (route) => (route.request().method() === "GET" ? route.continue() : route.fulfill({ status: 500, contentType: "application/json", body: '{"erreur":"Refus d’essai"}' })));
+    await page.click('#voile [data-a="verrou"][data-k="dubai"]');
+    await page.waitForFunction(() => !document.querySelector("#toast").hidden && !document.body.classList.contains("occupe"));
+    cas("un refus du serveur décoche « Fiches verrouillées »", await page.evaluate(() => !document.querySelector('#voile [data-a="verrou"][data-k="dubai"]').checked && !REGLAGES.verrous.dubai));
+    await page.unroute("**/api/gestion/**");
+    await page.click('#voile [data-a="porte"][data-k="dubai"]');
+    await page.click('#voile [data-a="porte-ok"]');
     await page.waitForFunction(() => REGLAGES.sites.dubai.ouvert === true);
+    cas("confirmé, le site s'ouvre à tout le monde et la case se décoche", await page.evaluate(() => !document.querySelector('#voile [data-a="porte"][data-k="dubai"]').checked && !document.querySelector("#mdp-dubai")));
     cas("allumé, admin : aucune erreur dans la page", !erreurs.length, erreurs.join(" | "));
     await ctx.close();
   }
@@ -242,14 +256,15 @@ try {
       cas(`harmonisé : ${t}, chaque réglage en ligne, commandes de 320 px`, await page.evaluate(() => { const c = [...document.querySelectorAll(".pa-ligne > .pa-cmd")]; return c.length > 0 && c.every((x) => Math.round(x.getBoundingClientRect().width) === 320); }));
     }
     await partie("Ses réponses");
-    cas("Oui et Non en deux boutons, plus de petite bascule", await page.locator('.pa-seg [data-a="param"][data-k="reactions"]').count() === 2 && !await page.locator(".choix-groupe.petit").count());
-    await page.click('.pa-seg [data-k="reactions"][data-v="non"]');
+    const reactions = '.pa-oui [data-a="param"][data-k="reactions"]';
+    cas("un oui ou non est une case, plus de petite bascule", await page.locator(reactions).count() === 1 && await page.isChecked(reactions) && !await page.locator(".choix-groupe.petit").count());
+    await page.uncheck(reactions);
     await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("Enregistré"));
     await page.reload();
     await page.waitForFunction(() => typeof S !== "undefined" && S.pret);
     await partie("Ses réponses");
-    cas("un Oui/Non segmenté s'enregistre (Non relu après rechargement)", await page.getAttribute('.pa-seg [data-k="reactions"][data-v="non"]', "aria-pressed") === "true");
-    await page.click('.pa-seg [data-k="reactions"][data-v="oui"]');
+    cas("une case s'enregistre (décochée, relue après rechargement)", !(await page.isChecked(reactions)));
+    await page.check(reactions);
     await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("Enregistré"));
     await partie("Ce qu’elle fait seule");
     cas("la grille des gestes : sept lignes de trois cases", await page.locator(".pa-gestes .pa-geste:not(.pa-gestes-tete)").count() === 7 && await page.locator(".pa-case").count() === 21);
@@ -263,15 +278,15 @@ try {
     await page.click('[data-a="pa-souvenir-ok"]');
     cas("un souvenir s'ajoute en ligne, daté, avec son compte", await page.evaluate(() => document.querySelector(".pa-ligne-datee .pa-nom").firstChild.textContent === "Souvenir d’essai"
       && /\d{4}/.test(document.querySelector(".pa-ligne-datee .pa-sous").textContent) && document.querySelector(".pa-bloc h3 sup").textContent === "1"));
-    await page.click('.pa-seg [data-k="memoire"][data-v="non"]');
+    await page.uncheck('.pa-oui [data-k="memoire"]');
     cas("sur Non, la mémoire grise les souvenirs, pas les rappels", await page.evaluate(() => { const [s, r] = document.querySelectorAll(".pa-bloc");
       return s.getAttribute("aria-disabled") === "true" && s.inert && !r.hasAttribute("aria-disabled") && !r.inert && getComputedStyle(r).opacity === "1"; }));
-    await page.click('.pa-seg [data-k="memoire"][data-v="oui"]');
+    await page.check('.pa-oui [data-k="memoire"]');
     cas("sur Oui, les souvenirs reviennent", await page.evaluate(() => !document.querySelector('.pa-bloc[aria-disabled="true"]')));
     await partie("Les partenaires");
-    await page.click('.pa-seg [data-k="partenaires"][data-v="non"]');
+    await page.uncheck('.pa-oui [data-k="partenaires"]');
     cas("sur Non, les trois blocs des partenaires se grisent", await page.locator('.pa-bloc[aria-disabled="true"][inert]').count() === 3);
-    await page.click('.pa-seg [data-k="partenaires"][data-v="oui"]');
+    await page.check('.pa-oui [data-k="partenaires"]');
     cas("repensé : aucune erreur dans la page", !erreurs.length, erreurs.join(" | "));
     await ctx.close();
   }

@@ -16,22 +16,22 @@ const apChoix = () => Apparence.lire?.() || { mode: "clair", teinte: "bleu" };
 // Le vrai domaine de chaque site (fspgeneva.com), et non celui que montrent les pages : lu dans LIEN_SITE (socle.js).
 const apDomaine = (s) => String(LIEN_SITE[s] || "").replace(/^https?:\/\//, "").replace(/\/property\/$/, "") || DOMAINES[s] || "";
 
-fenetreReglages = function () {
+fenetreReglages = function (retour) {
   const c = apChoix(), ouverte = !$("#voile").hidden && $("#voile .r-fen");
   // Le geste qui redessine (porte, verrou, générer) garde le focus sur son bouton.
   const a = document.activeElement, garde = ouverte && a && a.closest?.("#voile") && a.dataset?.a ? `[data-a="${a.dataset.a}"]${a.dataset.k ? `[data-k="${a.dataset.k}"]` : ""}${a.dataset.v ? `[data-v="${a.dataset.v}"]` : ""}` : "";
-  if (!ouverte) AP_PLIS.clear();
+  if (!ouverte && !retour) AP_PLIS.clear();
   const choix = (nom, liste, actif, act, k, pastille) => `<div class="choix-groupe" role="group" aria-label="${nom}">${liste.map(([v, l]) => `<button type="button" data-a="${act}"${k ? ` data-k="${k}"` : ""} data-v="${v}" aria-pressed="${actif === v}">${pastille ? `<span class="pastille pastille-${v}" aria-hidden="true"></span>` : ""}${l}</button>`).join("")}</div>`;
   const ligne = (lab, cmd) => `<div class="r-ligne"><span class="r-lab">${lab}</span><div class="r-cmd">${cmd}</div></div>`;
+  const oui = (act, s, mis, lab, cmd = "") => `<div class="r-ligne r-oui">${caseL(act, "", s, mis, lab)}${cmd ? `<div class="r-cmd">${cmd}</div>` : ""}</div>`;
   const code = (id, valeur, quoi, v) => `<span class="r-champ"><input class="saisie" id="${id}" data-c="mdp.${v}" value="${esc(valeur)}" aria-label="${quoi}" spellcheck="false" autocomplete="off"><button type="button" class="r-copier" data-a="copier-mdp" data-v="${v}" aria-label="Copier">${AP_COPIER}</button></span><button type="button" class="btn btn-blanc" data-a="generer" data-v="${v}">Générer</button>`;
   const pli = (cle, nom, dom, lignes) => { const o = AP_PLIS.has(cle); return `<div class="r-pli${o ? " ouvert" : ""}" data-pli="${cle}">
       <button type="button" class="r-titre" data-a="r-pli" data-v="${cle}" aria-expanded="${o}" aria-controls="r-pli-${cle}"><span class="r-nom">${nom}</span>${dom ? `<span class="r-dom">${esc(dom)}</span>` : ""}${AP_FLECHE}</button>
-      <div class="r-corps-pli" id="r-pli-${cle}"><div class="r-int"${o ? "" : " inert"}><div class="r-lignes">${lignes}</div></div></div></div>`; };
+      <div class="r-corps-pli" id="r-pli-${cle}" role="group" aria-label="${nom}"><div class="r-int"${o ? "" : " inert"}><div class="r-lignes">${lignes}</div></div></div></div>`; };
   const site = ([s, nom]) => { const r = REGLAGES.sites[s]; return pli(s, nom, apDomaine(s),
-    ligne("Accès", choix("Qui peut voir le site de " + nom, [["ouvert", "Tout le monde"], ["ferme", "Avec mot de passe"]], r.ouvert ? "ouvert" : "ferme", "porte", s))
-    + ligne("Fiches", choix("Les fiches des biens de " + nom, [["libres", "Fiches libres"], ["verrouillees", "Fiches verrouillées"]], REGLAGES.verrous[s] ? "verrouillees" : "libres", "verrou", s))
-    + (r.ouvert ? "" : ligne("Mot de passe", r.commun === false ? `<span class="r-coupe">Coupé</span><button type="button" class="btn btn-blanc" data-a="generer" data-v="${s}">Générer</button>`
-      : code("mdp-" + s, r.mdp, "Mot de passe du site " + nom, s)))); };
+    oui("porte", s, !r.ouvert, "Avec mot de passe", r.ouvert ? "" : r.commun === false ? `<span class="r-coupe">Coupé</span><button type="button" class="btn btn-blanc" data-a="generer" data-v="${s}">Générer</button>`
+      : code("mdp-" + s, r.mdp, "Mot de passe du site " + nom, s))
+    + oui("verrou", s, !!REGLAGES.verrous[s], "Fiches verrouillées")); };
   const apparence = `<div class="r-bloc"><h3 class="r-titre"><span class="r-nom">Apparence</span></h3><div class="r-lignes">
       ${ligne("Mode", choix("Mode", AP_MODES, c.mode, "r-mode"))}${ligne("Couleur", choix("Couleur", AP_TEINTES, c.teinte, "r-teinte", "", true))}</div></div>`;
   // Les sites et le cadenas : pour l'admin, et seulement chez un client qui a le module sites (leurs routes en dépendent).
@@ -211,11 +211,11 @@ const paTexte = (x) => (typeof x === "string" ? x : x.nom || x.texte || "");
 const paDate = (d) => { const t = d ? new Date(d) : null; return t && !isNaN(t) ? t.toLocaleDateString("fr-CH", { day: "numeric", month: "long", year: "numeric" }) : ""; };
 const paCompte = (l) => (l.length ? `<sup class="num">${l.length}</sup>` : "");
 const paLigne = (lab, cmd, pour = "", haut = false) => `<div class="pa-ligne${haut ? " haut" : ""}">${pour ? `<label class="pa-lab" for="${pour}">${lab}</label>` : `<span class="pa-lab">${lab}</span>`}<div class="pa-cmd">${cmd}</div></div>`;
-// Oui / Non, puis les choix courts : des boutons d'égale largeur, data-a="param" (reglages.js) les enregistre.
+// Les choix courts : des boutons d'égale largeur, data-a="param" (reglages.js) les enregistre. Un oui ou non est une case.
 const paBoutons = (k, lab, choix) => `<div class="choix-groupe pa-seg" role="group" aria-label="${lab}" style="--n:${choix.length}">${choix.map(([v, l]) => `<button type="button" data-a="param" data-k="${k}" data-v="${v}" aria-pressed="${PARAM[k] === v}">${l}</button>`).join("")}</div>`;
 function paReglage(k) {
   const [, lab, choix] = paDef(k);
-  if (choix === "bascule") return paLigne(lab, paBoutons(k, lab, [["oui", "Oui"], ["non", "Non"]]));
+  if (choix === "bascule") return `<div class="pa-ligne pa-oui">${caseL("param", "", k, PARAM[k] === "oui", lab)}</div>`;
   if (choix === "texte") return paLigne(lab, `<textarea class="saisie pa-texte" id="p-${k}" data-c="p.${k}" rows="6">${esc(PARAM[k])}</textarea>`, "p-" + k, true);
   if (choix === "liste") return paListe(k, lab);
   if (PA_SEGMENTS.has(k)) return paLigne(lab, paBoutons(k, lab, choix));
@@ -282,6 +282,7 @@ Object.assign(A, {
   // Le Non des partenaires ou de la mémoire grise ses blocs sur place, sans redessiner la page (le fondu de l'opacité reste).
   param: (v, el) => {
     paParamAvant(v, el);
+    v = PARAM[el.dataset.k];
     document.querySelectorAll(`[data-pa-coupe="${el.dataset.k}"]`).forEach((b) => { const non = v === "non"; b.toggleAttribute("inert", non); if (non) b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled"); });
   },
   "pa-geste": (v, el) => { el.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === el)); enregistrerParametre(el.dataset.k, v); },

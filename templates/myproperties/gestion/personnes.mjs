@@ -67,9 +67,15 @@
 //                                                       personne ; sans mot de passe, il est créé ici et rendu une fois
 //   GET    /api/gestion/personnes/<id>/mot-de-passe     { motDePasse } (le coffre)
 //   PUT    /api/gestion/personnes/<id>                  { motDePasse?, echeance?, sites?, prenom?, nom?, identifiant?,
-//                                                       revoque?, biens? } → la personne
-//   PUT    /api/gestion/personnes/<id>/biens/<slug>     { regle } (null : le bien suit « autres ») → { ok, personne } ;
-//                                                       un seul bien, permis à Alix (« ouvre la villa à Mélanie »)
+//                                                       revoque?, biens?, biensAvant? } → la personne. « biens »
+//                                                       remplace toute la liste : il part avec biensAvant, les biens
+//                                                       tels qu'ils ont été lus. S'ils ont changé depuis (un blocage
+//                                                       posé ailleurs), rien n'est écrit : 409 { erreur, personne }
+//   PUT    /api/gestion/personnes/<id>/biens/<slug>     { regle, regleAvant? } (null : le bien suit « autres ») →
+//                                                       { ok, personne } ; un seul bien, permis à Alix (« ouvre la
+//                                                       villa à Mélanie »), qui n'envoie que la règle. La gestion y
+//                                                       joint regleAvant, celle qu'elle a lue : si elle a changé
+//                                                       depuis, rien n'est écrit : 409 { erreur, personne }
 //   PUT    /api/gestion/personnes/flous                 { flous: { <nom>: <data URI> } } → { ok } (2 000 au plus)
 //   POST   /api/gestion/personnes/<id>/fermer-sessions  {} → la personne : « Fermer les sessions » (Julien,
 //                                                       21.12.2026), tous ses cookies coupés, sur tous les appareils ;
@@ -131,6 +137,8 @@ const VEILLE = 24 * 3600;
 // Un hash quelconque, vérifié quand l'identifiant n'existe pas : la réponse prend le même temps.
 const HASH_FICTIF = "pbkdf2-sha256$100000$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 const RELIRE = "Les accès viennent de changer : réessayez.";
+const BIENS_CHANGES = "Les biens ont changé entre-temps. Vérifiez, puis enregistrez.";
+const PAGE_PERIMEE = "Cette page n'est plus à jour. Rechargez-la.";
 // Les biens par accès (Greg, 09.12.2026).
 const SLUG_BIEN = /^[a-z0-9-]{1,120}$/;
 const MAX_BIENS = 500;
@@ -306,6 +314,16 @@ function biensSaisis(b) {
   if (!autres || entrees.some(([slug, r]) => !SLUG_BIEN.test(slug) || !regleSaisie(r))) return illisible;
   if (entrees.length > MAX_BIENS) return { erreur: "Trop de biens dans la liste." };
   return { biens: { autres, liste: Object.fromEntries(entrees.map(([slug, r]) => [slug, regleSaisie(r)])) } };
+}
+
+/** Deux réglages de biens, propres (biensLus, biensSaisis), disent-ils la même chose ? L'ordre des biens ne compte pas,
+ *  « tout ouvert » s'écrit null ou une liste vide, et un bien dit ouvert n'ajoute rien quand les autres le sont. */
+function memesBiens(a, b) {
+  const signe = (x) => {
+    const autres = x?.autres ?? "ouvert";
+    return JSON.stringify([autres, Object.entries(x?.liste ?? {}).filter(([, r]) => r !== "ouvert" || autres !== "ouvert").sort(([m], [n]) => (m < n ? -1 : 1))]);
+  };
+  return signe(a) === signe(b);
 }
 
 /** La règle d'un bien pour une personne : "ouvert", ou son blocage. */
@@ -881,8 +899,19 @@ export async function personnesRoute(request, env, route, session, json, { atten
       const [, id, slug] = unBien;
       const p = avant.personnes[id];
       if (!p) return json({ erreur: "Accès introuvable." }, 404);
+      // La question « Accès à ce bien », restée ouverte pendant qu'Alix ou un autre appareil bloque ce bien, le rouvrait
+      // (24.12.2026). Un onglet chargé avant cette règle n'envoie pas regleAvant : refusé, comme pour la liste entière.
+      if (!alix && !("regle" in corps && "regleAvant" in corps)) return json({ erreur: PAGE_PERIMEE }, 409);
       const regle = corps.regle === null ? null : regleSaisie(corps.regle);
-      if (!("regle" in corps) || (corps.regle !== null && !regle)) return json({ erreur: "Le réglage du bien est illisible." }, 400);
+      const lue = "regleAvant" in corps ? regleSaisie(corps.regleAvant) : undefined;
+      if (!("regle" in corps) || (corps.regle !== null && !regle) || lue === null) return json({ erreur: "Le réglage du bien est illisible." }, 400);
+      const enPlace = JSON.stringify(regleDuBien(p, slug));
+      // Déjà la règle voulue (une réponse perdue, puis le même envoi) : rien à refuser.
+      if (lue !== undefined && enPlace !== JSON.stringify(lue) && enPlace !== JSON.stringify(regle ?? p.biens?.autres ?? "ouvert")) {
+        const fiche = ((await FICHES.lire(env)) || {})[id];
+        const connexions = await lireConnexions(env);
+        return json({ erreur: BIENS_CHANGES, personne: vue(id, p, ranger(fiche, p), (connexions || {})[id]) }, 409);
+      }
       let neuve = p;
       if (p.biens || (regle !== null && regle !== "ouvert")) {
         const liste = { ...(p.biens?.liste || {}) };
@@ -1020,9 +1049,22 @@ export async function personnesRoute(request, env, route, session, json, { atten
       }
       // Les biens qu'elle ouvre (Greg, 09.12.2026) : tout (null), ou une liste. Ses sessions restent ouvertes : les sites
       // relisent la règle à chaque page (dix secondes de cache au plus).
+      // biensAvant seul vient d'une page à moitié rechargée pendant un déploiement : refusé, elle croirait avoir enregistré.
+      if ("biensAvant" in corps && !("biens" in corps)) return json({ erreur: PAGE_PERIMEE }, 409);
       if ("biens" in corps) {
         const { biens, erreur } = biensSaisis(corps.biens);
         if (erreur) return json({ erreur }, 400);
+        // Toute la liste est remplacée : bâtie sur des biens lus avant un blocage posé ailleurs, elle le lèverait
+        // (relecture de sécurité du 24.12.2026). Un onglet chargé avant cette règle n'envoie pas biensAvant : refusé.
+        if (!("biensAvant" in corps)) return json({ erreur: PAGE_PERIMEE }, 409);
+        const lus = biensSaisis(corps.biensAvant);
+        if (lus.erreur) return json({ erreur: lus.erreur }, 400);
+        // Déjà dans l'état voulu (une réponse perdue, puis le même envoi) : rien à refuser.
+        if (!memesBiens(lus.biens, p.biens) && !memesBiens(biens, p.biens)) {
+          const fiche = ((await FICHES.lire(env)) || {})[id];
+          const connexions = await lireConnexions(env);
+          return json({ erreur: BIENS_CHANGES, personne: vue(id, p, ranger(fiche, p), (connexions || {})[id]) }, 409);
+        }
         neuve.biens = biens;
       }
       // Révoquer ou rétablir change la version : les sessions ouvertes avant se ferment, même rétablies.

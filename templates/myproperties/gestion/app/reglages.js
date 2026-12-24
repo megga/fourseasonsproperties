@@ -27,6 +27,14 @@ Object.assign(A, {
   },
   "propose-focus": (id, el, e) => { if (e?.target === el) document.getElementById(id)?.focus(); },
 });
+// Fermer un site sous son mot de passe, ou le rendre visible par tout le monde.
+function reglerPorte(s, ouvert, el) {
+  const r = REGLAGES.sites[s], mdp = ouvert ? "" : r.mdp || genererMdp();
+  agir(() => caseSuit(el, API.porteSite(s, !ouvert, mdp)), () => {
+    Object.assign(r, { ouvert, mdp: ouvert ? r.mdp : mdp }, ouvert ? {} : { commun: true }); fenetreReglages();
+    toast(ouvert ? `Le site ${NOM_SITE[s]} est visible par tout le monde.` : `Le site ${NOM_SITE[s]} demande maintenant un mot de passe.`);
+  });
+}
 Object.assign(A, {
   "c-filtre": (v) => { S.contacts.filtre = v; S.contacts.n = 30; rendreGarder(); },
   // Le tri sur téléphone : dans une feuille, comme les filtres du portefeuille (mobile.js).
@@ -59,8 +67,8 @@ Object.assign(A, {
     S.rech = { civ: cl.civilite || null, trans: c.transaction || "vente", devise: c.devise || "CHF", direct: cl.direct ?? null, reno: c.renovation ?? null, delai: c.delai || null,
       piscine: c.piscineVoulue || null, fin: c.financement || null, off: c.offMarket ?? null, statut: sv.statut || "active", types: [...(c.types || [])],
       communes: [...(c.communes || [])], quartiers: [...(c.quartiers || [])] };
-    const choix = (k, val, opts, multi = false) => `<div class="choix-groupe">${opts.map(([o, l]) => `<button type="button" data-a="${multi ? "r-multi" : "r-choix"}" data-k="${k}" data-v="${o}" aria-pressed="${multi ? val.includes(o) : val === o}">${l}</button>`).join("")}</div>`;
-    const groupe = (lab, k, val, opts, cls = "c2", multi = false) => `<div class="champ ${cls}"><span class="lab">${lab}</span>${choix(k, val, opts, multi)}</div>`;
+    const choix = (k, val, opts) => `<div class="choix-groupe">${opts.map(([o, l]) => `<button type="button" data-a="r-choix" data-k="${k}" data-v="${o}" aria-pressed="${val === o}">${l}</button>`).join("")}</div>`;
+    const groupe = (lab, k, val, opts, cls = "c2") => `<div class="champ ${cls}"><span class="lab">${lab}</span>${choix(k, val, opts)}</div>`;
     const nb = (x) => (x ? espaces(x) : ""), oui = [["oui", "Oui"], ["non", "Non"]], on = (b) => (b === true ? "oui" : b === false ? "non" : "");
     // L'essentiel d'abord (concept A, 22.11.2026) ; les autres colonnes de Greg derrière « Plus de critères ». Les notes
     // ne sont plus ici (étape 2 de l'espace Notes) : elles s'écrivent dans le panneau Notes de la fiche (notes-fiches.js).
@@ -73,7 +81,7 @@ Object.assign(A, {
         ${champP("r-tel", "Téléphone", cl.telephone || "", "c1")}${date("r-relance", "Relance", sv.relance)}
         ${groupe("Transaction", "trans", S.rech.trans, [["vente", "Achat"], ["location", "Location"]], "c2 r-trans")}
         ${champPropose("r-communes", "Où", "", "c1 r-ou", { multi: S.rech.communes, ph: "Cologny, Vandœuvres" })}${champP("r-max", "Budget maximum", nb(c.budgetMax), "c1")}
-        ${groupe("Type de bien", "types", S.rech.types, [["appartement", "Appartement"], ["villa", "Villa"], ["chalet", "Chalet"], ["terrain", "Terrain"], ["hotel", "Hôtel"], ["immeuble", "Immeuble"]], "c4", true)}
+        <div class="champ c4" role="group" aria-labelledby="r-types"><span class="lab" id="r-types">Type de bien</span><div class="cases">${[["appartement", "Appartement"], ["villa", "Villa"], ["chalet", "Chalet"], ["terrain", "Terrain"], ["hotel", "Hôtel"], ["immeuble", "Immeuble"]].map(([o, l]) => caseL("r-multi", o, "types", S.rech.types.includes(o), l)).join("")}</div></div>
         <div class="c4"><button type="button" class="lien-tout" data-a="r-plus" aria-expanded="false">Plus de critères</button></div>
         ${titre("Le client")}${champP("r-email", "E-mail", cl.email || "", "c2" + P)}
         ${groupe("Contact direct", "direct", on(S.rech.direct), oui, "c2" + P)}${champP("r-apporteur", "Sinon, qui l’a envoyé", cl.apporteur || "", "c2" + P)}
@@ -104,9 +112,8 @@ Object.assign(A, {
   },
   "r-plus": (v, el) => { S.rech.plus = !S.rech.plus; el.setAttribute("aria-expanded", S.rech.plus); el.textContent = S.rech.plus ? "Moins de critères" : "Plus de critères"; renovation(); },
   "r-multi": (v, el) => {
-    const l = S.rech[el.dataset.k], i = l.indexOf(v);
-    if (i >= 0) l.splice(i, 1); else l.push(v);
-    el.setAttribute("aria-pressed", i < 0);
+    const k = el.dataset.k;
+    S.rech[k] = S.rech[k].filter((x) => x !== v).concat(el.checked ? v : []);
   },
   "recherche-ok": (v) => {
     const val = (id) => $("#" + id).value.trim(), n = (id) => +val(id).replace(/\D/g, "") || null, liste = (id) => val(id).split(",").map((s) => s.trim()).filter(Boolean);
@@ -178,20 +185,22 @@ Object.assign(A, {
   "journal-deplier": (v) => { JOURNAL.ouvert = JOURNAL.ouvert === v ? null : v; rendreGarder(); anim(".rech-corps > *", { opacity: [0, 1], y: [-10, 0] }, { ...DOUX, delay: echelonne(0.04) }); },
 
   // Qui peut voir chaque site et le cadenas des annonces : enregistrés tout de suite (gestion/acces.mjs).
-  porte: (v, el) => {
-    const s = el.dataset.k, r = REGLAGES.sites[s], ouvert = v === "ouvert";
-    if (r.ouvert === ouvert) return;
-    const mdp = ouvert ? "" : r.mdp || genererMdp();
-    agir(() => API.porteSite(s, !ouvert, mdp), () => {
-      Object.assign(r, { ouvert, mdp: ouvert ? r.mdp : mdp }, ouvert ? {} : { commun: true }); fenetreReglages();
-      toast(ouvert ? `Le site ${NOM_SITE[s]} est visible par tout le monde.` : `Le site ${NOM_SITE[s]} demande maintenant un mot de passe.`);
-    });
+  // Rendre un site visible par tout le monde se confirme (24.12.2026) : la case se décochait d'un seul appui.
+  porte: (v, el, e) => {
+    const s = el.dataset.k, ouvert = el.type === "checkbox" ? !el.checked : v === "ouvert";
+    if (REGLAGES.sites[s].ouvert === ouvert) return;
+    if (!ouvert) return reglerPorte(s, false, el);
+    e.preventDefault();
+    fenetre({ titre: `Rendre le site ${NOM_SITE[s]} visible par tout le monde\u00a0?`, pied: `<button type="button" class="btn btn-blanc" data-a="porte-non">Annuler</button><button type="button" class="btn btn-rouge" data-a="porte-ok" data-k="${s}">Rendre visible</button>` });
   },
+  // La fenêtre Réglages revient, ses plis restés ouverts.
+  "porte-non": () => fenetreReglages(true),
+  "porte-ok": (v, el) => { fenetreReglages(true); reglerPorte(el.dataset.k, true, el); },
   // Le verrou des fiches d'un site (Greg, 22.11.2026) : un clic ; chaque bien reçoit son mot de passe.
   verrou: (v, el) => {
-    const s = el.dataset.k, actif = v === "verrouillees";
+    const s = el.dataset.k, actif = el.type === "checkbox" ? el.checked : v === "verrouillees";
     if (!!REGLAGES.verrous[s] === actif) return;
-    agir(() => API.verrouSite(s, actif), async () => {
+    agir(() => caseSuit(el, API.verrouSite(s, actif)), async () => {
       REGLAGES.verrous[s] = actif;
       // Les mots de passe créés pour l'occasion : relus pour les fiches.
       const acces = await API.acces().catch(() => null);
@@ -213,7 +222,10 @@ Object.assign(A, {
 
   // Les paramètres d'Alix : la page est là, l'enregistrement chez Alix vient avec le lot 8.
   partie: (v) => { S.partie = +v; fondre(".parametres section"); rendre(); },
-  param: (v, el) => { el.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === v)); enregistrerParametre(el.dataset.k, v); },
+  param: (v, el) => {
+    if (el.type === "checkbox") return enregistrerParametre(el.dataset.k, el.checked ? "oui" : "non", el);
+    el.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === v)); enregistrerParametre(el.dataset.k, v);
+  },
   "liste-retirer": (v, el) => {
     const k = el.dataset.k, x = LISTES[k][+v], nom = typeof x === "string" ? x : x.nom + (x.tel ? ", " + x.tel : "");
     const titre = { gestionnaires: "Retirer cette personne ?", bloques: "Débloquer ce numéro ?", souvenirs: "Effacer ce souvenir ?", rappels: "Annuler ce rappel ?", partenaires: "Retirer ce partenaire ?" }[k];

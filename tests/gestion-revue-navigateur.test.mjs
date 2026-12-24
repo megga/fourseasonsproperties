@@ -94,8 +94,9 @@ async function entrer({ telephone = false, largeur, hauteur } = {}) {
   await pret(page);
   return { page, ctx, erreurs };
 }
-// Les annonces, puis les clients et les partenaires : tout est lu quand le réseau se tait.
-const pret = async (page) => { await page.waitForFunction(() => typeof S !== "undefined" && S.pret); await page.waitForLoadState("networkidle"); };
+// Les annonces, puis les clients et les partenaires (S.carnets). Le silence du réseau ne suffit pas : sur la CI, dessiner
+// les annonces laisse parfois passer une demi-seconde avant la demande des clients (vu le 24.12.2026).
+const pret = async (page) => { await page.waitForFunction(() => typeof S !== "undefined" && S.pret && S.carnets); await page.waitForLoadState("networkidle"); };
 const plat = (t) => t.replace(/œ/gi, "oe").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const texte = (page, sel) => page.evaluate((s) => document.querySelector(s)?.textContent.replace(/\s+/g, " ").trim() ?? null, sel);
 const defiler = async (page, y) => { await page.evaluate((v) => { document.querySelector("#plan").scrollTop = v; }, y); await page.waitForTimeout(80); return page.evaluate(() => document.querySelector("#plan").scrollTop); };

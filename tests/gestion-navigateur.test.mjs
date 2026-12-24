@@ -715,7 +715,8 @@ try {
     cas("les deux fichiers reconnus sont dans « Interne », en vignettes, dans l'ordre de dépôt", in1.tuiles.length === 2 && /plan du bien/i.test(in1.tuiles[0].titre) && /budget travaux/i.test(in1.tuiles[1].titre));
     cas("PDF : badge rouge « PDF » ; Excel : son logo local ; genre et poids lus par les lecteurs d'écran",
       in1.tuiles[0].badge === "PDF" && in1.tuiles[1].logo === "icones/excel.svg" && /, PDF, \d+ Ko$/.test(in1.tuiles[0].label) && /, Excel, \d+ Ko$/.test(in1.tuiles[1].label));
-    cas("le logo Excel se charge", await page.evaluate((sel) => { const i = document.querySelector(`${sel} .tuile-logo`); return !!i && i.complete && i.naturalWidth > 0; }, PANNEAU));
+    // Le logo part avec la vignette : sur la CI, il arrive parfois après elle (vu le 24.12.2026).
+    cas("le logo Excel se charge", await page.waitForFunction((sel) => { const i = document.querySelector(`${sel} .tuile-logo`); return !!i && i.complete && i.naturalWidth > 0; }, PANNEAU, { timeout: 5000 }).then(() => true, () => false));
     cas("la page web refusée garde sa ligne avec la raison du serveur", /pas accepté/.test(in1.envois[0]?.sous || "") && await page.locator(`${PANNEAU} .doc-envoi.refuse [data-a="doc-envoi-effacer"]`).count() === 1);
     await page.click(`${PANNEAU} [data-a="doc-envoi-effacer"]`);
     cas("la ligne refusée s'efface d'un clic", await page.locator(`${PANNEAU} .doc-envoi`).count() === 0);
@@ -1300,7 +1301,7 @@ try {
   await page.click('[data-a="propose-retirer"][data-n="Hameau inconnu"]');
   await page.keyboard.press("Tab");
   await page.fill("#r-prenom", "Jeanne"); await page.fill("#r-nom", "Martin"); await page.fill("#r-max", "9000000");
-  await page.click('[data-k="types"][data-v="villa"]');
+  await page.check('#voile [data-k="types"][data-v="villa"]');
   await page.click('[data-a="recherche-ok"]');
   await page.locator(".cp-crit").waitFor();
   cas("ouvert, le contact a sa page repensée (Julien, 19.12.2026) : lui seul, sa recherche un critère par ligne, Modifier en haut, Supprimer en bas",
@@ -1370,10 +1371,12 @@ try {
   console.log("Brouillons, tri, délai flexible, piscine (09.12.2026)");
   await page.click('[data-a="recherche-form"]');
   await page.fill("#r-nom", "Zurcher"); await page.fill("#r-prenom", "Zoé");
+  await page.check('#voile [data-k="types"][data-v="chalet"]');
   await page.mouse.click(5, 5);
   await page.locator("#voile").waitFor({ state: "hidden" });
   await page.click('[data-a="recherche-form"]');
-  cas("fermée d'un clic à côté, la fiche rouvre avec sa saisie", (await page.inputValue("#r-nom")) === "Zurcher" && (await page.inputValue("#r-prenom")) === "Zoé");
+  cas("fermée d'un clic à côté, la fiche rouvre avec sa saisie", (await page.inputValue("#r-nom")) === "Zurcher" && (await page.inputValue("#r-prenom")) === "Zoé"
+    && await page.evaluate(() => [...document.querySelectorAll('#voile [data-k="types"]:checked')].map((c) => c.dataset.v).join()) === "chalet");
   cas("le brouillon est dans ce navigateur seulement, rien au serveur", await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("fsp-brouillon:")))
     && !(await page.evaluate(() => RECHERCHES.some((r) => r.nom === "Zoé Zurcher"))));
   await page.click('#voile [data-a="annuler-fen"]');
@@ -1829,14 +1832,14 @@ try {
   await page.click('.rail-liens [data-a="reglages"]');
   // Réglages en plis depuis la V2.15.0 : Marbella et Dubaï s'ouvrent d'abord.
   for (const k of ["marbella", "dubai"]) if (await page.locator(`#voile [data-a="r-pli"][data-v="${k}"]`).count()) await page.click(`#voile [data-a="r-pli"][data-v="${k}"]`);
-  await page.click('#voile [data-a="porte"][data-k="marbella"][data-v="ferme"]');
+  await page.check('#voile [data-a="porte"][data-k="marbella"]');
   await toast("demande maintenant un mot de passe");
   cas("le site de Marbella se ferme sous mot de passe", lireR2("acces/mots-de-passe.json"));
   // Le verrou des fiches (Greg, 22.11.2026) : un clic, chaque bien de Dubaï reçoit son mot de passe.
-  await page.click('#voile [data-a="verrou"][data-k="dubai"][data-v="verrouillees"]');
+  await page.check('#voile [data-a="verrou"][data-k="dubai"]');
   await toast("demandent maintenant le mot de passe de chaque bien");
   cas("un clic verrouille les fiches de Dubaï", lireR2("acces/verrou-dubai.json")
-    && await page.getAttribute('#voile [data-a="verrou"][data-k="dubai"][data-v="verrouillees"]', "aria-pressed") === "true"
+    && await page.isChecked('#voile [data-a="verrou"][data-k="dubai"]')
     && await page.evaluate(() => BIENS.filter((b) => b.site === "dubai" && b.statut !== "privee").every((b) => b.cle)));
   await page.click('#voile [data-a="fermer"]');
   await page.click('#nav [data-a="aller"][data-v="parametres"]');
@@ -1978,10 +1981,10 @@ try {
   await page.fill("#p-identifiant", "visiteur");
   await page.click('#voile [data-a="acces-duree"][data-v="24h"]');
   cas("Nouvel accès : la fin calculée s'écrit sous la durée", /^Jusqu’au \d{1,2}(er)?\s\S+\s\d{4} à \d{2} h \d{2}$/.test((await page.textContent("#voile .ac-fin")).trim()));
-  cas("Nouvel accès : les sites cochés portent leur coche, « Générer » et la copie sont dans le champ", await page.evaluate(() => {
-    const b = [...document.querySelectorAll('#voile [data-a="acces-site"]')], c = (x) => getComputedStyle(x.querySelector("svg")).display !== "none";
+  cas("Nouvel accès : une case par site, « Générer » et la copie sont dans le champ", await page.evaluate(() => {
+    const b = [...document.querySelectorAll('#voile [data-a="acces-site"]')];
     const champ = document.querySelector("#p-mdp").getBoundingClientRect(), dans = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return r.left >= champ.left && r.right <= champ.right && r.top >= champ.top && r.bottom <= champ.bottom; };
-    return b.length === 3 && b.every((x) => c(x) === (x.getAttribute("aria-pressed") === "true")) && dans('#voile [data-a="acces-generer"]') && dans('#voile [data-a="acces-copier-mdp"]'); }));
+    return b.length === 3 && b.every((x) => x.type === "checkbox" && x.checked === ACCES.form.sites.includes(x.dataset.v)) && dans('#voile [data-a="acces-generer"]') && dans('#voile [data-a="acces-copier-mdp"]'); }));
   await page.click('#voile [data-a="acces-ok"]');
   await page.waitForSelector("#p-montre");
   await page.click('#voile [data-a="fermer"]');
@@ -2172,10 +2175,11 @@ try {
   await page.click('[data-a="acces-retour"]');
   cas("« ← Accès » ramène à la liste, sur la carte", await page.evaluate(() => !ACCES.ouvert && document.activeElement.closest(".ac-carte")?.textContent.includes("Mélanie Tappin")));
   // Couper le mot de passe commun de Marbella (fermé plus haut) : confirmé d'abord.
-  await page.click('[data-a="acces-commun"][data-k="marbella"][data-v="non"]');
-  cas("« Coupé » demande une confirmation", (await page.textContent("#f-titre")) === "Mot de passe commun de Marbella");
+  await page.click('[data-a="acces-commun"][data-k="marbella"]');
+  cas("décocher Marbella demande une confirmation, la case reste cochée d'ici là", (await page.textContent("#f-titre")) === "Mot de passe commun de Marbella" && await page.isChecked('[data-a="acces-commun"][data-k="marbella"]'));
   await page.click('#voile [data-a="acces-commun-ok"]');
   await toast("n’ouvre plus Marbella");
+  cas("coupé, Marbella est décoché", !(await page.isChecked('[data-a="acces-commun"][data-k="marbella"]')));
   // Le dernier accès permanent d'un site coupé : le refus arrive confirmation fermée.
   await page.hover('.ac-carte:has-text("Maître Rochat")');
   await page.click('.ac-carte:has-text("Maître Rochat") .ac-plus');
@@ -2206,19 +2210,32 @@ try {
     await page.click('.ac-menu [data-k="acces-biens"]');
     await page.waitForSelector("#biens-liste");
   };
-  const presse = (sel) => page.evaluate((x) => [...document.querySelectorAll(x)].map((b) => b.getAttribute("aria-pressed")).join(","), sel);
   const personne = (nom) => page.evaluate((n) => API.personnes().then((r) => r.personnes.find((p) => p.nom === n)), nom);
   await page.evaluate(() => A.aller("acces"));
   await page.waitForSelector(".ac-carte");
   await ouvrirBiens("Mélanie Tappin");
   const tous = await page.evaluate(() => { const p = accesDe(ACCES.biens.id); return BIENS.filter((b) => p.sites.includes(b.site) && !["privee", "archivee"].includes(b.statut)).map((b) => b.slug); });
   const exclus = await page.evaluate(() => BIENS.filter((b) => ["privee", "archivee"].includes(b.statut)).map((b) => b.slug));
-  const montres = await page.evaluate(() => [...new Set([...document.querySelectorAll('#biens-liste [data-a="biens-etat"]')].map((b) => b.dataset.k))]);
+  // Une case par bien, cochée quand il est ouvert (Julien, 24.12.2026) ; les réglages des biens bloqués dans « Bloqués ».
+  const caseDe = (slug) => `#biens-liste [data-a="biens-etat"][data-k="${slug}"]`;
+  const ouvert = (slug) => page.isChecked(caseDe(slug));
+  const montres = () => page.evaluate(() => [...document.querySelectorAll('#biens-liste [data-a="biens-etat"]')].map((c) => c.dataset.k));
+  const comptes = () => page.evaluate(() => [...document.querySelectorAll("#biens-vues button")].map((x) => x.textContent).join("|"));
+  const compte = (bloques) => `Tous|Ouverts ${tous.length - bloques}|Bloqués ${bloques}`;
+  const vueBiens = (v) => page.click(`#biens-vues [data-v="${v}"]`);
+  const caseTout = () => page.evaluate(() => { const c = document.querySelector("#biens-tout"); return c.indeterminate ? "partiel" : c.checked ? "ouvert" : "bloqué"; });
+  const reglage = (r, slug = "") => `#biens-liste [data-a="biens-regle"][data-v="${r}"][data-k="${slug}"]`;
+  const reglages = (slug = "") => page.evaluate((x) => [...document.querySelectorAll(`#biens-liste [data-a="biens-regle"][data-k="${x}"]`)].map((c) => c.closest("label").textContent + (c.checked ? " oui" : "")).join("|"), slug);
+  const deplier = (slug) => page.click(`#biens-liste [data-a="biens-plier"][data-v="${slug}"]`);
+  const sousLigne = (slug) => page.textContent(`#biens-liste .bien-l[data-bien="${slug}"] .sous`);
+  // Après l'enregistrement, la page relit les mots de passe des biens et redessine ses cartes : un clic juste avant se perdrait.
+  const enregistrerBiens = async () => { envois.length = 0; const relus = page.waitForResponse((r) => r.request().method() === "GET" && r.url().endsWith("/api/gestion/acces")); await page.click('#voile [data-a="biens-ok"]'); await toast("Biens enregistrés"); await (await relus).finished(); return envois.find((e) => /^\/personnes\/[0-9a-f]{12}$/.test(e.chemin))?.corps; };
+  const auDepart = await montres();
   cas("Biens : « Biens » ouvre la fenêtre, avec le nom de l'accès", (await page.textContent("#f-titre")) === "Biens" && (await page.textContent("#voile .f-entete-fen p")) === "Mélanie Tappin");
-  cas("Biens : chaque bien des sites de l'accès, sans mandat hors marché ni archivé", montres.length === tous.length && tous.every((x) => montres.includes(x))
-    && exclus.length > 0 && !exclus.some((x) => montres.includes(x)));
-  cas("Biens : tout est ouvert au départ, et la fenêtre le compte", (await page.textContent("#biens-compte")) === `${tous.length} biens ouverts sur ${tous.length}`
-    && !(await presse('#biens-liste [data-v="bloque"]')).includes("true"));
+  cas("Biens : chaque bien des sites de l'accès une seule fois, sans mandat hors marché ni archivé", auDepart.length === tous.length && tous.every((x) => auDepart.includes(x))
+    && exclus.length > 0 && !exclus.some((x) => auDepart.includes(x)));
+  cas("Biens : tout est coché au départ, « Bloqués 0 » ne s'ouvre pas", (await comptes()) === compte(0) && (await caseTout()) === "ouvert"
+    && await page.locator("#biens-liste .case:not(:checked)").count() === 0 && await page.isDisabled('#biens-vues [data-v="bloques"]'));
   // Le bien bloqué avec ses réglages : un bien de Genève dont la photo de carte se charge (même origine que la gestion).
   const cible = await page.evaluate(async (l) => { for (const s of l) { const b = bienDe(s); if (b.site === "geneve" && vignette(b) && (await fetch(vignette(b))).ok) return { slug: s, titre: b.titre, image: nomImage(vignette(b)) }; } return null; }, tous);
   const [second, troisieme] = tous.filter((x) => x !== cible.slug);
@@ -2226,41 +2243,58 @@ try {
   const hauteurFen = () => page.evaluate(() => document.querySelector("#voile .fenetre").getBoundingClientRect().height);
   const fenAvant = await hauteurFen();
   await page.fill("#biens-q", "zzzzzz");
-  cas("Biens : la fenêtre garde sa hauteur pendant une recherche sans résultat", await page.locator("#biens-liste .bien-acces").count() === 0
+  cas("Biens : la fenêtre garde sa hauteur pendant une recherche sans résultat", (await montres()).length === 0 && (await page.textContent("#biens-liste")) === "Aucun bien."
     && Math.abs((await hauteurFen()) - fenAvant) <= 1);
   await page.fill("#biens-q", cible.titre);
-  const recherche = await page.evaluate(() => ({ ecart: document.querySelector("#biens-liste").getBoundingClientRect().top - document.querySelector("#biens-q").getBoundingClientRect().bottom,
-    n: new Set([...document.querySelectorAll('#biens-liste [data-a="biens-etat"]')].map((b) => b.dataset.k)).size }));
-  cas("Biens : la recherche trouve le bien, 16 px au moins sous le champ", recherche.n >= 1 && recherche.n < tous.length && recherche.ecart >= 16
-    && await page.locator(`#biens-liste [data-k="${cible.slug}"]`).count() > 0);
-  await page.fill("#biens-q", "");
-  const k = (v, a = "biens-bascule") => `#biens-liste [data-a="${a}"][data-k="${cible.slug}"][data-v="${v}"]`;
-  await page.click(`#biens-liste [data-a="biens-etat"][data-k="${cible.slug}"][data-v="bloque"]`);
-  cas("Bloqué : carte avec cadenas, photo nette, texte visible, mot de passe du bien accepté", (await presse(k("cadenas", "biens-carte"))) === "true"
-    && (await presse(k("flou"))) === "false" && (await presse(k("texte"))) === "false" && (await presse(k("mdp"))) === "true");
-  cas("Bloqué : les quatre réglages s'appellent comme prévu", (await page.evaluate((x) => [...document.querySelectorAll(`#biens-liste .bien-acces-reglages [data-k="${x}"]`)].map((b) => b.textContent).join("|"), cible.slug))
-    === "Carte avec cadenas|Carte masquée|Photo floutée|Texte caché|Mot de passe du bien");
-  await page.click(k("flou")); await page.click(k("texte")); await page.click(k("mdp"));
-  await page.click(k("masquee", "biens-carte"));
-  cas("Carte masquée : plus d'autre réglage", await page.locator(`#biens-liste [data-a="biens-bascule"][data-k="${cible.slug}"]`).count() === 0);
-  await page.click(k("cadenas", "biens-carte"));
-  cas("de retour au cadenas, la photo floutée et le texte caché sont gardés", (await presse(k("flou"))) === "true" && (await presse(k("texte"))) === "true" && (await presse(k("mdp"))) === "false");
-  await page.click(`#biens-liste [data-a="biens-etat"][data-k="${second}"][data-v="bloque"]`);
-  await page.click(`#biens-liste [data-a="biens-etat"][data-k="${troisieme}"][data-v="bloque"]`);
-  await page.click(`#biens-liste [data-a="biens-carte"][data-k="${troisieme}"][data-v="masquee"]`);
-  cas("trois biens bloqués : le compte suit", (await page.textContent("#biens-compte")) === `${tous.length - 3} biens ouverts sur ${tous.length}`);
-  envois.length = 0;
-  await page.click('#voile [data-a="biens-ok"]');
-  await toast("Biens enregistrés");
+  const ecartQ = await page.evaluate(() => document.querySelector("#biens-liste").getBoundingClientRect().top - document.querySelector("#biens-q").getBoundingClientRect().bottom);
+  const trouves = await montres();
+  cas("Biens : la recherche trouve le bien, 16 px au moins sous le champ", trouves.length >= 1 && trouves.length < tous.length && ecartQ >= 16 && trouves.includes(cible.slug), `${trouves.length}, ${ecartQ}`);
+  await page.fill("#biens-q", "geneve " + cible.titre.split(" ").reverse().join(" "));
+  cas("Biens : les mots se cherchent dans n'importe quel ordre, avec le site", (await montres()).includes(cible.slug) && (await montres()).length < tous.length);
+  // Pendant une recherche, la case du haut n'agit que sur les biens trouvés.
+  await page.fill("#biens-q", "marbella");
+  const duSite = await montres();
+  cas("recherche : la case du haut dit combien de biens elle règle", (await page.textContent(".biens-tout")) === `Ouvrir ces ${duSite.length} biens` && duSite.length > 1 && duSite.length < tous.length);
+  await page.click("#biens-tout");
+  cas("…décochée, elle ne bloque que ceux-là", (await comptes()) === `Tous|Ouverts 0|Bloqués ${duSite.length}` && (await page.fill("#biens-q", ""), await comptes()) === compte(duSite.length));
+  await page.fill("#biens-q", "marbella"); await page.click("#biens-tout"); await page.fill("#biens-q", "");
+  cas("…recochée, elle les rouvre", (await comptes()) === compte(0) && (await caseTout()) === "ouvert");
+  await page.click(caseDe(cible.slug));
+  cas("décocher un bien le bloque : les comptes suivent, « Tout ouvrir » passe en partiel", !(await ouvert(cible.slug)) && (await comptes()) === compte(1) && (await caseTout()) === "partiel");
+  await vueBiens("bloques");
+  cas("« Bloqués » : le seul bien bloqué, sous les quatre réglages communs, et le mot de passe du bien accepté", JSON.stringify(await montres()) === JSON.stringify([cible.slug])
+    && (await reglages()) === "Carte masquée|Photo floutée|Texte caché|Mot de passe du bien oui" && !(await sousLigne(cible.slug)).includes("Carte"), await reglages());
+  await vueBiens("tous");
+  await page.click(caseDe(second)); await page.click(caseDe(troisieme));
+  cas("trois biens bloqués : les comptes suivent", (await comptes()) === compte(3));
+  await vueBiens("bloques");
+  await deplier(cible.slug);
+  await page.click(reglage("flou", cible.slug)); await page.click(reglage("texte", cible.slug)); await page.click(reglage("mdp", cible.slug));
+  cas("un bien réglé à part : ses cases changent, les réglages communs restent", (await reglages(cible.slug)) === "Carte masquée|Photo floutée oui|Texte caché oui|Mot de passe du bien"
+    && (await reglages()) === "Carte masquée|Photo floutée|Texte caché|Mot de passe du bien oui");
+  await page.click(reglage("masquee", cible.slug));
+  cas("Carte masquée : plus d'autre réglage", (await reglages(cible.slug)) === "Carte masquée oui");
+  await page.click(reglage("masquee", cible.slug));
+  cas("de retour au cadenas, la photo floutée et le texte caché sont gardés", (await reglages(cible.slug)) === "Carte masquée|Photo floutée oui|Texte caché oui|Mot de passe du bien");
+  await deplier(troisieme);
+  await page.click(reglage("masquee", troisieme));
+  cas("replié, un bien réglé à part dit ses réglages, les autres leur lieu", (await sousLigne(cible.slug)) === "Photo floutée, texte caché" && !/floutée|masquée|cadenas/i.test(await sousLigne(second)));
+  await page.click(caseDe(cible.slug));
+  cas("un bien coché dans « Bloqués » reste à sa place", (await ouvert(cible.slug)) && (await comptes()) === compte(2) && (await montres()).length === 3);
+  await page.click(caseDe(cible.slug));
+  await capture("biens-bloques");
+  cas("rebloqué, il retrouve ses réglages", (await sousLigne(cible.slug)) === "Photo floutée, texte caché" && (await comptes()) === compte(3));
+  const corps = await enregistrerBiens();
   const iFlous = envois.findIndex((e) => e.chemin === "/personnes/flous"), iBiens = envois.findIndex((e) => /^\/personnes\/[0-9a-f]{12}$/.test(e.chemin));
   const flou = iFlous >= 0 ? envois[iFlous].corps.flous : {};
   cas("la vignette floue de la carte part avant la liste : 16 px de large, en JPEG", iFlous >= 0 && iFlous < iBiens && Object.keys(flou).join() === cible.image
     && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{1,4000}$/.test(flou[cible.image])
     && await page.evaluate((d) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i.naturalWidth === 16); i.onerror = () => ok(false); i.src = d; }), flou[cible.image]));
-  cas("la liste envoyée : les autres biens ouverts, les trois biens avec leurs réglages", iBiens >= 0 && JSON.stringify(envois[iBiens].corps) === JSON.stringify({ biens: { autres: "ouvert", liste: {
-    [cible.slug]: { carte: "cadenas", flou: true, texte: false, mdp: false }, [second]: BLOQUE, [troisieme]: { carte: "masquee", flou: false, texte: true, mdp: true } } } }));
+  const REGLE_CIBLE = { carte: "cadenas", flou: true, texte: false, mdp: false }, MASQUEE = { ...BLOQUE, carte: "masquee" };
+  const memes = (x, y) => { const tri = (o) => o && typeof o === "object" ? Object.fromEntries(Object.entries(o).sort().map(([k, v]) => [k, tri(v)])) : o; return JSON.stringify(tri(x)) === JSON.stringify(tri(y)); };
+  cas("la liste envoyée : les autres biens ouverts, les trois biens avec leurs réglages", memes(corps, { biens: { autres: "ouvert", liste: { [cible.slug]: REGLE_CIBLE, [second]: BLOQUE, [troisieme]: MASQUEE } }, biensAvant: null }), JSON.stringify(corps));
   const lue = await personne("Mélanie Tappin");
-  cas("le serveur garde la liste de l'accès", JSON.stringify(lue.biens?.liste?.[cible.slug]) === JSON.stringify({ carte: "cadenas", flou: true, texte: false, mdp: false }) && lue.biens.autres === "ouvert");
+  cas("le serveur garde la liste de l'accès", memes(lue.biens?.liste?.[cible.slug], REGLE_CIBLE) && lue.biens.autres === "ouvert");
   cas("la vignette floue est rangée pour les sites", lireR2("acces/flous.json"));
   await page.click('.ac-carte:has-text("Mélanie Tappin") .ac-ouvrir');
   cas("la personne dit combien de biens lui sont ouverts, et la règle de chacun", (await page.textContent(".ac-p")).includes(`${tous.length - 3} biens ouverts sur ${tous.length}`)
@@ -2276,31 +2310,139 @@ try {
   await page.evaluate(() => A.aller("acces"));
   await page.waitForSelector(".ac-carte");
   await ouvrirBiens("Mélanie Tappin");
-  cas("rouverte, la fenêtre reprend les réglages enregistrés", (await presse(k("flou"))) === "true" && (await presse(k("texte"))) === "true" && (await presse(k("mdp"))) === "false"
-    && (await presse(`#biens-liste [data-a="biens-carte"][data-k="${troisieme}"]`)) === "false,true" && (await presse(`#biens-liste [data-a="biens-bascule"][data-k="${second}"]`)) === "false,false,true");
-  await page.click('#voile [data-a="biens-tout"][data-v="bloquer"]');
-  cas("« Tout bloquer » : aucun bien ouvert", (await page.textContent("#biens-compte")) === `Aucun bien ouvert sur ${tous.length}` && !(await presse('#biens-liste [data-v="ouvert"]')).includes("true"));
-  envois.length = 0;
-  await page.click('#voile [data-a="biens-ok"]');
-  await toast("Biens enregistrés");
-  cas("« Tout bloquer » envoie le blocage pour tous, sans liste", JSON.stringify(envois.find((e) => /^\/personnes\/[0-9a-f]{12}$/.test(e.chemin))?.corps) === JSON.stringify({ biens: { autres: BLOQUE, liste: {} } }));
+  cas("rouverte, la fenêtre reprend les biens bloqués", (await comptes()) === compte(3) && !(await ouvert(cible.slug)) && !(await ouvert(second)) && (await caseTout()) === "partiel");
+  await vueBiens("bloques");
+  cas("…et leurs réglages", (await sousLigne(cible.slug)) === "Photo floutée, texte caché" && (await sousLigne(troisieme)) === "Carte masquée" && (await reglages()) === "Carte masquée|Photo floutée|Texte caché|Mot de passe du bien oui");
+  await vueBiens("tous");
+  // La case du haut : partielle, puis tout ouvert, puis tout bloqué, puis les choix d'avant.
+  await page.click("#biens-tout");
+  const toutOuvert = [await caseTout(), await comptes()];
+  await page.click("#biens-tout");
+  const toutBloque = [await caseTout(), await comptes()];
+  await page.click("#biens-tout");
+  cas("« Tout ouvrir » : tout ouvert, puis tout bloqué, puis les choix d'avant", JSON.stringify([toutOuvert, toutBloque, [await caseTout(), await comptes(), await ouvert(second)]])
+    === JSON.stringify([["ouvert", compte(0)], ["bloqué", compte(tous.length)], ["partiel", compte(3), false]]));
+  await page.click("#biens-tout"); await page.click("#biens-tout");
+  const bloqueTout = { autres: BLOQUE, liste: { [cible.slug]: REGLE_CIBLE, [troisieme]: MASQUEE } };
+  cas("tout bloqué : le blocage part pour tous, les biens réglés à part gardent leurs réglages", memes(await enregistrerBiens(), { biens: bloqueTout, biensAvant: lue.biens }));
+  // Un réglage commun change tous les biens bloqués, sauf ceux qui sont réglés à part.
   await ouvrirBiens("Mélanie Tappin");
-  await page.click('#voile [data-a="biens-tout"][data-v="ouvrir"]');
-  cas("« Tout ouvrir » : tout est ouvert", (await page.textContent("#biens-compte")) === `${tous.length} biens ouverts sur ${tous.length}`);
-  envois.length = 0;
+  await vueBiens("bloques");
+  await page.click(reglage("flou"));
+  cas("un réglage commun suit pour chaque bien, le bien masqué reste masqué", (await sousLigne(troisieme)) === "Carte masquée" && await page.locator("#biens-liste .bien-photo.flou").count() === tous.length - 1);
+  await page.click(reglage("flou"));
+  await vueBiens("tous");
+  await page.click("#biens-tout");
+  cas("« Tout ouvrir » : tout est ouvert", (await comptes()) === compte(0) && (await caseTout()) === "ouvert");
+  // Un bien archivé plus tôt dans cette suite n'est pas dans la fenêtre : il garde le blocage qu'il tenait des autres.
+  const archives = await page.evaluate(() => { const p = accesDe(ACCES.biens.id); return BIENS.filter((b) => p.sites.includes(b.site) && b.statut === "archivee").map((b) => b.slug); });
+  const resteBloque = archives.length ? { autres: "ouvert", liste: Object.fromEntries(archives.map((x) => [x, BLOQUE])) } : null;
+  cas("« Tout ouvrir » après un blocage général : seul un bien archivé reste bloqué", memes(await enregistrerBiens(), { biens: resteBloque, biensAvant: bloqueTout }));
+  // Sans bien archivé bloqué, « Tout ouvrir » rend l'accès à tous les biens : plus aucune liste.
+  const unSeul = { autres: "ouvert", liste: { [cible.slug]: BLOQUE } };
+  await page.evaluate(async ([n, biens]) => { const p = (await API.personnes()).personnes.find((q) => q.nom === n); remplacerAcces((await API.biensPersonne(p.id, p.biens, biens)).personne); rendre(); }, ["Mélanie Tappin", unSeul]);
+  await ouvrirBiens("Mélanie Tappin");
+  await page.click("#biens-tout");
+  const ouvertTout = await enregistrerBiens();
+  await page.click('.ac-carte:has-text("Mélanie Tappin") .ac-ouvrir');
+  cas("« Tout ouvrir » envoie biens: null, et la personne ne parle plus de biens", memes(ouvertTout, { biens: null, biensAvant: unSeul })
+    && (await personne("Mélanie Tappin")).biens === null && await page.locator(".ac-p .ac-bien").count() === 0);
+  await page.click('[data-a="acces-retour"]');
+  // Un bien bloqué ailleurs (un autre appareil, Alix) pendant que la fenêtre est ouverte (24.12.2026) : l'enregistrement
+  // le rouvrait. La liste périmée est refusée, la fenêtre reprend le blocage et garde ce qui vient d'être choisi.
+  const reglerAilleurs = (nom, slug, regle) => page.evaluate(async ([n, x, r]) => {
+    const p = (await API.personnes()).personnes.find((q) => q.nom === n);
+    const rep = await fetch(`/api/gestion/personnes/${p.id}/biens/${x}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ regle: r, regleAvant: regleDe(p.biens, x) }) });
+    if (!rep.ok) throw new Error("réglage ailleurs : " + rep.status);
+  }, [nom, slug, regle]);
+  const bloquerAilleurs = (slug) => reglerAilleurs("Mélanie Tappin", slug, BLOQUE);
+  const listeServeur = async () => Object.keys((await personne("Mélanie Tappin")).biens?.liste || {}).sort().join();
+  const changes = async () => { await page.locator("#manque", { hasText: "Les biens ont changé entre-temps." }).waitFor({ timeout: 8000 }); await calme(); return page.textContent("#manque"); };
+  // Les biens sous « Changés ailleurs », en tête de la liste.
+  const ailleurs = () => page.evaluate(() => { const t = [...document.querySelectorAll("#biens-liste .biens-site")], i = t.findIndex((x) => x.textContent === "Changés ailleurs"), l = []; if (i !== 0) return "";
+    for (let e = t[0].nextElementSibling; e && e.matches(".bien-l"); e = e.nextElementSibling) l.push(e.dataset.bien); return l.join(); });
+  await page.click('.ac-carte:has-text("Mélanie Tappin") .ac-ouvrir');
+  await page.click('.ac-p [data-a="acces-biens"]');
+  await page.waitForSelector("#biens-liste");
+  await bloquerAilleurs(second);
+  await page.click(caseDe(troisieme));
+  await page.fill("#biens-q", cible.titre);
+  await page.click('#voile [data-a="biens-ok"]');
+  cas("Biens changés ailleurs : la fenêtre le dit, dans la fenêtre, et reste ouverte", (await changes()) === "Les biens ont changé entre-temps.\nVérifiez, puis enregistrez."
+    && (await page.textContent("#f-titre")) === "Biens" && await page.evaluate(() => document.querySelector("#toast").hidden));
+  await capture("biens-changes-ailleurs");
+  cas("…le bien bloqué ailleurs passe en tête, décoché ; celui qu'on vient de décocher l'est toujours", (await ailleurs()) === second && !(await ouvert(second)) && !(await ouvert(troisieme))
+    && (await comptes()) === compte(2) && (await page.inputValue("#biens-q")) === "" && (await montres()).length === tous.length, await ailleurs());
+  cas("…rien n'est écrit : le serveur garde le blocage", (await listeServeur()) === second);
   await page.click('#voile [data-a="biens-ok"]');
   await toast("Biens enregistrés");
-  await page.click('.ac-carte:has-text("Mélanie Tappin") .ac-ouvrir');
-  cas("« Tout ouvrir » envoie biens: null, et la personne ne parle plus de biens", JSON.stringify(envois.find((e) => /^\/personnes\/[0-9a-f]{12}$/.test(e.chemin))?.corps) === JSON.stringify({ biens: null })
-    && (await personne("Mélanie Tappin")).biens === null && await page.locator(".ac-p .ac-bien").count() === 0);
+  cas("Enregistrer de nouveau écrit les deux blocages", (await listeServeur()) === [second, troisieme].sort().join());
+  // « Tout ouvrir » ne lève pas un blocage que la fenêtre n'a pas encore montré.
+  await page.click('.ac-p [data-a="acces-biens"]');
+  await page.waitForSelector("#biens-liste");
+  await bloquerAilleurs(cible.slug);
+  await page.click("#biens-tout");
+  await page.click('#voile [data-a="biens-ok"]');
+  await changes();
+  cas("« Tout ouvrir » sur une liste périmée : le bien bloqué ailleurs reste bloqué, les autres s'ouvrent", !(await ouvert(cible.slug)) && (await ailleurs()) === cible.slug && (await comptes()) === compte(1));
+  await page.click('#voile [data-a="annuler-fen"]');
+  cas("Annuler : la page de la personne montre les biens du serveur", (await listeServeur()) === [cible.slug, second, troisieme].sort().join()
+    && (await page.textContent(".ac-p")).includes(`${tous.length - 3} biens ouverts sur ${tous.length}`));
+  // Deux Entrée d'affilée sur Enregistrer : la seconde renvoyait la liste périmée avec les biens relus, et le serveur l'acceptait.
+  await page.click('.ac-p [data-a="acces-biens"]');
+  await page.waitForSelector("#biens-liste");
+  const quatrieme = tous.find((x) => ![cible.slug, second, troisieme].includes(x));
+  await bloquerAilleurs(quatrieme);
+  await page.click(caseDe(second));
+  const lent = async (route) => { if (route.request().method() === "PUT") await new Promise((r) => setTimeout(r, 400)); return route.continue(); };
+  await page.route(/\/api\/gestion\/personnes\/[0-9a-f]{12}$/, lent);
+  envois.length = 0;
+  await page.focus('#voile [data-a="biens-ok"]');
+  await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
+  await changes();
+  await page.unroute(/\/api\/gestion\/personnes\/[0-9a-f]{12}$/, lent);
+  cas("deux Entrée sur Enregistrer : un seul envoi, le bien bloqué ailleurs le reste", envois.filter((e) => /^\/personnes\/[0-9a-f]{12}$/.test(e.chemin)).length === 1
+    && (await listeServeur()) === [cible.slug, second, troisieme, quatrieme].sort().join() && (await page.textContent("#f-titre")) === "Biens", await listeServeur());
+  // Au clavier : Espace coche, et le focus reste sur la case après le dessin de la liste.
+  await page.focus("#biens-tout");
+  await page.keyboard.press("Space");
+  const focusTout = await page.evaluate(() => document.activeElement.id);
+  await page.focus(caseDe(second)); await page.keyboard.press("Space");
+  cas("au clavier, Espace règle la case et le focus y reste", focusTout === "biens-tout" && !(await ouvert(second)) && await page.evaluate((x) => document.activeElement.dataset.k === x, second));
+  await page.evaluate(() => { fermer(); });
+  const reposes = await page.evaluate((B) => {
+    const M = { ...B, carte: "masquee" }, un = (r) => ({ autres: "ouvert", liste: { a: r } }), tous = { autres: B, liste: {} };
+    // geste : ce qu'on fait dans la fenêtre ouverte sur « avant », qui montre a, b et c ; relus : ce que le serveur rend ensuite.
+    const etat = (avant) => ({ avant, autres: avant?.autres ?? "ouvert", liste: { ...avant?.liste }, commun: B, propres: {} });
+    const net = ({ autres, liste }) => ({ autres, liste });
+    const poser = (avant, relus, geste) => { const e = etat(avant); geste(e); reposerBiens(e, relus); return net(e); };
+    const tout = (v) => (e) => reglerTout(e, v, ["a", "b", "c"], ["archive"]), bien = (k, r) => (e) => poserRegle(e, k, r);
+    const seul = (avant, geste) => { const e = etat(avant); geste(e); return net(e); };
+    return [
+      ["tout bloqué ailleurs : le reste suit, le bien réglé ici garde son réglage", poser(null, tous, bien("c", M)), { autres: B, liste: { c: M } }],
+      ["un bien bloqué autrement ailleurs et rouvert ici reste bloqué", poser(un(B), { autres: "ouvert", liste: { a: M, b: B } }, bien("a", "ouvert")), { autres: "ouvert", liste: { a: M, b: B } }],
+      ["un bien rouvert ailleurs et durci ici garde le blocage", poser(un(B), null, bien("a", M)), un(M)],
+      ["un bien rouvert ailleurs reste ouvert si on n'y a pas touché", poser(un(B), null, bien("c", B)), { autres: "ouvert", liste: { c: B } }],
+      ["tout bloquer ne ramène pas une carte masquée ailleurs", poser(null, un(M), tout(false)), { autres: B, liste: { a: M } }],
+      ["tout bloquer tient quand tout a été ouvert ailleurs", poser({ autres: B, liste: { c: "ouvert" } }, null, tout(false)), tous],
+      ["« Tout ouvrir » ne lève pas le blocage d'un bien que la fenêtre ne connaît pas", poser(tous, { autres: B, liste: { inconnu: M } }, tout(true)), { autres: "ouvert", liste: { archive: B, inconnu: M } }],
+      ["« Tout ouvrir » garde le blocage d'un bien archivé, que la fenêtre ne montre pas", seul({ autres: "ouvert", liste: { a: B, archive: M } }, tout(true)), { autres: "ouvert", liste: { archive: M } }],
+      ["« Tout ouvrir » garde aussi le blocage d'un bien archivé qui suivait les autres", seul(tous, tout(true)), { autres: "ouvert", liste: { archive: B } }],
+      ["tout bloqué puis rouvert, un bien archivé qui était ouvert le reste", seul(null, (e) => { tout(false)(e); tout(true)(e); }), { autres: "ouvert", liste: {} }],
+      ["tout bloquer n'ouvre pas un bien archivé", seul({ autres: "ouvert", liste: { archive: M } }, tout(false)), { autres: B, liste: { archive: M } }],
+      ["les réglages communs sont ceux du plus grand nombre de biens bloqués", communDe({ autres: "ouvert", liste: { a: M, b: M, c: B } }, ["a", "b", "c"]), M],
+      ["à égalité, le blocage habituel", communDe({ autres: "ouvert", liste: { a: M, b: B } }, ["a", "b", "c"]), B],
+    ].map(([nom, vu, voulu]) => [nom, JSON.stringify(vu), JSON.stringify(voulu)]);
+  }, BLOQUE);
+  for (const [nom, vu, voulu] of reposes) cas(nom, vu === voulu, vu);
   await page.click('[data-a="acces-retour"]');
   // Pour la question : Mélanie bloque tout, Visiteur bloque un seul bien (ses autres restent ouverts).
   await ouvrirBiens("Mélanie Tappin");
-  await page.click('#voile [data-a="biens-tout"][data-v="bloquer"]');
-  await page.click('#voile [data-a="biens-ok"]'); await toast("Biens enregistrés");
+  await page.click("#biens-tout"); await page.click("#biens-tout");
+  await enregistrerBiens();
   await ouvrirBiens("Visiteur");
-  await page.click(`#biens-liste [data-a="biens-etat"][data-k="${second}"][data-v="bloque"]`);
-  await page.click('#voile [data-a="biens-ok"]'); await toast("Biens enregistrés");
+  await page.click(caseDe(second));
+  await enregistrerBiens();
   const creerBien = async (titre) => {
     await page.evaluate(() => { A["aller-site"]("geneve"); });
     await page.click('.filtres [data-a="creer"]');
@@ -2323,17 +2465,94 @@ try {
   const neuf = await creerBien("Villa des accès");
   await page.waitForSelector('#voile [data-a="nouveau-ok"]');
   cas("la question vient une fois le message « Annonce créée » fermé : il ne couvre pas ses boutons", await page.evaluate(() => document.querySelector("#toast").hidden));
-  const question = await page.evaluate(() => [...document.querySelectorAll("#voile .bien-acces")].map((l) => [l.querySelector(".bien-acces-titre").textContent, l.querySelector('[aria-pressed="true"]').textContent]));
+  const question = await page.evaluate(() => [...document.querySelectorAll("#voile .biens-liste label")].map((l) => [l.textContent, l.querySelector("input").checked]));
   cas("à la création, la question vient pour chaque accès qui a une liste", (await page.textContent("#f-titre")) === "Accès à ce bien" && question.length === 2
-    && JSON.stringify(question.sort()) === JSON.stringify([["Mélanie Tappin", "Bloqué"], ["Visiteur", "Ouvert"]]));
+    && JSON.stringify(question.sort()) === JSON.stringify([["Mélanie Tappin", false], ["Visiteur", true]]));
   cas("…avec « Plus tard » et « Enregistrer »", (await page.textContent('#voile [data-a="annuler-fen"]')) === "Plus tard" && await page.locator('#voile [data-a="nouveau-ok"]').count() === 1);
-  await page.click('#voile .bien-acces:has-text("Mélanie Tappin") [data-a="nouveau-choix"][data-v="ouvert"]');
+  await page.check('#voile label:has-text("Mélanie Tappin") input');
   envois.length = 0;
   await page.click('#voile [data-a="nouveau-ok"]');
   await toast("Accès enregistrés");
   const parBien = envois.filter((e) => e.chemin.endsWith("/biens/" + neuf));
-  cas("Enregistrer envoie la règle du nouveau bien pour chacun", parBien.length === 2 && parBien.every((e) => e.corps.regle === "ouvert"));
+  cas("Enregistrer n'envoie que le choix changé, avec la règle lue", JSON.stringify(parBien.map((e) => e.corps)) === JSON.stringify([{ regle: "ouvert", regleAvant: BLOQUE }]), JSON.stringify(parBien.map((e) => e.corps)));
   cas("le serveur l'ouvre à Mélanie, qui garde le reste bloqué", await page.evaluate((x) => API.personnes().then((r) => { const p = r.personnes.find((q) => q.nom === "Mélanie Tappin"); return p.biens.liste[x] === "ouvert" && p.biens.autres.carte === "cadenas"; }), neuf));
+  // La question restée ouverte pendant qu'un autre appareil ou Alix règle ce bien (24.12.2026) : enregistrer sans toucher
+  // au choix d'une personne le rouvrait, ou ramenait sa carte masquée au cadenas.
+  const poserQuestion = async () => { await page.evaluate((x) => { questionNouveauBien(bienDe(x)); }, neuf); await page.waitForSelector('#voile [data-a="nouveau-ok"]'); envois.length = 0; };
+  const choisir = (nom, ouvert) => page.setChecked(`#voile label:has-text("${nom}") input`, ouvert);
+  const choisi = (nom) => page.isChecked(`#voile label:has-text("${nom}") input`);
+  const enPlace = async (nom) => JSON.stringify((await personne(nom)).biens.liste[neuf]);
+  const reglesParties = () => envois.filter((e) => e.chemin.endsWith("/biens/" + neuf)).length;
+  await calme();
+  await poserQuestion();
+  await reglerAilleurs("Visiteur", neuf, MASQUEE);
+  envois.length = 0;
+  await choisir("Mélanie Tappin", false);
+  await page.click('#voile [data-a="nouveau-ok"]');
+  await toast("Les biens ont changé entre-temps. Vérifiez, puis enregistrez."); await calme();
+  cas("un bien bloqué ailleurs, question ouverte : elle le dit et le montre bloqué, sans rien envoyer", reglesParties() === 0
+    && !(await choisi("Visiteur")) && !(await choisi("Mélanie Tappin")));
+  await page.click('#voile [data-a="nouveau-ok"]');
+  await toast("Accès enregistrés"); await calme();
+  cas("…enregistrer de nouveau le laisse bloqué et n'envoie que le choix changé", (await enPlace("Visiteur")) === JSON.stringify(MASQUEE) && reglesParties() === 1, await enPlace("Visiteur"));
+  // Une règle changée sans que le choix affiché change (cadenas, puis carte masquée) n'arrête pas l'enregistrement.
+  await poserQuestion();
+  await reglerAilleurs("Visiteur", neuf, BLOQUE);
+  await page.click('#voile [data-a="nouveau-ok"]');
+  await toast("Accès enregistrés"); await calme();
+  cas("bloqué autrement ailleurs : l'écran ne change pas, la question se ferme et garde ce blocage", (await enPlace("Visiteur")) === JSON.stringify(BLOQUE) && await page.evaluate(() => document.querySelector("#voile").hidden));
+  await reglerAilleurs("Visiteur", neuf, MASQUEE);
+  await poserQuestion();
+  await page.click('#voile [data-a="nouveau-ok"]');
+  await page.waitForSelector("#voile", { state: "hidden" }); await calme();
+  cas("enregistrer sans rien toucher n'envoie rien : la carte masquée le reste", (await enPlace("Visiteur")) === JSON.stringify(MASQUEE) && reglesParties() === 0, await enPlace("Visiteur"));
+  // Un blocage laissé tel quel a besoin de sa vignette floue : sans elle, la carte n'a plus d'image sur le site.
+  const illustre = await page.evaluate(() => { FLOUS.clear(); return BIENS.find((b) => b.site === "geneve" && !["privee", "archivee"].includes(b.statut) && NOM_IMAGE.test(nomImage(vignette(b)))).slug; });
+  await reglerAilleurs("Mélanie Tappin", illustre, { ...BLOQUE, flou: true });
+  await page.evaluate((x) => { questionNouveauBien(bienDe(x)); }, illustre); await page.waitForSelector('#voile [data-a="nouveau-ok"]'); envois.length = 0;
+  await page.click('#voile [data-a="nouveau-ok"]');
+  await toast("Accès enregistrés"); await calme();
+  cas("« Bloqué » avec photo floutée, laissé tel quel : la vignette floue part, pas la règle", envois.some((e) => e.chemin === "/personnes/flous") && !envois.some((e) => e.chemin.endsWith("/biens/" + illustre)), JSON.stringify(envois.map((e) => e.chemin)));
+  // Au clavier, un choix fait pendant l'envoi ne partirait pas : il ne s'affiche pas non plus.
+  await poserQuestion();
+  const pendant = await page.evaluate(() => {
+    const autre = document.querySelector('#voile [data-a="nouveau-choix"]:not(:checked)');
+    document.querySelector('#voile [data-a="nouveau-ok"]').click(); autre.click();
+    return autre.checked;
+  });
+  await toast("Accès enregistrés"); await calme();
+  cas("un choix fait pendant l'envoi est refusé à l'écran", pendant === false && reglesParties() === 0, String(pendant));
+  // Réglé des deux côtés : refusé, la question reste ouverte et montre le blocage en place. Deux Entrée d'affilée n'y passent pas outre.
+  await poserQuestion();
+  await reglerAilleurs("Visiteur", neuf, BLOQUE);
+  await choisir("Mélanie Tappin", true); await choisir("Visiteur", true);
+  await page.focus('#voile [data-a="nouveau-ok"]');
+  await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
+  const refusee = await toast("Les biens ont changé entre-temps. Vérifiez, puis enregistrez.").catch(() => false);
+  await calme();
+  cas("un bien réglé ailleurs et ici : la question le dit, reste ouverte et le montre bloqué", refusee && !(await page.evaluate(() => document.querySelector("#voile").hidden))
+    && (await page.textContent("#f-titre")) === "Accès à ce bien" && !(await choisi("Visiteur")) && await choisi("Mélanie Tappin"));
+  cas("…le serveur garde le blocage", (await enPlace("Visiteur")) === JSON.stringify(BLOQUE), await enPlace("Visiteur"));
+  // Réglé ailleurs pendant l'envoi même, après la relecture : le serveur refuse, la question le montre.
+  if (refusee) {
+    await choisir("Visiteur", true);
+    let reste = 1;
+    const doubler = async (route) => {
+      if (route.request().method() !== "PUT" || !reste--) return route.fallback();
+      const rep = await route.fetch({ postData: JSON.stringify({ regle: MASQUEE, regleAvant: BLOQUE }) });
+      return rep.ok() ? route.continue() : route.abort();
+    };
+    const visiteur = (await personne("Visiteur")).id;
+    await page.route(`**/api/gestion/personnes/${visiteur}/biens/${neuf}`, doubler);
+    await page.click('#voile [data-a="nouveau-ok"]');
+    await toast("Les biens ont changé entre-temps. Vérifiez, puis enregistrez."); await calme();
+    await page.unroute(`**/api/gestion/personnes/${visiteur}/biens/${neuf}`, doubler);
+    cas("réglé ailleurs pendant l'envoi : refusé, la question reste ouverte et le montre bloqué", (await enPlace("Visiteur")) === JSON.stringify(MASQUEE) && !(await choisi("Visiteur")), await enPlace("Visiteur"));
+    await choisir("Visiteur", true);
+    await page.click('#voile [data-a="nouveau-ok"]');
+    await toast("Accès enregistrés"); await calme();
+  }
+  cas("choisi de nouveau, il s'ouvre, et l'autre choix est gardé", (await enPlace("Visiteur")) === '"ouvert"' && (await enPlace("Mélanie Tappin")) === '"ouvert"');
   const plusTard = await creerBien("Villa remise à plus tard");
   await page.waitForSelector('#voile [data-a="nouveau-ok"]');
   envois.length = 0;
@@ -2341,7 +2560,7 @@ try {
   cas("« Plus tard » ferme sans rien envoyer : le bien suit les autres", await page.evaluate(() => document.querySelector("#voile").hidden) && !envois.length
     && await page.evaluate((x) => API.personnes().then((r) => r.personnes.every((p) => !p.biens || !(x in p.biens.liste))), plusTard));
   // Les accès retrouvent leurs biens ouverts : la suite du parcours n'en dépend pas.
-  for (const nom of ["Mélanie Tappin", "Visiteur"]) await page.evaluate((n) => API.personnes().then((r) => API.biensPersonne(r.personnes.find((p) => p.nom === n).id, null)), nom);
+  for (const nom of ["Mélanie Tappin", "Visiteur"]) await page.evaluate((n) => API.personnes().then((r) => { const p = r.personnes.find((q) => q.nom === n); return API.biensPersonne(p.id, p.biens, null); }), nom);
   await page.evaluate(() => API.acces().then(lireAccesBiens));
 
   // L'espace Notes (étape 1 du plan Notes, Alix et WhatsApp, 14.12.2026) : la toile du bureau, contre le vrai serveur

@@ -6,6 +6,33 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.23.0",
+    date: "24 décembre 2026",
+    changements: [
+      ["Amélioration", "Une case à cocher remplace les boutons là où on dit oui ou non : le type de bien d'un contact, les sites d'un accès, le mot de passe commun, la question « Accès à ce bien » et les réglages d'Alix."],
+      ["Amélioration", "Dans Réglages, chaque site a deux cases, Avec mot de passe et Fiches verrouillées. Le mot de passe du site est à côté de la première."],
+      ["Amélioration", "Rendre un site visible par tout le monde demande maintenant une confirmation."],
+    ],
+  },
+  {
+    numero: "V2.22.2",
+    date: "24 décembre 2026",
+    changements: [
+      ["Fix", "À la création d'un bien, la question « Accès à ce bien » pouvait rouvrir ce bien à une personne à qui on venait de le bloquer sur un autre appareil, ou remettre un cadenas sur une carte masquée. Elle n'enregistre plus que les choix qu'on change. Si un choix affiché a changé ailleurs entre-temps, elle le dit et reste ouverte."],
+    ],
+  },
+  {
+    numero: "V2.22.1",
+    date: "24 décembre 2026",
+    changements: [
+      ["Amélioration", "Dans la fenêtre Biens d'une personne, une case par bien remplace les boutons Ouvert et Bloqué. « Tout ouvrir » est en haut de la liste, et Tous, Ouverts et Bloqués la trient."],
+      ["Amélioration", "Carte masquée, Photo floutée, Texte caché et Mot de passe du bien se cochent une fois pour tous les biens bloqués. La flèche d'un bien le règle à part."],
+      ["Amélioration", "La recherche de la fenêtre Biens trouve les mots dans n'importe quel ordre, et le nom du site. Pendant une recherche, la case du haut n'ouvre ou ne bloque que les biens trouvés."],
+      ["Fix", "Un bien rouvert puis bloqué de nouveau perdait ses réglages. Il les retrouve, et « Tout ouvrir » ne lève plus le blocage d'un bien archivé."],
+      ["Fix", "Un bien bloqué sur un autre appareil se rouvrait quand on enregistrait la fenêtre Biens d'une personne, restée ouverte entre-temps. La fenêtre reprend maintenant ce blocage et garde ce qu'on vient de choisir."],
+    ],
+  },
+  {
     numero: "V2.22.0",
     date: "24 décembre 2026",
     changements: [
