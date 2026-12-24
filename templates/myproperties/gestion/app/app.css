@@ -73,10 +73,90 @@ em{font-style:normal;color:var(--accent)}
 /* Le numéro de version, en petit sous Réglages et Déconnexion : il ouvre la page des versions. */
 .version{align-self:flex-start;background:none;border:0;padding:0;font-size:var(--t-11);letter-spacing:.04em;color:var(--rail-gris);opacity:.7;transition:opacity .3s,color .3s}
 .version:hover{opacity:1;color:var(--rail-encre)}
-.version-bloc{max-width:760px;padding-bottom:var(--e4)}
-.version-tete{display:flex;align-items:baseline;gap:var(--e2);margin-bottom:var(--e2)}
-.nouveautes{margin:0;padding-left:1.1em;display:grid;gap:10px;list-style-type:"- "}
-.nouveautes .genre{font-size:var(--t-13);padding:2px 8px;border-radius:6px;background:var(--glace);color:var(--nuit);margin-right:4px;white-space:nowrap}
+
+/* La page Versions (maquette validée par Julien le 24.12.2026) : un journal par mois et par jour, le dernier jour ouvert. */
+.vs{container:vs / inline-size;max-width:1010px}
+/* Ordinateur : la liste s'arrête avant le bouton d'Alix, à toutes les largeurs. */
+@media (min-width:1100px){.vs{max-width:min(1010px,calc(100% - 56px))}}
+.vs-filtres{margin-bottom:var(--e2)}
+.vs-mois>h2{font-size:var(--t-15);line-height:1.5;font-weight:500;color:var(--gris-texte);padding:var(--e3) 0 12px}
+.vs-mois + .vs-mois>h2{padding-top:var(--e4)}
+.vs-jour{position:relative;display:grid;grid-template-columns:minmax(0,1fr);border-top:1px solid var(--trait)}
+.vs-tete{position:relative;z-index:1;font-size:var(--t-23);line-height:1.25;letter-spacing:-.01em}
+.vs-tete button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0;border:0;background:none;text-align:left;white-space:nowrap;letter-spacing:inherit;border-radius:6px;-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:color .2s ease}
+/* Fermé, toute la ligne ouvre le jour. */
+.vs-jour:not(.ouvert) .vs-tete{position:static}
+.vs-jour:not(.ouvert) .vs-tete button::after{content:"";position:absolute;inset:0;z-index:1}
+.vs-fleche{flex:none;color:var(--gris);transition:transform .2s cubic-bezier(.23,1,.32,1)}
+.ouvert>.vs-tete .vs-fleche{transform:rotate(90deg);transition-duration:.28s}
+.vs-tete button:active{color:var(--accent)}
+@media (hover:hover) and (pointer:fine){.vs-tete button:hover{color:var(--accent)}}
+/* Le résumé et le détail partagent la même case : l'un s'efface où l'autre se déplie, sans saut. */
+.vs-apercu,.vs-pli{grid-column:1;grid-row:2}
+.vs-apercu{display:flex;gap:var(--e3);min-width:0;font-size:var(--t-15);line-height:1.5;color:var(--gris-texte);transition:opacity .2s ease}
+.vs-extrait{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.vs h4,.vs h5{margin:0}
+.vs-num{font-weight:400;font-size:var(--t-13);line-height:24px;color:var(--gris);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ouvert>.vs-apercu{opacity:0}
+.vs-pli{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .2s cubic-bezier(.23,1,.32,1),visibility 0s linear .2s}
+.ouvert>.vs-pli{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .28s cubic-bezier(.23,1,.32,1),visibility 0s}
+.vs-int{min-height:0;overflow:hidden}
+.vs-version{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--e2)}
+.vs-version + .vs-version{margin-top:var(--e4)}
+.vs-version>.vs-num{grid-column:-2;grid-row:1}
+.vs-genre{grid-column:1;font-size:var(--t-15);line-height:1.6;font-weight:500}
+.vs-version ul{grid-column:1 / -1;margin:4px 0 0;padding-left:1.1em;list-style-type:"- ";display:grid;grid-template-columns:minmax(0,1fr);gap:12px;line-height:1.6;max-width:600px;overflow-wrap:anywhere;text-wrap:pretty}
+.vs-version>.vs-num + ul{grid-column:1;margin-top:0}
+.vs-version ul + .vs-genre{margin-top:var(--e3)}
+/* Un seul genre choisi : le filtre le dit déjà. */
+.vs-un .vs-genre{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.vs-un .vs-version ul{grid-column:1;grid-row:1;margin:0}
+
+/* Téléphone et tablette : les filtres restent en haut et gardent sa place au bouton d'Alix ; rien ne passe dessous. */
+@media (max-width:1099px){
+  #vue.sans-barre > .vs-titre:first-child{padding:20px 60px var(--e1) 0}
+  .vs-filtres{position:sticky;top:0;z-index:5;margin:0 -16px;padding:calc(var(--e2) + env(safe-area-inset-top,0px)) 68px var(--e2) 16px;background:var(--blanc)}
+  .vs-filtres::after{content:"";position:absolute;left:0;right:0;top:100%;height:var(--e2);background:linear-gradient(to bottom,var(--blanc),transparent);pointer-events:none}
+  /* Le doigt a sa marge dans chaque mot : 44 px au moins, et le même écart entre tous. */
+  .vs-filtres .onglets{gap:0;margin-left:-12px}
+  .vs-filtres .onglets button{flex:none;min-width:44px;padding:0 12px}
+}
+@media (max-width:767px){
+  .vs-filtres .onglets{margin-left:-10px}
+  .vs-filtres .onglets button{padding:0 10px;font-size:var(--t-15);letter-spacing:0}
+  .vs-mois:first-child>h2{padding-top:var(--e1)}
+}
+@media (max-width:389px){
+  .vs-filtres .onglets{margin-left:-7px}
+  .vs-filtres .onglets button{padding:0 7px}
+}
+@container vs (max-width:639.98px){
+  .vs-tete{padding-top:10px}
+  .vs-tete button{min-height:44px}
+  .vs-apercu{padding-bottom:18px}
+  .vs-apercu .vs-num{display:none}
+  .vs-int>div{padding:6px 0 var(--e4)}
+}
+@container vs (min-width:640px){
+  .vs-jour{grid-template-columns:184px minmax(0,1fr)}
+  .vs-tete{grid-column:1;grid-row:1;padding:10px 0}
+  .vs-apercu,.vs-pli{grid-column:2;grid-row:1}
+  .vs-apercu{padding:20px 0}
+  .vs-int>div{padding:20px 0 var(--e4)}
+  .ouvert>.vs-tete{position:sticky;top:0;align-self:start}
+}
+@media (max-width:1099px){@container vs (min-width:640px){.ouvert>.vs-tete{top:76px}}}
+@container vs (min-width:900px){
+  .vs-version{grid-template-columns:136px minmax(0,1fr) auto;column-gap:0}
+  .vs-version ul,.vs-version>.vs-num + ul{grid-column:2;margin:0}
+  .vs-genre{grid-column:1}
+  .vs-version ul + .vs-genre,.vs-version ul + .vs-genre + ul{margin-top:var(--e3)}
+  .vs-version>.vs-num{grid-column:3}
+  .vs-un .vs-version{grid-template-columns:minmax(0,1fr) auto}
+  .vs-un .vs-version ul{grid-column:1}
+  .vs-un .vs-version>.vs-num{grid-column:2}
+}
+@media (prefers-reduced-motion:reduce){.vs-pli,.ouvert>.vs-pli,.vs-fleche,.vs-apercu{transition:none}}
 
 .plan{background:var(--blanc);margin:var(--e2) var(--e2) var(--e2) 0;border-radius:6px;overflow:auto;min-width:0;position:relative}
 .barre{height:80px;box-sizing:border-box;display:flex;align-items:center;padding:0 48px}

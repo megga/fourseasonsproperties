@@ -8,7 +8,7 @@ function rendre() {
   rendreNav();
   // Sur les Contacts, une seule recherche, celle des contacts : la recherche des biens se retire (Julien, 22.11.2026).
   // Sur Accès non plus, elle n'a rien à chercher. Les Notes ont la leur (app/notes.js).
-  const sansBarre = S.vue === "recherches" || S.vue === "partenaires" || S.vue === "acces" || S.vue === "notes" || S.vue === "match" || S.vue === "fiches" || S.vue === "envois";
+  const sansBarre = S.vue === "recherches" || S.vue === "partenaires" || S.vue === "acces" || S.vue === "notes" || S.vue === "match" || S.vue === "fiches" || S.vue === "envois" || S.vue === "versions";
   $(".barre").hidden = sansBarre;
   $("#vue").classList.toggle("sans-barre", sansBarre);
   // Les vues d'un module éteint ne se nomment pas : leur script n'est pas chargé.
