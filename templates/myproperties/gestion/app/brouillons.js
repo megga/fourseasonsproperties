@@ -144,7 +144,8 @@ function poserContact(k, v) {
   if (propose) dessinerPuces(propose);
   $("#voile").querySelectorAll(`[data-k="${CSS.escape(r)}"]`).forEach((el) => {
     const o = el.dataset.v;
-    el.setAttribute("aria-pressed", Array.isArray(v) ? v.includes(o) : v === (o === "oui" ? true : o === "non" ? false : o));
+    if (el.type === "checkbox") el.checked = v.includes(o);
+    else el.setAttribute("aria-pressed", Array.isArray(v) ? v.includes(o) : v === (o === "oui" ? true : o === "non" ? false : o));
   });
   return true;
 }

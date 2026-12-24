@@ -196,8 +196,8 @@ const API = (() => {
     effacerPersonne: (id) => appeler("DELETE", "/personnes/" + encodeURIComponent(id)),
     communSite: (site, actif) => appeler("PUT", "/personnes/commun/" + encodeURIComponent(site), { actif }),
     // Les biens qu'un accès ouvre (Greg, 09.12.2026) : la liste entière, un seul bien, et les vignettes floues des cartes.
-    biensPersonne: (id, biens) => appeler("PUT", "/personnes/" + encodeURIComponent(id), { biens }),
-    regleBien: (id, slug, regle) => appeler("PUT", "/personnes/" + encodeURIComponent(id) + "/biens/" + encodeURIComponent(slug), { regle }),
+    biensPersonne: (id, avant, biens) => appeler("PUT", "/personnes/" + encodeURIComponent(id), { biens, biensAvant: avant }),
+    regleBien: (id, slug, avant, regle) => appeler("PUT", "/personnes/" + encodeURIComponent(id) + "/biens/" + encodeURIComponent(slug), { regle, regleAvant: avant }),
     flous: (flous) => appeler("PUT", "/personnes/flous", { flous }),
     // L'espace Notes (gestion/notes.mjs) : la liste, la corbeille, la relecture des changements, l'écriture, le rappel.
     notes: () => appeler("GET", "/notes"),

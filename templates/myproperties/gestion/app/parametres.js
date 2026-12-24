@@ -88,11 +88,12 @@ function partiesReliees() { return PARAMETRES.map(([t, l]) => [t, l.filter(([k])
 function lireParametres(reglages) {
   for (const [k, [cle, , depuis]] of Object.entries(RELIES)) if (reglages && cle in reglages) PARAM[k] = depuis(reglages[cle]);
 }
-function enregistrerParametre(k, v) {
+function enregistrerParametre(k, v, el) {
+  const avant = PARAM[k];
   PARAM[k] = v;
   if (!RELIES[k]) return toast(PAS_ENCORE);
   const [cle, vers] = RELIES[k];
-  agir(() => API.reglerAlix({ [cle]: vers(v) }), (r) => { lireParametres(r.reglages); toast("Enregistré. Alix l’applique dès son prochain message."); });
+  agir(() => caseSuit(el, API.reglerAlix({ [cle]: vers(v) })).catch((e) => { if (el) PARAM[k] = avant; throw e; }), (r) => { lireParametres(r.reglages); toast("Enregistré. Alix l’applique dès son prochain message."); });
 }
 // Un numéro des listes, lisible pour les comptes du panneau d'Alix (lot 6, décision 4) ; tel qu'il est rangé pour les autres.
 const telVu = (t) => (allume("alix-panneau") ? telephone(t) || t : t);
