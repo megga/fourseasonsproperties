@@ -715,7 +715,8 @@ try {
     cas("les deux fichiers reconnus sont dans « Interne », en vignettes, dans l'ordre de dépôt", in1.tuiles.length === 2 && /plan du bien/i.test(in1.tuiles[0].titre) && /budget travaux/i.test(in1.tuiles[1].titre));
     cas("PDF : badge rouge « PDF » ; Excel : son logo local ; genre et poids lus par les lecteurs d'écran",
       in1.tuiles[0].badge === "PDF" && in1.tuiles[1].logo === "icones/excel.svg" && /, PDF, \d+ Ko$/.test(in1.tuiles[0].label) && /, Excel, \d+ Ko$/.test(in1.tuiles[1].label));
-    cas("le logo Excel se charge", await page.evaluate((sel) => { const i = document.querySelector(`${sel} .tuile-logo`); return !!i && i.complete && i.naturalWidth > 0; }, PANNEAU));
+    // Le logo part avec la vignette : sur la CI, il arrive parfois après elle (vu le 24.12.2026).
+    cas("le logo Excel se charge", await page.waitForFunction((sel) => { const i = document.querySelector(`${sel} .tuile-logo`); return !!i && i.complete && i.naturalWidth > 0; }, PANNEAU, { timeout: 5000 }).then(() => true, () => false));
     cas("la page web refusée garde sa ligne avec la raison du serveur", /pas accepté/.test(in1.envois[0]?.sous || "") && await page.locator(`${PANNEAU} .doc-envoi.refuse [data-a="doc-envoi-effacer"]`).count() === 1);
     await page.click(`${PANNEAU} [data-a="doc-envoi-effacer"]`);
     cas("la ligne refusée s'efface d'un clic", await page.locator(`${PANNEAU} .doc-envoi`).count() === 0);
