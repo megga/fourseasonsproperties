@@ -867,6 +867,81 @@ const SECTIONS = {
     cas("…sans la redemander en boucle", lectures === 1, lectures);
   },
 
+  // Agrandir (24.12.2026) : toute la page blanche, le texte au centre ; tout ce qui montre la page rend sa taille au panneau.
+  async agrandir(p, taille) {
+    const grand = () => p.evaluate(() => document.body.classList.contains("ax-grand")), ouvert = () => p.evaluate(() => document.body.classList.contains("ax-ouvert"));
+    const nom = () => p.evaluate(() => { const b = document.getElementById("ax-agrandir"); return b.title === b.getAttribute("aria-label") ? b.title : [b.title, b.getAttribute("aria-label")]; });
+    const cadre = (sel) => p.evaluate((x) => { const r = document.querySelector(x).getBoundingClientRect(); return { g: Math.round(r.left), d: Math.round(r.right), l: Math.round(r.width) }; }, sel);
+    const inerte = () => p.evaluate(() => document.getElementById("plan").inert), vue = () => p.evaluate(() => S.vue);
+    await neuve(p, { fil: filPasse(40), repondre: () => ({ reponse: "Une villa.", liste: [BIEN_ESSAI.slug] }) });
+    await ouvrir(p);
+    await attendre(p, () => document.querySelectorAll(".ax-fil-in > .ax-msg").length === 30);
+    if (taille === "tel") { cas("au téléphone, pas de bouton : Alix prend déjà l'écran", await p.locator("#ax-agrandir").isHidden()); return; }
+
+    // Ce qu'on lit : au milieu du fil, puis au bas.
+    const plan = await cadre("#plan");
+    await monter(p, 900);
+    let avant = await enVue(p);
+    await p.click("#ax-agrandir");
+    const pan = await cadre(".ax-panneau"), colonne = await cadre(".ax-ligne"), texte = await cadre(".ax-msg.alix .ax-bulle");
+    cas("« Agrandir » : Alix couvre la page blanche, le menu reste", await grand() && pan.g === plan.g && pan.d === 1424 && await p.locator("#nav").isVisible(), [plan, pan]);
+    cas("…le champ au centre, 640 px ; le texte plus large que 320", colonne.l === 640 && Math.abs(colonne.g + colonne.d - pan.g - pan.d) <= 2 && texte.l > 360 && texte.l <= 520, [colonne, texte]);
+    cas("…le fil sur la même colonne que le champ", Math.abs((await cadre(".ax-fil-in")).g - colonne.g) <= 1, [await cadre(".ax-fil-in"), colonne]);
+    cas("…le bouton dit « Réduire » et garde le focus, la page dessous ne se lit plus", await nom() === "Réduire" && await inerte() && await p.evaluate(() => document.activeElement.id === "ax-agrandir"), await nom());
+    cas("…ce qu'on lisait n'a pas bougé", await bouge(p, avant) <= 1, await bouge(p, avant));
+    avant = await enVue(p);
+    await p.click("#ax-agrandir");
+    cas("« Réduire » : 400 px, la page à côté, à sa place", !await grand() && (await cadre(".ax-panneau")).l === 400 && !await inerte() && await nom() === "Agrandir" && await bouge(p, avant) <= 1 && JSON.stringify(await cadre("#plan")) === JSON.stringify(plan), [await nom(), await bouge(p, avant)]);
+
+    // Échap, le retour, le menu.
+    await p.click("#ax-agrandir");
+    await p.focus("#ax-champ");
+    await p.keyboard.press("Escape");
+    cas("Échap réduit, le curseur reste dans le champ", !await grand() && await ouvert() && await p.evaluate(() => document.activeElement.id === "ax-champ"));
+    await p.keyboard.press("Escape");
+    cas("…Échap encore ferme Alix", !await ouvert());
+    await p.evaluate((slug) => A.ouvrir(slug), BIEN_ESSAI.slug);
+    await attendre(p, () => S.vue === "fiche");
+    await ouvrir(p);
+    cas("rouverte, elle revient à 400 px", !await grand() && (await cadre(".ax-panneau")).l === 400);
+    await p.click("#ax-agrandir");
+    await p.goBack();
+    cas("le retour du navigateur réduit, la fiche reste", await attendre(p, () => !document.body.classList.contains("ax-grand")) && await vue() === "fiche" && await ouvert(), await vue());
+    await p.click("#ax-agrandir");
+    await p.click('#nav [data-v="notes"]');
+    cas("le menu ouvre son écran, Alix à côté", await attendre(p, () => S.vue === "notes") && !await grand() && await ouvert() && !await inerte());
+
+    // Une carte d'Alix ouvre sa fiche à côté.
+    await p.click("#ax-agrandir");
+    await ecrire(p, "Montre-moi une villa");
+    await p.locator(".ax-liste .ax-carte").first().click();
+    cas("la carte d'un bien ouvre sa fiche, Alix à côté", await attendre(p, () => S.vue === "fiche") && !await grand() && await ouvert());
+
+    // La recherche.
+    await p.click("#ax-loupe");
+    cas("à 400 px, la recherche prend la place du bouton", await p.locator("#ax-agrandir").isHidden());
+    await p.click("#ax-loupe");
+    await p.click("#ax-agrandir");
+    await p.click("#ax-loupe");
+    const q = await cadre(".ax-fil-q"), b = await cadre("#ax-agrandir");
+    cas("agrandie, la recherche est au-dessus du fil, sans toucher le bouton", q.g === colonne.g && q.d <= b.g - 16, [q, b]);
+    await p.click("#ax-agrandir");
+    cas("…réduite pendant la recherche, le curseur va dans la recherche", await p.evaluate(() => document.activeElement.id === "ax-fil-q") && await p.locator("#ax-agrandir").isHidden());
+    await p.keyboard.press("Escape");
+
+    // La tablette : tout l'écran au-dessus de la barre du bas, qui réduit elle aussi.
+    await p.setViewportSize({ width: 834, height: 1112 });
+    await p.click("#ax-agrandir");
+    const t = await cadre(".ax-panneau"), barre = await p.evaluate(() => { const r = document.querySelector(".ax-panneau").getBoundingClientRect(), s = document.getElementById("bas").getBoundingClientRect(); return Math.abs(r.bottom - s.top) <= 1; });
+    cas("tablette : Alix prend l'écran au-dessus de la barre du bas", t.g === 0 && t.l === 834 && barre, [t, barre]);
+    await p.locator("#bas [data-a]").first().click();
+    cas("…la barre du bas la réduit", await attendre(p, () => !document.body.classList.contains("ax-grand")) && await ouvert());
+    await p.click("#ax-agrandir");
+    await p.setViewportSize({ width: 390, height: 844 });
+    cas("…l'écran devient étroit : la taille normale", await attendre(p, () => !document.body.classList.contains("ax-grand")));
+    await p.setViewportSize(TAILLES.ordi.viewport);
+  },
+
   // Point 11 : ce qui manque dans les lignes.
   async lignes(p) {
     const quoi = (genre) => tache(p, genre).locator(".ax-tache-quoi"), clair = async (l) => (await l.textContent()).replace(/\u00a0/g, " ");
