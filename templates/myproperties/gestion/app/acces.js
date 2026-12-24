@@ -585,7 +585,8 @@ Object.assign(A, {
       });
     }, (r) => { if (!r) return; remplacerAcces(r.personne); ACCES.biens = null; fermer(); rendreGarder(); toast("Biens enregistrés."); relireCles(); });
   },
-  "nouveau-choix": (v, el) => { ACCES.nouveau.choix[el.dataset.k] = v; montrerChoix(el.dataset.k); },
+  // Au clavier, un choix fait pendant l'envoi passe malgré .occupe : il s'afficherait sans partir.
+  "nouveau-choix": (v, el) => { if (enCours) return; ACCES.nouveau.choix[el.dataset.k] = v; montrerChoix(el.dataset.k); },
   "nouveau-ok": () => {
     // Au clavier, un second Entrée pendant l'envoi passe malgré .occupe : il fermerait la question sur un refus pas encore lu.
     if (enCours) return;
@@ -601,7 +602,8 @@ Object.assign(A, {
         const p = accesDe(id), autres = p?.biens ? regleNette(p.biens.autres) : "ouvert";
         return [id, c === "ouvert" ? "ouvert" : autres !== "ouvert" ? autres : { ...BLOCAGE }];
       });
-      if (b) await envoyerFlous(regles.map(([, regle]) => [b, regle]));
+      // Les blocages laissés tels quels comptent aussi : sans vignette floue, la carte n'a plus d'image sur le site.
+      if (b) await envoyerFlous(Object.values({ ...n.lues, ...Object.fromEntries(regles) }).map((regle) => [b, regle]));
       for (const [id, regle] of regles) {
         await API.regleBien(id, n.slug, n.lues[id], regle).then((r) => relire(r.personne), (err) => {
           if (err.statut === 409 && err.reponse?.personne) { relire(err.reponse.personne); rendreGarder(); }
