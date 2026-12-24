@@ -2,6 +2,8 @@
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-a]");
   if (!el || el.disabled) return;
+  // Au clavier, une case cochée pendant un envoi passe malgré .occupe : elle s'afficherait sans partir.
+  if (enCours && el.matches(".case")) return e.preventDefault();
   if (A[el.dataset.a]) A[el.dataset.a](el.dataset.v, el, e);
 });
 // Garder la sélection dans la description quand on clique sur Texte, Intertitre ou Liste.

@@ -601,7 +601,8 @@ Object.assign(A, {
         const p = accesDe(id), autres = p?.biens ? regleNette(p.biens.autres) : "ouvert";
         return [id, c === "ouvert" ? "ouvert" : autres !== "ouvert" ? autres : { ...BLOCAGE }];
       });
-      if (b) await envoyerFlous(regles.map(([, regle]) => [b, regle]));
+      // Les blocages laissés tels quels comptent aussi : sans vignette floue, la carte n'a plus d'image sur le site.
+      if (b) await envoyerFlous(Object.values({ ...n.lues, ...Object.fromEntries(regles) }).map((regle) => [b, regle]));
       for (const [id, regle] of regles) {
         await API.regleBien(id, n.slug, n.lues[id], regle).then((r) => relire(r.personne), (err) => {
           if (err.statut === 409 && err.reponse?.personne) { relire(err.reponse.personne); rendreGarder(); }

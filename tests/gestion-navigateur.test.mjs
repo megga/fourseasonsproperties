@@ -2496,6 +2496,22 @@ try {
   await page.click('#voile [data-a="nouveau-ok"]');
   await page.waitForSelector("#voile", { state: "hidden" }); await calme();
   cas("enregistrer sans rien toucher n'envoie rien : la carte masquée le reste", (await enPlace("Visiteur")) === JSON.stringify(MASQUEE) && reglesParties() === 0, await enPlace("Visiteur"));
+  // Un blocage laissé tel quel a besoin de sa vignette floue : sans elle, la carte n'a plus d'image sur le site.
+  const illustre = await page.evaluate(() => { FLOUS.clear(); return BIENS.find((b) => b.site === "geneve" && !["privee", "archivee"].includes(b.statut) && NOM_IMAGE.test(nomImage(vignette(b)))).slug; });
+  await reglerAilleurs("Mélanie Tappin", illustre, { ...BLOQUE, flou: true });
+  await page.evaluate((x) => { questionNouveauBien(bienDe(x)); }, illustre); await page.waitForSelector('#voile [data-a="nouveau-ok"]'); envois.length = 0;
+  await page.click('#voile [data-a="nouveau-ok"]');
+  await toast("Accès enregistrés"); await calme();
+  cas("« Bloqué » avec photo floutée, laissé tel quel : la vignette floue part, pas la règle", envois.some((e) => e.chemin === "/personnes/flous") && !envois.some((e) => e.chemin.endsWith("/biens/" + illustre)), JSON.stringify(envois.map((e) => e.chemin)));
+  // Au clavier, un choix fait pendant l'envoi ne partirait pas : il ne s'affiche pas non plus.
+  await poserQuestion();
+  const pendant = await page.evaluate(() => {
+    const autre = document.querySelector('#voile [data-a="nouveau-choix"]:not(:checked)');
+    document.querySelector('#voile [data-a="nouveau-ok"]').click(); autre.click();
+    return autre.checked;
+  });
+  await toast("Accès enregistrés"); await calme();
+  cas("un choix fait pendant l'envoi est refusé à l'écran", pendant === false && reglesParties() === 0, String(pendant));
   // Réglé des deux côtés : refusé, la question reste ouverte et montre le blocage en place. Deux Entrée d'affilée n'y passent pas outre.
   await poserQuestion();
   await reglerAilleurs("Visiteur", neuf, BLOQUE);
