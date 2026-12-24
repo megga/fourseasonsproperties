@@ -6,6 +6,15 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.25.0",
+    date: "24 décembre 2026",
+    changements: [
+      ["Nouveauté", "La page Envois réunit les biens envoyés aux clients. Chaque ligne dit s'il faut relancer, si la réponse est attendue ou ce que le client a répondu."],
+      ["Nouveauté", "Quatre jours après un envoi sans réponse, Alix demande sur WhatsApp si le client a répondu. On lui répond là, ou on déplace le rappel dans Envois."],
+      ["Nouveauté", "« Nouvel envoi » ajoute à la main un bien envoyé autrement, avec sa date et son rappel."],
+    ],
+  },
+  {
     numero: "V2.24.0",
     date: "24 décembre 2026",
     changements: [
