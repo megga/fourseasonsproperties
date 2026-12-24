@@ -362,8 +362,36 @@ try {
   console.log("La version");
   cas("le numéro de version est sous Réglages et Déconnexion", (await page.textContent("#version")).trim() === await page.evaluate(() => VERSIONS[0].numero) && /^V\d+\.\d+\.\d+$/.test((await page.textContent("#version")).trim()));
   await page.click("#version");
-  cas("il ouvre la page des versions, avec la date et les changements", (await page.textContent("h1.titre-page")).trim() === "Versions"
-    && (await page.textContent(".version-bloc")).includes(await page.evaluate(() => VERSIONS[0].date)) && (await page.locator(".nouveautes li").count()) > 3);
+  cas("il ouvre la page des versions, sans la recherche des biens", (await page.textContent("h1.titre-page")).trim() === "Versions" && await page.isHidden(".barre"));
+  // Un journal par jour (Julien, 24.12.2026) : tout y est, mot pour mot, le dernier jour ouvert.
+  const versions = await page.evaluate(() => {
+    const net = (t) => t.replace(/\s+/g, " ").trim(), jours = new Set(VERSIONS.map((v) => v.date));
+    const ecrits = VERSIONS.flatMap((v) => v.changements.map((c) => net(Array.isArray(c) ? c[1] : c))).sort();
+    const lus = [...document.querySelectorAll(".vs-version li")].map((e) => net(e.textContent)).sort();
+    return { memes: ecrits.length > 200 && JSON.stringify(ecrits) === JSON.stringify(lus), jours: jours.size, blocs: document.querySelectorAll(".vs-jour").length,
+      ouverts: [...document.querySelectorAll(".vs-jour.ouvert [data-a='versions-jour']")].map((b) => b.dataset.v), date: VERSIONS[0].date,
+      numeros: [...document.querySelectorAll(".vs-apercu .vs-num")].every((e) => /^V\d+\.\d+\.\d+$/.test(e.textContent)) };
+  });
+  cas("chaque changement y est mot pour mot, une date par jour", versions.memes && versions.blocs === versions.jours, JSON.stringify(versions));
+  cas("seul le dernier jour est ouvert, et un jour fermé porte un seul numéro", versions.ouverts.length === 1 && versions.ouverts[0] === versions.date && versions.numeros);
+  const jourFerme = page.locator(".vs-jour:not(.ouvert) [data-a='versions-jour']").first(), dateFermee = await jourFerme.getAttribute("data-v");
+  const ceJour = page.locator(`[data-a="versions-jour"][data-v="${dateFermee}"]`);
+  await jourFerme.focus();
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(400);
+  cas("Entrée ouvre un jour", (await ceJour.getAttribute("aria-expanded")) === "true" && await page.locator(".vs-jour.ouvert .vs-version").last().isVisible());
+  await ceJour.click();
+  await page.waitForTimeout(400);
+  cas("un clic le replie, et son texte n'est plus atteignable", (await ceJour.getAttribute("aria-expanded")) === "false"
+    && await page.evaluate((d) => getComputedStyle(document.querySelector(`[data-a="versions-jour"][data-v="${d}"]`).closest(".vs-jour").querySelector(".vs-pli")).visibility === "hidden", dateFermee));
+  await page.click('[data-a="versions-genre"][data-v="Fix"]');
+  cas("« Fix » ne garde que les fixes, le premier jour ouvert", await page.evaluate(() => {
+    const n = VERSIONS.flatMap((v) => v.changements).filter((c) => Array.isArray(c) && c[0] === "Fix").length;
+    return document.querySelectorAll(".vs-version li").length === n && [...document.querySelectorAll(".vs-genre")].every((e) => e.textContent === "Fix")
+      && document.querySelector(".vs-jour").classList.contains("ouvert") && document.querySelector('[data-v="Fix"]').getAttribute("aria-pressed") === "true";
+  }));
+  await page.click('[data-a="versions-genre"][data-v=""]');
+  cas("« Tout » ramène tout", (await page.locator(".vs-jour").count()) === versions.jours);
   await page.click('#nav [data-a="aller-site"][data-v="geneve"]');
 
   console.log("Les sites");

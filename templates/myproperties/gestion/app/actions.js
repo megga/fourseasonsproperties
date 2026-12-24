@@ -163,6 +163,8 @@ const A = {
   },
   groupe: (v) => { S.groupe = v; rendre(); },
   affichage: (v) => { S.affichage = v; rendre(); },
+  "versions-jour": (v, el) => basculerJourV(v, el),
+  "versions-genre": (v, el) => choisirGenreV(v, el),
   creer: () => { S.form = { ...formDe(null), creation: true }; S.sale = false; ouvrirForm(true); },
   "effacer-q": () => { chercherBiens(""); $("#q").value = ""; rendre(); },
   // La langue lue reste d'un bien à l'autre (V2.5.0).
