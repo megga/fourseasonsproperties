@@ -117,14 +117,14 @@ function vueAcces() {
     <select id="acces-tri" class="contacts-tri" aria-label="Trier">${options(ACCES.tri, TRIS_ACCES)}</select></div>` : "";
   return `<div class="ac">${tete}${alerte}${outils}<div id="ac-liste"><div id="ac-personnes">${d.personnes.length ? listeAc() : alerte ? "" : `<div class="vide">Aucun accès.</div>`}</div>${visitesAcces(d.visites)}</div>${communsAc(d)}</div>`;
 }
-// Le mot de passe commun ne sert qu'à un site fermé : une petite carte par site, en bas. Coupé sans accès actif, le site
+// Le mot de passe commun ne sert qu'à un site fermé : en bas, une case par site fermé. Coupé sans accès actif, le site
 // ne s'ouvre plus à personne : dit.
 function communsAc(d) {
   const fermes = SITES.filter(([s]) => !REGLAGES.sites[s]?.ouvert);
   const actif = (s) => d.personnes.some((p) => p.etat === "active" && p.sites.includes(s));
   if (!fermes.length) return "";
-  return `<div class="ac-communs">${fermes.map(([s, nom], i) => `<div class="ac-commun">${icAc("cadenas")}<span class="ac-commun-t">${i ? "" : `<span class="lab">Mot de passe commun</span>`}${nom}${d.commun[s] === false && !actif(s) ? `<span class="sous">Aucun accès actif</span>` : ""}</span>
-    <div class="choix-groupe petit" role="group" aria-label="Mot de passe commun de ${nom}">${[["oui", "Actif"], ["non", "Coupé"]].map(([k, l]) => `<button type="button" data-a="acces-commun" data-k="${s}" data-v="${k}" aria-pressed="${(d.commun[s] !== false ? "oui" : "non") === k}">${l}</button>`).join("")}</div></div>`).join("")}</div>`;
+  return `<div class="ac-commun" role="group" aria-labelledby="ac-commun-t"><span class="lab" id="ac-commun-t">Mot de passe commun</span><div class="cases">${fermes.map(([s, nom]) =>
+    caseL("acces-commun", "", s, d.commun[s] !== false, nom + (d.commun[s] === false && !actif(s) ? `<span class="sous">Aucun accès actif</span>` : ""))).join("")}</div></div>`;
 }
 
 // La personne ouverte : les sites et la validité, les gestes en haut, ses connexions et ses biens ; Fermer les sessions (accès actif), Révoquer et Supprimer
@@ -282,7 +282,7 @@ function fenetreAccesForm(p) {
   fenetre({ titre: p ? "Modifier l’accès" : "Nouvel accès", cls: "fenetre-acces",
     corps: `${champP("p-prenom", "Prénom", f.prenom, "c2 duo")}${champP("p-nom", "Nom", f.nom, "c2 duo")}${champP("p-identifiant", "Identifiant", f.identifiant, "c4")}
       ${p ? "" : `<div class="champ c4"><label for="p-mdp">Mot de passe</label>${champMdpAc(f.mdp)}</div>`}
-      <div class="champ c4"><span class="lab">Sites</span><div class="choix-groupe ac-coches">${SITES.map(([s, n]) => `<button type="button" data-a="acces-site" data-v="${s}" aria-pressed="${f.sites.includes(s)}">${faAc("oui", 16)}${n}</button>`).join("")}</div></div>
+      <div class="champ c4" role="group" aria-labelledby="p-sites"><span class="lab" id="p-sites">Sites</span><div class="cases">${SITES.map(([s, n]) => caseL("acces-site", s, "", f.sites.includes(s), n)).join("")}</div></div>
       <div class="champ c4"><span class="lab">Durée</span><div class="choix-groupe">${DUREES.map(([k, l]) => `<button type="button" data-a="acces-duree" data-v="${k}" aria-pressed="${f.duree === k}">${l}</button>`).join("")}</div>${fin}</div>${dates}`,
     pied: `<span class="manque au-dessus" id="manque" role="status"></span>${btnAnnuler}<button type="button" class="btn" data-a="acces-ok" data-v="${p ? p.id : ""}">${p ? "Enregistrer" : "Créer"}</button>` });
 }
@@ -368,7 +368,6 @@ async function envoyerFlous(paires) {
   try { await API.flous(flous); Object.keys(flous).forEach((n) => FLOUS.add(n)); } catch (e) {}
 }
 
-const PRESSE = (v) => `aria-pressed="${!!v}"`;
 // La fenêtre Biens (Julien, 24.12.2026) : une case par bien, cochée quand il est ouvert. Trois vues, Tous, Ouverts et
 // Bloqués ; les réglages d'un bien bloqué sont dans « Bloqués », communs en tête, ou propres à un bien sous son chevron.
 // L'état (ACCES.biens) : `commun`, le blocage que prend un bien décoché ; `propres`, les réglages à part des biens rouverts
@@ -413,8 +412,7 @@ function ouvrirVue(vue) {
   Object.assign(e, { vue, plie: null, fixe: new Set(biensMontres().filter((b) => vue === "tous" || estOuvert(b) === (vue === "ouverts")).map((b) => b.slug)) });
 }
 
-const caseA = (a, v, k, mis, id = "") => `<input type="checkbox" class="case"${id && ` id="${id}"`} data-a="${a}" data-v="${v}" data-k="${esc(k)}"${mis ? " checked" : ""}>`;
-const casesReglages = (r, slug, nom) => `<div class="biens-reglages" role="group" aria-label="${esc(nom)}">${REGLAGES_BIEN.filter(([k]) => r.carte !== "masquee" || k === "masquee").map(([k, l]) => `<label>${caseA("biens-regle", k, slug, reglageMis(r, k))}<span>${l}</span></label>`).join("")}</div>`;
+const casesReglages = (r, slug, nom) => `<div class="biens-reglages" role="group" aria-label="${esc(nom)}">${REGLAGES_BIEN.filter(([k]) => r.carte !== "masquee" || k === "masquee").map(([k, l]) => caseL("biens-regle", k, slug, reglageMis(r, k), l)).join("")}</div>`;
 const photoFloue = (r) => r !== "ouvert" && r.flou && r.carte !== "masquee";
 function ligneBienAcces(b) {
   const e = ACCES.biens, r = regleDe(e, b.slug), ouvert = r === "ouvert", reglable = e.vue === "bloques" && !ouvert, deplie = reglable && e.plie === b.slug;
@@ -500,7 +498,7 @@ const relireCles = () => API.acces().then((a) => { if (a && lireAccesBiens(a) &&
 // s'il l'ouvre, préchoisi d'après ses « autres ». « Plus tard » ne change rien : le bien suit « autres ». Enregistrer
 // n'envoie que les choix changés, avec la règle lue (lues) : un blocage posé ailleurs entre-temps reste (24.12.2026).
 const choixDe = (regle) => regle === "ouvert" ? "ouvert" : "bloque";
-const montrerChoix = (id) => document.querySelectorAll(`#voile [data-a="nouveau-choix"][data-k="${id}"]`).forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === ACCES.nouveau.choix[id]));
+const montrerChoix = (id) => { const c = $(`#voile [data-a="nouveau-choix"][data-k="${id}"]`); if (c) c.checked = ACCES.nouveau.choix[id] === "ouvert"; };
 function questionNouveauBien(b) {
   if (!REGLAGES.admin || !b || b.statut === "privee" || b.statut === "archivee") return;
   API.personnes().then((r) => {
@@ -510,8 +508,7 @@ function questionNouveauBien(b) {
     const lues = Object.fromEntries(qui.map((p) => [p.id, regleDe(p.biens, b.slug)]));
     ACCES.nouveau = { slug: b.slug, lues, choix: Object.fromEntries(qui.map((p) => [p.id, choixDe(lues[p.id])])) };
     fenetre({ titre: "Accès à ce bien", sous: b.titre, cls: "fenetre-biens",
-      corps: `<div class="biens-liste c4">${qui.map((p) => `<div class="bien-acces"><div class="bien-acces-tete"><span class="bien-acces-texte"><span class="bien-acces-titre">${esc(p.nom)}</span><span class="sous">${esc(p.identifiant)}</span></span>
-        <div class="choix-groupe petit" role="group" aria-label="${esc(p.nom)}">${[["ouvert", "Ouvert"], ["bloque", "Bloqué"]].map(([k, l]) => `<button type="button" data-a="nouveau-choix" data-k="${p.id}" data-v="${k}" ${PRESSE(ACCES.nouveau.choix[p.id] === k)}>${l}</button>`).join("")}</div></div></div>`).join("")}</div>`,
+      corps: `<div class="biens-liste biens-noms c4" role="group" aria-label="Accès à ce bien">${qui.map((p) => caseL("nouveau-choix", "", p.id, ACCES.nouveau.choix[p.id] === "ouvert", esc(p.nom))).join("")}</div>`,
       pied: `<button type="button" class="btn btn-blanc" data-a="annuler-fen">Plus tard</button><button type="button" class="btn" data-a="nouveau-ok">Enregistrer</button>` });
   }).catch(() => {});
 }
@@ -584,7 +581,7 @@ Object.assign(A, {
       });
     }, (r) => { if (!r) return; remplacerAcces(r.personne); ACCES.biens = null; fermer(); rendreGarder(); toast("Biens enregistrés."); relireCles(); });
   },
-  "nouveau-choix": (v, el) => { ACCES.nouveau.choix[el.dataset.k] = v; montrerChoix(el.dataset.k); },
+  "nouveau-choix": (v, el) => { ACCES.nouveau.choix[el.dataset.k] = el.checked ? "ouvert" : "bloque"; },
   "nouveau-ok": () => {
     // Au clavier, un second Entrée passe malgré .occupe : il fermerait la question sur un refus qu'on n'a pas lu.
     if (enCours) return;
@@ -626,9 +623,7 @@ Object.assign(A, {
   "acces-copier-mdp": () => copier($("#p-mdp").value, "Copié.", true),
   "acces-generer": () => { $("#p-mdp").value = genererMdpAcces(); },
   "acces-site": (v, el) => {
-    const l = ACCES.form.sites, i = l.indexOf(v);
-    if (i >= 0) l.splice(i, 1); else l.push(v);
-    el.setAttribute("aria-pressed", i < 0);
+    ACCES.form.sites = ACCES.form.sites.filter((s) => s !== v).concat(el.checked ? v : []);
   },
   "acces-duree": (v) => {
     garderSaisie(); ACCES.form.duree = v;
@@ -682,16 +677,16 @@ Object.assign(A, {
     ACCES.donnees.personnes = ACCES.donnees.personnes.filter((p) => p.id !== v); ACCES.ouvert = null; fermer(); fondre("#vue .ac-carte"); rendreGarder(); toast("Accès supprimé.");
   }),
   // Couper ferme l'entrée de tous ceux qui ont le mot de passe commun : confirmé d'abord, avec les mots de la page.
-  "acces-commun": (v, el) => {
-    const s = el.dataset.k, actif = v === "oui";
-    if ((ACCES.donnees.commun[s] !== false) === actif) return;
-    if (!actif) return fenetre({ titre: `Mot de passe commun de ${NOM_SITE[s]}`, pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="acces-commun-ok" data-k="${s}" data-v="non">Coupé</button>` });
-    A["acces-commun-ok"](v, el);
+  "acces-commun": (v, el, e) => {
+    const s = el.dataset.k;
+    if (el.checked) return A["acces-commun-ok"]("oui", el);
+    e.preventDefault();
+    fenetre({ titre: `Mot de passe commun de ${NOM_SITE[s]}`, pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="acces-commun-ok" data-k="${s}" data-v="non">Coupé</button>` });
   },
   "acces-commun-ok": (v, el) => {
     const s = el.dataset.k, actif = v === "oui";
     if (!actif) fermer();
-    agir(() => API.communSite(s, actif), () => {
+    agir(() => caseSuit(el, API.communSite(s, actif)), () => {
       ACCES.donnees.commun[s] = actif; REGLAGES.sites[s].commun = actif; rendreGarder();
       toast(actif ? `Le mot de passe commun ouvre de nouveau ${NOM_SITE[s]}.` : `Le mot de passe commun n’ouvre plus ${NOM_SITE[s]}.`);
     });

@@ -316,6 +316,15 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .case:checked::before,.case:indeterminate::before{opacity:1}
 label:has(>.case){display:flex;align-items:center;cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 label:active>.case{transform:scale(.92)}
+.occupe label:has(>.case){opacity:.55;pointer-events:none}
+/* Des cases côte à côte : les types de bien, les sites d'un accès, le mot de passe commun. */
+.cases{display:flex;flex-wrap:wrap;column-gap:28px}
+.cases label,.champ .cases label,.biens-noms label{gap:12px;min-height:44px;margin:0;padding:0;font-size:var(--t-15);font-weight:400;color:var(--nuit)}
+@media (max-width:560px){
+  .cases{column-gap:14px}.cases label,.champ .cases label{gap:9px}
+  .fenetre-contact .cases{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--e2)}
+}
+@media (max-width:380px){.fenetre-acces .cases{column-gap:12px}.fenetre-acces .cases label{gap:7px}}
 @media (pointer:coarse){.case{width:22px;height:22px}}
 
 /* La fenêtre Biens d'un accès (app/acces.js) : l'en-tête et le pied restent, la liste défile seule. */
@@ -352,15 +361,10 @@ label:active>.case{transform:scale(.92)}
 .biens-communs{background:var(--sable);border-radius:14px;padding:10px 18px;margin-bottom:var(--e1)}
 @media (hover:hover) and (pointer:fine){.bien-rang:hover{background:var(--survol)}.bien-plier:hover{color:var(--nuit)}}
 /* La question d'un bien neuf : une ligne par personne. */
-.bien-acces{display:flex;flex-direction:column;gap:10px;padding:12px 0}
-.bien-acces:first-child{padding-top:0}
-.bien-acces-tete{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--e2);align-items:center}
-.bien-acces-texte{min-width:0}
-.bien-acces-titre{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bien-acces-texte .sous{margin-top:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.biens-noms span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.biens-noms label:has(>.case:not(:checked)){color:var(--gris-texte)}
 /* Sur téléphone, la fenêtre Biens prend la hauteur de l'écran au-dessus de la barre du bas ; la liste prend le reste. */
 @media (max-width:560px){
-  .bien-acces-tete{grid-template-columns:minmax(0,1fr)}
   .voile:has(.fenetre-biens #biens-liste){padding-bottom:calc(var(--e2) + 64px + env(safe-area-inset-bottom,0px))}
   .fenetre.fenetre-biens:has(#biens-liste){height:100%}
   .fenetre-biens:has(#biens-liste) .f-entete-fen{padding:var(--e3) var(--e2) 4px}

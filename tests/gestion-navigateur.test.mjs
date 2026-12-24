@@ -1300,7 +1300,7 @@ try {
   await page.click('[data-a="propose-retirer"][data-n="Hameau inconnu"]');
   await page.keyboard.press("Tab");
   await page.fill("#r-prenom", "Jeanne"); await page.fill("#r-nom", "Martin"); await page.fill("#r-max", "9000000");
-  await page.click('[data-k="types"][data-v="villa"]');
+  await page.check('#voile [data-k="types"][data-v="villa"]');
   await page.click('[data-a="recherche-ok"]');
   await page.locator(".cp-crit").waitFor();
   cas("ouvert, le contact a sa page repensée (Julien, 19.12.2026) : lui seul, sa recherche un critère par ligne, Modifier en haut, Supprimer en bas",
@@ -1370,10 +1370,12 @@ try {
   console.log("Brouillons, tri, délai flexible, piscine (09.12.2026)");
   await page.click('[data-a="recherche-form"]');
   await page.fill("#r-nom", "Zurcher"); await page.fill("#r-prenom", "Zoé");
+  await page.check('#voile [data-k="types"][data-v="chalet"]');
   await page.mouse.click(5, 5);
   await page.locator("#voile").waitFor({ state: "hidden" });
   await page.click('[data-a="recherche-form"]');
-  cas("fermée d'un clic à côté, la fiche rouvre avec sa saisie", (await page.inputValue("#r-nom")) === "Zurcher" && (await page.inputValue("#r-prenom")) === "Zoé");
+  cas("fermée d'un clic à côté, la fiche rouvre avec sa saisie", (await page.inputValue("#r-nom")) === "Zurcher" && (await page.inputValue("#r-prenom")) === "Zoé"
+    && await page.evaluate(() => [...document.querySelectorAll('#voile [data-k="types"]:checked')].map((c) => c.dataset.v).join()) === "chalet");
   cas("le brouillon est dans ce navigateur seulement, rien au serveur", await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("fsp-brouillon:")))
     && !(await page.evaluate(() => RECHERCHES.some((r) => r.nom === "Zoé Zurcher"))));
   await page.click('#voile [data-a="annuler-fen"]');
@@ -1829,14 +1831,14 @@ try {
   await page.click('.rail-liens [data-a="reglages"]');
   // Réglages en plis depuis la V2.15.0 : Marbella et Dubaï s'ouvrent d'abord.
   for (const k of ["marbella", "dubai"]) if (await page.locator(`#voile [data-a="r-pli"][data-v="${k}"]`).count()) await page.click(`#voile [data-a="r-pli"][data-v="${k}"]`);
-  await page.click('#voile [data-a="porte"][data-k="marbella"][data-v="ferme"]');
+  await page.check('#voile [data-a="porte"][data-k="marbella"]');
   await toast("demande maintenant un mot de passe");
   cas("le site de Marbella se ferme sous mot de passe", lireR2("acces/mots-de-passe.json"));
   // Le verrou des fiches (Greg, 22.11.2026) : un clic, chaque bien de Dubaï reçoit son mot de passe.
-  await page.click('#voile [data-a="verrou"][data-k="dubai"][data-v="verrouillees"]');
+  await page.check('#voile [data-a="verrou"][data-k="dubai"]');
   await toast("demandent maintenant le mot de passe de chaque bien");
   cas("un clic verrouille les fiches de Dubaï", lireR2("acces/verrou-dubai.json")
-    && await page.getAttribute('#voile [data-a="verrou"][data-k="dubai"][data-v="verrouillees"]', "aria-pressed") === "true"
+    && await page.isChecked('#voile [data-a="verrou"][data-k="dubai"]')
     && await page.evaluate(() => BIENS.filter((b) => b.site === "dubai" && b.statut !== "privee").every((b) => b.cle)));
   await page.click('#voile [data-a="fermer"]');
   await page.click('#nav [data-a="aller"][data-v="parametres"]');
@@ -1978,10 +1980,10 @@ try {
   await page.fill("#p-identifiant", "visiteur");
   await page.click('#voile [data-a="acces-duree"][data-v="24h"]');
   cas("Nouvel accès : la fin calculée s'écrit sous la durée", /^Jusqu’au \d{1,2}(er)?\s\S+\s\d{4} à \d{2} h \d{2}$/.test((await page.textContent("#voile .ac-fin")).trim()));
-  cas("Nouvel accès : les sites cochés portent leur coche, « Générer » et la copie sont dans le champ", await page.evaluate(() => {
-    const b = [...document.querySelectorAll('#voile [data-a="acces-site"]')], c = (x) => getComputedStyle(x.querySelector("svg")).display !== "none";
+  cas("Nouvel accès : une case par site, « Générer » et la copie sont dans le champ", await page.evaluate(() => {
+    const b = [...document.querySelectorAll('#voile [data-a="acces-site"]')];
     const champ = document.querySelector("#p-mdp").getBoundingClientRect(), dans = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return r.left >= champ.left && r.right <= champ.right && r.top >= champ.top && r.bottom <= champ.bottom; };
-    return b.length === 3 && b.every((x) => c(x) === (x.getAttribute("aria-pressed") === "true")) && dans('#voile [data-a="acces-generer"]') && dans('#voile [data-a="acces-copier-mdp"]'); }));
+    return b.length === 3 && b.every((x) => x.type === "checkbox" && x.checked === ACCES.form.sites.includes(x.dataset.v)) && dans('#voile [data-a="acces-generer"]') && dans('#voile [data-a="acces-copier-mdp"]'); }));
   await page.click('#voile [data-a="acces-ok"]');
   await page.waitForSelector("#p-montre");
   await page.click('#voile [data-a="fermer"]');
@@ -2172,10 +2174,11 @@ try {
   await page.click('[data-a="acces-retour"]');
   cas("« ← Accès » ramène à la liste, sur la carte", await page.evaluate(() => !ACCES.ouvert && document.activeElement.closest(".ac-carte")?.textContent.includes("Mélanie Tappin")));
   // Couper le mot de passe commun de Marbella (fermé plus haut) : confirmé d'abord.
-  await page.click('[data-a="acces-commun"][data-k="marbella"][data-v="non"]');
-  cas("« Coupé » demande une confirmation", (await page.textContent("#f-titre")) === "Mot de passe commun de Marbella");
+  await page.click('[data-a="acces-commun"][data-k="marbella"]');
+  cas("décocher Marbella demande une confirmation, la case reste cochée d'ici là", (await page.textContent("#f-titre")) === "Mot de passe commun de Marbella" && await page.isChecked('[data-a="acces-commun"][data-k="marbella"]'));
   await page.click('#voile [data-a="acces-commun-ok"]');
   await toast("n’ouvre plus Marbella");
+  cas("coupé, Marbella est décoché", !(await page.isChecked('[data-a="acces-commun"][data-k="marbella"]')));
   // Le dernier accès permanent d'un site coupé : le refus arrive confirmation fermée.
   await page.hover('.ac-carte:has-text("Maître Rochat")');
   await page.click('.ac-carte:has-text("Maître Rochat") .ac-plus');
@@ -2449,11 +2452,11 @@ try {
   const neuf = await creerBien("Villa des accès");
   await page.waitForSelector('#voile [data-a="nouveau-ok"]');
   cas("la question vient une fois le message « Annonce créée » fermé : il ne couvre pas ses boutons", await page.evaluate(() => document.querySelector("#toast").hidden));
-  const question = await page.evaluate(() => [...document.querySelectorAll("#voile .bien-acces")].map((l) => [l.querySelector(".bien-acces-titre").textContent, l.querySelector('[aria-pressed="true"]').textContent]));
+  const question = await page.evaluate(() => [...document.querySelectorAll("#voile .biens-liste label")].map((l) => [l.textContent, l.querySelector("input").checked]));
   cas("à la création, la question vient pour chaque accès qui a une liste", (await page.textContent("#f-titre")) === "Accès à ce bien" && question.length === 2
-    && JSON.stringify(question.sort()) === JSON.stringify([["Mélanie Tappin", "Bloqué"], ["Visiteur", "Ouvert"]]));
+    && JSON.stringify(question.sort()) === JSON.stringify([["Mélanie Tappin", false], ["Visiteur", true]]));
   cas("…avec « Plus tard » et « Enregistrer »", (await page.textContent('#voile [data-a="annuler-fen"]')) === "Plus tard" && await page.locator('#voile [data-a="nouveau-ok"]').count() === 1);
-  await page.click('#voile .bien-acces:has-text("Mélanie Tappin") [data-a="nouveau-choix"][data-v="ouvert"]');
+  await page.check('#voile label:has-text("Mélanie Tappin") input');
   envois.length = 0;
   await page.click('#voile [data-a="nouveau-ok"]');
   await toast("Accès enregistrés");
@@ -2463,15 +2466,15 @@ try {
   // La question restée ouverte pendant qu'un autre appareil ou Alix règle ce bien (24.12.2026) : enregistrer sans toucher
   // au choix d'une personne le rouvrait, ou ramenait sa carte masquée au cadenas.
   const poserQuestion = async () => { await page.evaluate((x) => { questionNouveauBien(bienDe(x)); }, neuf); await page.waitForSelector('#voile [data-a="nouveau-ok"]'); envois.length = 0; };
-  const choisir = (nom, v) => page.click(`#voile .bien-acces:has-text("${nom}") [data-a="nouveau-choix"][data-v="${v}"]`);
-  const choisi = (nom) => page.textContent(`#voile .bien-acces:has-text("${nom}") [aria-pressed="true"]`);
+  const choisir = (nom, ouvert) => page.setChecked(`#voile label:has-text("${nom}") input`, ouvert);
+  const choisi = (nom) => page.isChecked(`#voile label:has-text("${nom}") input`);
   const enPlace = async (nom) => JSON.stringify((await personne(nom)).biens.liste[neuf]);
   const reglesParties = () => envois.filter((e) => e.chemin.endsWith("/biens/" + neuf)).length;
   await calme();
   await poserQuestion();
   await reglerAilleurs("Visiteur", neuf, MASQUEE);
   envois.length = 0;
-  await choisir("Mélanie Tappin", "bloque");
+  await choisir("Mélanie Tappin", false);
   await page.click('#voile [data-a="nouveau-ok"]');
   await toast("Accès enregistrés"); await calme();
   cas("un bien bloqué ailleurs, question ouverte, reste bloqué pour qui on n'a pas touché", (await enPlace("Visiteur")) === JSON.stringify(MASQUEE) && reglesParties() === 1, await enPlace("Visiteur"));
@@ -2483,16 +2486,16 @@ try {
   // Réglé des deux côtés : refusé, la question reste ouverte et montre le blocage en place. Deux Entrée d'affilée n'y passent pas outre.
   await poserQuestion();
   await reglerAilleurs("Visiteur", neuf, BLOQUE);
-  await choisir("Mélanie Tappin", "ouvert"); await choisir("Visiteur", "ouvert");
+  await choisir("Mélanie Tappin", true); await choisir("Visiteur", true);
   await page.focus('#voile [data-a="nouveau-ok"]');
   await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
   const refusee = await toast("Les biens ont changé entre-temps. Vérifiez, puis enregistrez.").catch(() => false);
   await calme();
   cas("un bien réglé ailleurs et ici : la question le dit, reste ouverte et le montre bloqué", refusee && !(await page.evaluate(() => document.querySelector("#voile").hidden))
-    && (await page.textContent("#f-titre")) === "Accès à ce bien" && (await choisi("Visiteur")) === "Bloqué" && (await choisi("Mélanie Tappin")) === "Ouvert");
+    && (await page.textContent("#f-titre")) === "Accès à ce bien" && !(await choisi("Visiteur")) && await choisi("Mélanie Tappin"));
   cas("…le serveur garde le blocage", (await enPlace("Visiteur")) === JSON.stringify(BLOQUE), await enPlace("Visiteur"));
   if (refusee) {
-    await choisir("Visiteur", "ouvert");
+    await choisir("Visiteur", true);
     await page.click('#voile [data-a="nouveau-ok"]');
     await toast("Accès enregistrés"); await calme();
   }

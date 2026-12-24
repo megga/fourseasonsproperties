@@ -91,6 +91,8 @@ button.r-titre{cursor:pointer}
 .r-espace{height:var(--e3)}
 .r-ligne{display:grid;grid-template-columns:180px minmax(0,1fr);gap:var(--e3);align-items:center;min-height:var(--h)}
 .r-lab{font-size:17px;color:var(--nuit)}
+.r-oui{grid-template-columns:220px minmax(0,1fr)}
+.r-oui>label{gap:12px;min-height:44px;font-size:17px;color:var(--nuit)}
 /* 4 px autour des commandes : le cadre du focus tient dans le pli sans être rogné. */
 .r-cmd{display:flex;gap:var(--e1);align-items:center;flex-wrap:wrap;padding:4px}
 .r-fen .choix-groupe button{display:inline-flex;align-items:center;gap:var(--e1);height:var(--h);padding:0 20px;font-size:var(--t-15)}
@@ -127,7 +129,7 @@ html[data-mode="sombre"] .pastille{background:var(--p-plein)}
   .r-titre .r-nom{font-size:var(--t-23)}
   .r-titre .r-dom{font-size:var(--t-13)}
   .r-ligne{grid-template-columns:minmax(0,1fr);gap:var(--e1)}
-  .r-lab{font-size:var(--t-15);font-weight:500}
+  .r-lab,.r-oui>label{font-size:var(--t-15);font-weight:500}
   .r-champ{width:100%;flex:1 1 100%}
   .r-cmd .saisie{font-size:16px;padding-right:54px}
   .r-copier{width:44px;height:44px;margin-top:-22px;right:2px}
@@ -153,7 +155,9 @@ html.a-teinte,html.a-teinte *,html.a-teinte *::before,html.a-teinte *::after{tra
 .pa-ligne{min-height:var(--h)}
 .pa-ligne.haut{align-items:start}
 .pa-ligne.haut>.pa-lab{padding-top:12px}
-.pa-lab{font-size:var(--t-15);color:var(--nuit)}
+.pa-lab,.pa-oui>label{font-size:var(--t-15);color:var(--nuit)}
+.pa-ligne.pa-oui{display:block}
+.pa-oui>label{gap:12px;min-height:44px}
 .pa-cmd{min-width:0}
 .pa-cmd .deroulant.saisie,.pa-cmd .saisie{width:100%;height:var(--h);padding-left:20px;font-size:var(--t-15)}
 /* Les boutons d'un choix : d'égale largeur, la colonne entière. */

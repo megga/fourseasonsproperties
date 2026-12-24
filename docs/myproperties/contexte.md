@@ -900,7 +900,8 @@ chaque connexion. Tout dans la gestion ou par Alix, sans redéployer.
   lui donner un mot de passe neuf rétablit son mot de passe commun, une fois
   le mot de passe du site écrit ; tant qu'il est coupé, Réglages dit « Coupé »
   au lieu du mot de passe à donner aux visiteurs, avec « Générer » à côté.
-  Couper demande une confirmation.
+  Couper demande une confirmation, comme décocher « Avec mot de passe » dans
+  Réglages, qui rend le site visible par tout le monde.
 - Les biens hors marché et le verrou des fiches gardent leur propre mot de
   passe et leur compteur (`gestion/essais.mjs`, dans D1).
 - **Les autres essais de mot de passe** (`gestion/essais.mjs`, 23.12.2026),
@@ -1026,8 +1027,8 @@ quand c'est elle qui l'admet) est touchée.
   Photo floutée, Texte caché, Mot de passe du bien) ou propres à un bien
   sous sa flèche ; les communs sont ceux d'`autres`, ou à défaut ceux du
   plus grand nombre de biens bloqués. La ligne de l'accès dit « N biens ouverts sur M ». À la création d'un
-  bien, une fenêtre « Accès à ce bien » demande Ouvert ou Bloqué pour chaque
-  accès actif qui a une liste et ouvre ce site ; « Enregistrer » n'envoie que
+  bien, une fenêtre « Accès à ce bien » montre une case par accès actif qui a
+  une liste et ouvre ce site, cochée quand le bien lui est ouvert ; « Enregistrer » n'envoie que
   les choix changés, « Plus tard » laisse le bien suivre `autres`. La fiche
   d'un bien de `reserves` montre son mot de passe.
 - **Pas encore** : Alix sur WhatsApp (« ouvre la villa de Cologny à

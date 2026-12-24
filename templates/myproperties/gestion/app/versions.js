@@ -6,6 +6,15 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.23.0",
+    date: "24 décembre 2026",
+    changements: [
+      ["Amélioration", "Une case à cocher remplace les boutons là où on dit oui ou non : le type de bien d'un contact, les sites d'un accès, le mot de passe commun, la question « Accès à ce bien » et les réglages d'Alix."],
+      ["Amélioration", "Dans Réglages, chaque site a deux cases, Avec mot de passe et Fiches verrouillées. Le mot de passe du site est à côté de la première."],
+      ["Amélioration", "Rendre un site visible par tout le monde demande maintenant une confirmation."],
+    ],
+  },
+  {
     numero: "V2.22.2",
     date: "24 décembre 2026",
     changements: [

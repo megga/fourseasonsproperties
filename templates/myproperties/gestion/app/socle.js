@@ -108,6 +108,12 @@ function prechargerVoisines() {
   const n = b.photos.length;
   [1, -1, 2].forEach((d) => { const p = b.photos[(S.photo + d + n) % n]; if (p) new Image().src = p.src; });
 }
+// Une case à cocher (app.css, .case) : data-a, data-v et data-k disent son geste, comme sur un bouton ; `el.checked` donne
+// déjà le choix. Un geste qui demande une confirmation annule le clic : la case garde l'état en place.
+const caseA = (a, v, k, mis, id = "") => `<input type="checkbox" class="case"${id && ` id="${id}"`} data-a="${a}" data-v="${v}" data-k="${esc(k)}"${mis ? " checked" : ""}>`;
+const caseL = (a, v, k, mis, l) => `<label>${caseA(a, v, k, mis)}<span>${l}</span></label>`;
+// Le serveur refuse : la case revient à ce qui est enregistré.
+const caseSuit = (el, envoi) => envoi.catch((e) => { if (el?.type === "checkbox") el.checked = !el.checked; throw e; });
 const pluriel = (n, un, plusieurs) => n + " " + (n > 1 ? plusieurs : un);
 const options = (val, liste) => liste.map(([v, t]) => `<option value="${esc(v)}"${val === v ? " selected" : ""}>${esc(t)}</option>`).join("");
 

@@ -454,6 +454,10 @@ try {
     const loin = (a, b) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
     return r.every((a) => a.width >= 100 && a.left >= fen.left - 1 && a.right <= fen.right + 1) && loin(r[0], r[1]) && loin(r[0], r[2]) && loin(r[1], r[2]);
   }));
+  cas("Nouvel accès : les trois sites sur une ligne, chacun sur 44 px", await page.evaluate(() => {
+    const r = [...document.querySelectorAll('#voile label:has([data-a="acces-site"])')].map((l) => l.getBoundingClientRect());
+    return r.length === 3 && r.every((l) => l.height >= 44 && Math.abs(l.top - r[0].top) < 1);
+  }));
   // Ouverte, la fenêtre reste au-dessus de la barre du bas, sans défiler ; avec le message d'un manque, elle ne défile
   // pas non plus (elle touchait déjà la barre de 2 px avant le prénom : 782 px pour 780).
   const mesure = () => page.evaluate(() => { const f = document.querySelector("#voile .fenetre");
@@ -631,7 +635,7 @@ try {
   const questionTel = await page.evaluate(() => { const f = document.querySelector("#voile .fenetre").getBoundingClientRect(); return { bas: f.bottom, barre: document.querySelector("#bas").getBoundingClientRect().top, deborde: document.documentElement.scrollWidth > innerWidth }; });
   const ciblesQuestion = await petites("#voile .fenetre");
   cas("la question d'un bien neuf tient à l'écran, gestes de 44 px", questionTel.bas <= questionTel.barre + 1 && !questionTel.deborde && !ciblesQuestion.length
-    && (await page.textContent('#voile .bien-acces [aria-pressed="true"]')) === "Bloqué");
+    && !(await page.isChecked("#voile .biens-liste input")));
   await page.tap('#voile [data-a="annuler-fen"]');
   cas("« Plus tard » ferme sans rien changer", await page.evaluate(() => document.querySelector("#voile").hidden)
     && await page.evaluate((x) => API.personnes().then((r) => r.personnes.every((p) => !p.biens || !(x in p.biens.liste))), neufTel));
@@ -639,12 +643,12 @@ try {
   await page.evaluate((x) => { questionNouveauBien(bienDe(x)); }, neufTel);
   await page.waitForSelector('#voile [data-a="nouveau-ok"]');
   await page.evaluate((x) => API.personnes().then((r) => { const p = r.personnes.find((q) => q.nom === "Maître Rochat"); return API.regleBien(p.id, x, regleDe(p.biens, x), { carte: "masquee", flou: false, texte: true, mdp: true }); }), neufTel);
-  await page.tap('#voile .bien-acces:has-text("Maître Rochat") [data-a="nouveau-choix"][data-v="ouvert"]');
+  await page.tap('#voile label:has-text("Maître Rochat")');
   await page.tap('#voile [data-a="nouveau-ok"]');
   await toast("Les biens ont changé entre-temps");
   await finies();
   await capture("question-changee-tel");
-  cas("la question, bien réglé ailleurs, au doigt : le bien s'y montre bloqué", (await page.textContent('#voile .bien-acces:has-text("Maître Rochat") [aria-pressed="true"]')) === "Bloqué");
+  cas("la question, bien réglé ailleurs, au doigt : le bien s'y montre bloqué", !(await page.isChecked('#voile label:has-text("Maître Rochat") input')));
   // La fenêtre grandit avec le nombre de personnes : mesuré de une à huit lignes.
   const couverts = await page.evaluate(() => Array.from({ length: 8 }, (_, k) => {
     const l = document.querySelector("#voile .biens-liste");
