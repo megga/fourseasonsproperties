@@ -393,6 +393,7 @@ label:active>.case{transform:scale(.92)}
   .fenetre-biens .biens-liste{height:auto;max-height:none;overflow:visible}
   /* Couché, l'en-tête et le pied se resserrent : le premier bien se voit au-dessus d'« Enregistrer ». */
   .fenetre-biens:has(#biens-liste){scroll-padding-bottom:76px}
+  #voile:not([hidden]):has(#biens-liste) ~ .toast{top:calc(16px + env(safe-area-inset-top,0px));bottom:auto}
   .fenetre-biens:has(#biens-liste) .f-entete-fen{display:flex;align-items:baseline;gap:12px;padding-block:var(--e2) 4px}
   .fenetre-biens:has(#biens-liste) .f-champs{padding-top:var(--e1);row-gap:4px}
   .fenetre-biens:has(#biens-liste) .pied{padding-block:12px}

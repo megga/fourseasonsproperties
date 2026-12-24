@@ -2227,7 +2227,8 @@ try {
   const reglages = (slug = "") => page.evaluate((x) => [...document.querySelectorAll(`#biens-liste [data-a="biens-regle"][data-k="${x}"]`)].map((c) => c.closest("label").textContent + (c.checked ? " oui" : "")).join("|"), slug);
   const deplier = (slug) => page.click(`#biens-liste [data-a="biens-plier"][data-v="${slug}"]`);
   const sousLigne = (slug) => page.textContent(`#biens-liste .bien-l[data-bien="${slug}"] .sous`);
-  const enregistrerBiens = async () => { envois.length = 0; await page.click('#voile [data-a="biens-ok"]'); await toast("Biens enregistrés"); return envois.find((e) => /^\/personnes\/[0-9a-f]{12}$/.test(e.chemin))?.corps; };
+  // Après l'enregistrement, la page relit les mots de passe des biens et redessine ses cartes : un clic juste avant se perdrait.
+  const enregistrerBiens = async () => { envois.length = 0; const relus = page.waitForResponse((r) => r.request().method() === "GET" && r.url().endsWith("/api/gestion/acces")); await page.click('#voile [data-a="biens-ok"]'); await toast("Biens enregistrés"); await (await relus).finished(); return envois.find((e) => /^\/personnes\/[0-9a-f]{12}$/.test(e.chemin))?.corps; };
   const auDepart = await montres();
   cas("Biens : « Biens » ouvre la fenêtre, avec le nom de l'accès", (await page.textContent("#f-titre")) === "Biens" && (await page.textContent("#voile .f-entete-fen p")) === "Mélanie Tappin");
   cas("Biens : chaque bien des sites de l'accès une seule fois, sans mandat hors marché ni archivé", auDepart.length === tous.length && tous.every((x) => auDepart.includes(x))
@@ -2405,7 +2406,7 @@ try {
     const etat = (avant) => ({ avant, autres: avant?.autres ?? "ouvert", liste: { ...avant?.liste }, commun: B, propres: {} });
     const net = ({ autres, liste }) => ({ autres, liste });
     const poser = (avant, relus, geste) => { const e = etat(avant); geste(e); reposerBiens(e, relus); return net(e); };
-    const tout = (v) => (e) => reglerTout(e, v, ["a", "b", "c"]), bien = (k, r) => (e) => poserRegle(e, k, r);
+    const tout = (v) => (e) => reglerTout(e, v, ["a", "b", "c"], ["archive"]), bien = (k, r) => (e) => poserRegle(e, k, r);
     const seul = (avant, geste) => { const e = etat(avant); geste(e); return net(e); };
     return [
       ["tout bloqué ailleurs : le reste suit, le bien réglé ici garde son réglage", poser(null, tous, bien("c", M)), { autres: B, liste: { c: M } }],
@@ -2414,8 +2415,10 @@ try {
       ["un bien rouvert ailleurs reste ouvert si on n'y a pas touché", poser(un(B), null, bien("c", B)), { autres: "ouvert", liste: { c: B } }],
       ["tout bloquer ne ramène pas une carte masquée ailleurs", poser(null, un(M), tout(false)), { autres: B, liste: { a: M } }],
       ["tout bloquer tient quand tout a été ouvert ailleurs", poser({ autres: B, liste: { c: "ouvert" } }, null, tout(false)), tous],
-      ["« Tout ouvrir » ne lève pas le blocage d'un bien que la fenêtre ne connaît pas", poser(tous, { autres: B, liste: { inconnu: M } }, tout(true)), { autres: "ouvert", liste: { inconnu: M } }],
+      ["« Tout ouvrir » ne lève pas le blocage d'un bien que la fenêtre ne connaît pas", poser(tous, { autres: B, liste: { inconnu: M } }, tout(true)), { autres: "ouvert", liste: { archive: B, inconnu: M } }],
       ["« Tout ouvrir » garde le blocage d'un bien archivé, que la fenêtre ne montre pas", seul({ autres: "ouvert", liste: { a: B, archive: M } }, tout(true)), { autres: "ouvert", liste: { archive: M } }],
+      ["« Tout ouvrir » garde aussi le blocage d'un bien archivé qui suivait les autres", seul(tous, tout(true)), { autres: "ouvert", liste: { archive: B } }],
+      ["tout bloqué puis rouvert, un bien archivé qui était ouvert le reste", seul(null, (e) => { tout(false)(e); tout(true)(e); }), { autres: "ouvert", liste: {} }],
       ["tout bloquer n'ouvre pas un bien archivé", seul({ autres: "ouvert", liste: { archive: M } }, tout(false)), { autres: B, liste: { archive: M } }],
       ["les réglages communs sont ceux du plus grand nombre de biens bloqués", communDe({ autres: "ouvert", liste: { a: M, b: M, c: B } }, ["a", "b", "c"]), M],
       ["à égalité, le blocage habituel", communDe({ autres: "ouvert", liste: { a: M, b: B } }, ["a", "b", "c"]), B],
