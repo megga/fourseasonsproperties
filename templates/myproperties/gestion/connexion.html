@@ -36,11 +36,12 @@
   * { box-sizing: border-box; }
   html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
   body { margin: 0; background: var(--page); color: var(--encre); font: 400 16px/1.5 'FSP Poppins', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-  .page { position: relative; min-height: 100vh; min-height: 100dvh; display: grid; padding: 40px; overflow: hidden; }
+  /* minmax(0, …) et pas 1fr seul : Safari donne à un champ en Poppins 330 px d'office, et la colonne débordait de l'iPhone. */
+  .page { position: relative; min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); padding: 40px; overflow: hidden; }
   .ombre { position: absolute; right: -150px; bottom: -60px; width: 900px; aspect-ratio: 1; background: url("/gestion/decor/geneve.svg") center / contain no-repeat; opacity: .08; filter: grayscale(1) invert(1); mix-blend-mode: screen; }
   main {
     position: relative; width: 100%; max-width: 1440px; height: min(100%, 900px); min-height: 660px; margin: auto;
-    display: grid; grid-template-columns: 1fr 1fr; background: var(--droite); border-radius: 40px; overflow: hidden;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--droite); border-radius: 40px; overflow: hidden;
     animation: entree .6s cubic-bezier(.23, 1, .32, 1) both;
   }
   @keyframes entree { from { opacity: 0; } }
@@ -107,7 +108,7 @@
     html[data-mode="sombre"] { --page: #1b1d20; --droite: #1b1d20; }
     .page { padding: 0; }
     .ombre, .note { display: none; }
-    main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; min-height: 100vh; min-height: 100dvh; border-radius: 0; }
+    main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; height: auto; min-height: 100vh; min-height: 100dvh; border-radius: 0; }
     .gauche { display: block; padding: calc(40px + env(safe-area-inset-top, 0px)) 24px 0; }
     .logo { width: 220px; margin: 0 auto clamp(64px, calc(100dvh - min(100vw, 500px) - 374px), 112px); }
     h1 { margin-bottom: 24px; font-size: 28px; }
