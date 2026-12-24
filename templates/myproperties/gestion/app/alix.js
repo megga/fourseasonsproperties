@@ -71,7 +71,6 @@
   const IC = {
     etoile: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5C12.8 9.4 14.6 11.2 21.5 12C14.6 12.8 12.8 14.6 12 21.5C11.2 14.6 9.4 12.8 2.5 12C9.4 11.2 11.2 9.4 12 2.5Z"/></svg>',
     micro: fa("microphone", 20),
-    stop: fa("stop", 14),
     envoyer: fa("arrow-up", 20),
     chev: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
     trace: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.5 4.9 2.6 7 9.5 9.5-6.9 2.5-9 4.6-9.5 9.5-.5-4.9-2.6-7-9.5-9.5 6.9-2.5 9-4.6 9.5-9.5z" fill="currentColor"/></svg>',
@@ -306,7 +305,7 @@
     clearTimeout(tFocus);
     clearTimeout(tRelecture);
     finirFlux();
-    if (moteur && moteur.etat === "ecoute") moteur.arreter();
+    if (moteur && (moteur.etat === "ecoute" || moteur.etat === "ouverture")) moteur.arreter();
     document.body.classList.remove("ax-ouvert");
     D.bouton.setAttribute("aria-expanded", "false");
     majBouton();
@@ -2127,7 +2126,8 @@
   // quand il change. Un texte écrit entre-temps le rend à « Envoyer ».
   function majEnvoi() {
     ajusterChamp();
-    const texte = !!D.champ.value.trim() && !dicteeOccupee(), arret = (E.attente || !!E.arret) && !texte;
+    // Le micro capte : « Envoyer » marche déjà, il termine la dictée et l'envoie.
+    const texte = dicteeOccupee() ? moteur.capte : !!D.champ.value.trim(), arret = (E.attente || !!E.arret) && !texte;
     if (D.envoyer.classList.contains("ax-arreter") !== arret) {
       D.envoyer.classList.toggle("ax-arreter", arret);
       D.envoyer.innerHTML = arret ? IC.arreter : IC.envoyer;
@@ -2154,6 +2154,10 @@
   const sansSuite = () => { const m = E.messages.at(-1); return !!m && (m.de !== "alix" || !!m.excuse); };
   function envoyer(choix) {
     const texte = choix ? choix.texte : D.champ.value.trim();
+    if (!choix && dicteeOccupee()) {
+      if (moteur.capte && !E.jointes.some((j) => j.etat !== "ok")) { envoiDicte = true; moteur.arreter(); }
+      return;
+    }
     if (!texte || dicteeOccupee() || (!choix && E.jointes.some((j) => j.etat !== "ok"))) return;
     const bien = (choix && choix.bien) || null, horsLigne = navigator.onLine === false;
     const attend = !horsLigne && !!(E.attente || E.arret || E.enAttente.some((x) => !x.rendu));
@@ -2567,22 +2571,45 @@
   }
   function finirFlux(sansSuite) { if (E.flux && E.flux.finir) E.flux.finir(sansSuite === true); }
 
-  // ─── La dictée (app/dictee.js), comme dans Notes ─────────────────
-  let moteur = null, avantDictee = "";
+  // ─── La dictée (app/dictee.js) ─────────────────
+  // Le texte est posé tel que dicté, sans la remise au propre de Notes : elle ferait attendre, et Alix comprend sans elle.
+  // envoiDicte : « Envoyer » pressé pendant la dictée, le message part dès que ses derniers mots sont transcrits.
+  let moteur = null, avantDictee = "", envoiDicte = false;
+  // Deux notes brèves au clic : montantes quand la dictée part, descendantes quand elle s'arrête. Un son qui ne peut pas
+  // se jouer n'empêche rien.
+  function sonMicro(part) {
+    try {
+      const c = new (window.AudioContext || window.webkitAudioContext)(), t = c.currentTime + 0.01;
+      (part ? [587, 880] : [880, 587]).forEach((f, k) => {
+        const o = c.createOscillator(), v = c.createGain(), d = t + k * 0.07;
+        o.type = "sine"; o.frequency.value = f;
+        v.gain.setValueAtTime(0, d);
+        v.gain.linearRampToValueAtTime(0.12, d + 0.01);
+        v.gain.exponentialRampToValueAtTime(0.0001, d + 0.13);
+        o.connect(v); v.connect(c.destination);
+        o.start(d); o.stop(d + 0.14);
+      });
+      setTimeout(() => c.close().catch(() => {}), 500);
+    } catch {}
+  }
   function brancherDictee() {
     moteur = Dictee.creer({
       ouvrir: () => API.dictee(),
-      propre: (texte) => API.dicteePropre(texte).then((r) => r.texte),
       WebSocket: window.WebSocket,
       capteur: Dictee.capteurNavigateur,
       surChange: () => majDictee(),
+      surNiveau: (n) => {
+        if (!CALME_AX.matches) D.dictee.querySelectorAll(".ax-egaliseur i").forEach((b, k) => { b.style.transform = `scaleY(${(0.2 + 0.8 * n[k]).toFixed(2)})`; });
+      },
     });
     D.dictee.addEventListener("click", (e) => {
       const b = e.target.closest("button");
       if (!b) return;
-      if (moteur.etat === "ecoute") { moteur.arreter(); return; }
+      if (moteur.etat === "ecoute" || moteur.etat === "ouverture") { sonMicro(false); moteur.arreter(); return; }
       if (moteur.occupe) return;
+      sonMicro(true);
       avantDictee = D.champ.value;
+      envoiDicte = false;
       erreurDepot("");
       moteur.demarrer();
     });
@@ -2590,12 +2617,8 @@
   }
   // Une dictée longue est coupée à 4 000 caractères, comme la frappe (maxlength) et la route (gestion/alix.mjs).
   const joindre = (...p) => [...p.map((x) => String(x || "").trim()).filter(Boolean).join(" ")].slice(0, 4000).join("");
-  let tMinuteur = 0;
   function majDictee() {
     const e = moteur.etat;
-    clearInterval(tMinuteur);
-    // Un échec de la mise au propre garde le texte tel que dicté : le panneau n'a pas d'autre choix à proposer.
-    if (e === "echec") { moteur.garder(); return; }
     if (e === "pose") {
       D.champ.value = joindre(avantDictee, moteur.texteFinal());
       moteur.oublier();
@@ -2604,15 +2627,16 @@
       majEnvoi();
       // Le curseur suit le texte dicté si la personne ne tient rien d'autre que le micro ; au doigt, rien ne bouge.
       if (E.ouvert && !AU_DOIGT.matches && (rienTenu() || D.dictee.contains(document.activeElement))) D.champ.focus({ preventScroll: true });
+      envoyerDicte();
       return;
     }
     if (moteur.occupe) {
       D.champ.readOnly = true;
       D.champ.value = joindre(avantDictee, moteur.texteNet(), moteur.texteGris(), moteur.provisoire());
-      if (e === "ecoute") tMinuteur = setInterval(() => { const s = D.dictee.querySelector(".ax-ecoute span"); if (s) s.textContent = moteur.minuteur(); }, 500);
     } else {
       D.champ.readOnly = false;
       if (e === "repos" && moteur.erreur) {
+        envoiDicte = false;
         D.champ.value = avantDictee;
         // Les phrases de la dictée dans Notes (app/dictee.js).
         const t = Dictee.TEXTES, tel = TELEPHONE.matches;
@@ -2621,23 +2645,31 @@
     }
     dessinerMicro();
     majEnvoi();
+    if (e === "repos") envoyerDicte();
   }
-  // Un seul bouton, mis à jour sur place : il garde le focus de « Dicter » à « Arrêter la dictée ». Occupé, il s'éteint
-  // sans `disabled`. L'écoute s'annonce une fois.
-  let ecoutait = false;
+  // « Envoyer » pressé pendant la dictée : le message part, s'il a un texte.
+  function envoyerDicte() {
+    if (!envoiDicte) return;
+    envoiDicte = false;
+    envoyer();
+  }
+  // Un seul bouton, mis à jour sur place : il garde le focus de « Dicter » à « Arrêter la dictée ». La pastille, l'égaliseur
+  // seul, arrive au clic, grise ; elle passe au rouge quand le micro capte, et ses barres suivent la voix. Pendant la fin de la dictée, le
+  // micro s'éteint sans `disabled`. L'écoute s'annonce une fois.
+  let pastille = false, captait = false;
   function dessinerMicro() {
-    const ecoute = moteur.etat === "ecoute", nom = ecoute ? T.arreter : T.dicter;
+    const capte = moteur.capte, ouvre = moteur.ouvre, montre = capte || ouvre, nom = capte ? T.arreter : T.dicter;
     let b = D.dictee.querySelector("button");
     if (!b) { b = document.createElement("button"); b.type = "button"; D.dictee.appendChild(b); }
-    if (!b.firstChild || ecoute !== ecoutait) {
-      b.className = ecoute ? "ax-ecoute" : "ax-rond";
-      b.innerHTML = ecoute ? `${IC.stop}<span>${moteur.minuteur()}</span>` : IC.micro;
-      b.setAttribute("aria-label", nom);
-      b.title = nom;
-      if (ecoute) annoncer(T.arreter);
-    }
-    ecoutait = ecoute;
-    if (!ecoute && moteur.occupe) b.setAttribute("aria-disabled", "true");
+    if (!b.firstChild || montre !== pastille) b.innerHTML = montre ? `<span class="ax-egaliseur" aria-hidden="true">${"<i></i>".repeat(9)}</span>` : IC.micro;
+    b.className = montre ? "ax-ecoute" + (ouvre ? " ax-ouvre" : "") : "ax-rond";
+    b.setAttribute("aria-label", nom);
+    b.title = nom;
+    if (capte && !captait) annoncer(T.arreter);
+    pastille = montre;
+    captait = capte;
+    if (ouvre) b.setAttribute("aria-busy", "true"); else b.removeAttribute("aria-busy");
+    if (!montre && moteur.occupe) b.setAttribute("aria-disabled", "true");
     else b.removeAttribute("aria-disabled");
   }
 

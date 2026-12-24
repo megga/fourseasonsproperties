@@ -104,10 +104,11 @@ console.log("L'ouverture");
 {
   const b = banc();
   const parti = b.moteur.demarrer();
-  cas("le micro s'ouvre d'abord : état « ouverture », pas encore de session", parti && b.moteur.etat === "ouverture" && b.sessions === 0);
+  cas("le micro et la session se demandent ensemble : état « ouverture », rien n'est capté, pas de WebSocket", parti && b.moteur.etat === "ouverture" && b.moteur.ouvre && !b.moteur.capte && b.sessions === 1 && prises.length === 0);
   await videTout();
   cas("puis une session, et le WebSocket de son adresse", b.sessions === 1 && prises.length === 1 && prises[0].adresse.endsWith("token=j1"));
   b.parler(5);
+  cas("le micro capte avant que la session démarre", b.moteur.capte && !b.moteur.ouvre);
   cas("ce qui est dit avant que la session démarre attend", prises[0].recus.length === 0 && b.moteur.etat === "ouverture");
   prises[0].demarrer();
   await videTout();
@@ -118,6 +119,39 @@ console.log("L'ouverture");
   b.parler(3);
   cas("ensuite l'audio part aussitôt", prises[0].audio().length === 8);
   cas("une deuxième pression ne relance rien", b.moteur.demarrer() === false && b.sessions === 1);
+}
+
+console.log("Arrêter ou envoyer avant que la session soit ouverte");
+{
+  const b = banc({ propre: undefined });
+  b.moteur.demarrer(); await videTout();
+  b.parler(4);
+  b.moteur.arreter(); b.moteur.arreter(); await videTout();
+  cas("le micro se ferme, ce qui est dit attend la session", b.arrete === 1 && b.moteur.occupe && !b.moteur.capte && !b.moteur.ouvre && !prises[0].ferme);
+  prises[0].demarrer(); await videTout();
+  cas("la session ouverte reçoit tout, puis fige", prises[0].audio().length === 4 && prises[0].commits().length === 1);
+  await b.temps.avancer(2_500);
+  prises[0].fige("Bonjour Alix."); await b.temps.avancer(500);
+  cas("rien n'est perdu", b.moteur.etat === "pose" && b.moteur.texteBrut() === "Bonjour Alix.");
+}
+{
+  const b = banc();
+  b.moteur.demarrer(); await videTout();
+  b.moteur.arreter(); await videTout();
+  cas("arrêtée avant le premier son : abandonnée", b.moteur.etat === "repos" && b.moteur.erreur === "" && prises[0].ferme);
+}
+
+console.log("Sans remise au propre, et le niveau de la voix");
+{
+  const temps = fauxTemps(), niv = [];
+  prises = [];
+  let capte;
+  const m = creer({ horloge: temps, WebSocket: FauxWS, capteur: async (f) => { capte = f; return { arreter() {} }; }, ouvrir: async () => ({ adresse: "wss://x", mots: [], duree: 300 }), surNiveau: (n) => niv.push(n) });
+  m.demarrer(); await videTout(); prises[0].demarrer(); await videTout();
+  capte(new Int16Array(1600)); capte(new Int16Array(1600).fill(8000));
+  cas("neuf niveaux par paquet : 0 dans le silence, haut quand on parle", niv.length === 2 && niv[0].length === 9 && niv[0].every((v) => v === 0) && niv[1].every((v) => v > 0.9 && v <= 1));
+  prises[0].fige("Euh bonjour."); m.arreter(); await temps.avancer(2_000);
+  cas("le texte est posé tel que dicté", m.etat === "pose" && m.texteFinal() === "Euh bonjour.");
 }
 
 console.log("Le texte en direct");
@@ -339,7 +373,7 @@ console.log("Le micro refusé, et les erreurs du service");
 {
   const b = banc({ refus: "NotAllowedError" });
   b.moteur.demarrer(); await videTout();
-  cas("micro refusé : repos, erreur « refuse », aucune session demandée", b.moteur.etat === "repos" && b.moteur.erreur === "refuse" && b.sessions === 0);
+  cas("micro refusé : repos, erreur « refuse », aucun WebSocket", b.moteur.etat === "repos" && b.moteur.erreur === "refuse" && prises.length === 0);
 }
 {
   const b = banc({ ouvertures: [Object.assign(new Error("trop"), { statut: 429 })] });
@@ -433,7 +467,7 @@ console.log("Le micro du navigateur (Safari muet, piste arrêtée)");
     const b = banc({ capteur: (surAudio, surFin) => capteurNavigateur(surAudio, surFin, m.d) });
     b.moteur.demarrer();
     await new Promise((r) => setTimeout(r, 120)); await videTout();
-    cas("le micro qui ne répond pas (délai) : le moteur revient au repos, erreur « panne », sans session", b.moteur.etat === "repos" && b.moteur.erreur === "panne" && b.sessions === 0);
+    cas("le micro qui ne répond pas (délai) : le moteur revient au repos, erreur « panne », sans WebSocket", b.moteur.etat === "repos" && b.moteur.erreur === "panne" && prises.length === 0);
   }
   f = fauxSon({ reveil: "muet" });
   r = await issue(capteurNavigateur(() => {}, null, f.d));
