@@ -31,12 +31,12 @@ env:
   TZ: Europe/Zurich
 
 # Les suites tournent en parallèle depuis le 24.12.2026 : l'une après l'autre, elles
-# prenaient 31 à 37 minutes. Le total suit la plus longue, gestion-navigateur (13 min).
+# prenaient 31 à 37 minutes. Le total suit la plus longue, gestion-navigateur (11 à 13 min).
 jobs:
   unitaires:
     name: npm test et garde du rendu
     runs-on: ubuntu-latest
-    # 10 à 11 minutes mesurées, installation comprise.
+    # 7 à 10 minutes, installation comprise.
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -72,7 +72,7 @@ jobs:
   navigateur:
     name: ${{ matrix.nom }}
     runs-on: ubuntu-latest
-    # 13 minutes pour la plus longue, plus l'installation de Chromium : 13 s d'ordinaire,
+    # 11 à 13 minutes pour la plus longue, plus l'installation de Chromium : 13 s d'ordinaire,
     # plus de 5 minutes certains jours (23.12.2026).
     timeout-minutes: 30
     strategy:
@@ -84,7 +84,7 @@ jobs:
             suites: gestion-navigateur
           - nom: Alix en panneau
             suites: gestion-alix-navigateur
-          # Les trois courtes ensemble (7 min) : moins que chacune des deux autres.
+          # Les trois courtes ensemble (6 min) : moins que chacune des deux autres.
           - nom: Téléphone, revue et dictée
             suites: gestion-telephone gestion-revue-navigateur gestion-dictee-navigateur
     steps:
