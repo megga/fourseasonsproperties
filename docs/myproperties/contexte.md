@@ -1017,10 +1017,13 @@ quand c'est elle qui l'admet) est touchée.
   usage, protège le bien.
 - **La gestion** (`gestion/app/acces.js`) : « Biens » dans la ligne dépliée
   d'un accès ouvre la fenêtre Biens (les biens des sites de la personne, sans
-  les mandats hors marché ni les archivés ; « Tout ouvrir », « Tout
-  bloquer », la recherche ; chaque bien Ouvert ou Bloqué, puis Carte avec
-  cadenas ou Carte masquée, Photo floutée, Texte caché, Mot de passe du
-  bien). La ligne de l'accès dit « N biens ouverts sur M ». À la création d'un
+  les mandats hors marché ni les archivés ; une case par bien, cochée quand
+  il est ouvert). « Tout ouvrir » règle tous les biens et `autres`, ou les
+  seuls biens trouvés pendant une recherche ; un bien archivé garde son
+  blocage. « Bloqués » porte les réglages, communs à tous (Carte masquée,
+  Photo floutée, Texte caché, Mot de passe du bien) ou propres à un bien
+  sous sa flèche ; les communs sont ceux d'`autres`, ou à défaut ceux du
+  plus grand nombre de biens bloqués. La ligne de l'accès dit « N biens ouverts sur M ». À la création d'un
   bien, une fenêtre « Accès à ce bien » demande Ouvert ou Bloqué pour chaque
   accès actif qui a une liste et ouvre ce site ; « Plus tard » le laisse
   suivre `autres`. La fiche d'un bien de `reserves` montre son mot de passe.

@@ -96,7 +96,7 @@ const centre = async (sel) => { const l = page.locator(sel).first(); await l.wai
 // Une animation sans fin (endTime infini) ne s'attend pas.
 const finies = () => page.evaluate(() => Promise.all(document.getAnimations()
   .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => null))).then(() => null));
-const petites = async (racine) => (await finies(), page.evaluate((r) => [...document.querySelectorAll(`${r} button, ${r} a, ${r} .deroulant`)].filter((e) => {
+const petites = async (racine) => (await finies(), page.evaluate((r) => [...document.querySelectorAll(`${r} button, ${r} a, ${r} .deroulant, ${r} label:has(.case)`)].filter((e) => {
   const b = e.getBoundingClientRect(), s = getComputedStyle(e);
   return b.width > 0 && b.height > 0 && s.visibility !== "hidden" && !e.closest(".vignettes") && (b.height < 44 || b.width < 44);
 }).map((e) => `${(e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 20)} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`), racine));
@@ -563,16 +563,27 @@ try {
   const biensTel = await fen();
   cas("Biens : au-dessus de la barre du bas, la fenêtre ne défile pas, la liste défile seule", biensTel.bas <= biensTel.barre + 1 && biensTel.defile <= 1 && biensTel.liste && biensTel.hauteur >= 200);
   cas("Biens : 16 px au moins sous la recherche, le clavier ne s'ouvre pas tout seul", biensTel.ecart >= 16 && !biensTel.clavier);
+  const lignesTel = await page.evaluate(() => { const l = document.querySelector("#biens-liste").getBoundingClientRect();
+    const r = [...document.querySelectorAll("#biens-liste .bien-l")].map((x) => x.getBoundingClientRect());
+    return { vues: r.filter((x) => x.top >= l.top - 1 && x.bottom <= l.bottom + 1).length, haute: Math.max(...r.map((x) => x.height)), coupees: [...document.querySelectorAll("#biens-liste .bien-ref")].filter((x) => x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().right > innerWidth - 16).length }; });
+  cas("Biens : quatre biens au moins se voient d'un coup, sur deux lignes, aucune référence coupée", lignesTel.vues >= 4 && lignesTel.haute <= 70 && !lignesTel.coupees, JSON.stringify(lignesTel));
   const premierBien = await page.getAttribute('#biens-liste [data-a="biens-etat"]', "data-k");
-  await page.tap(`#biens-liste [data-a="biens-etat"][data-k="${premierBien}"][data-v="bloque"]`);
+  const caseTel = (slug) => `#biens-liste [data-a="biens-etat"][data-k="${slug}"]`;
+  await page.tap(`#biens-liste .bien-l[data-bien="${premierBien}"] .bien-titre`);
+  cas("un appui sur la ligne décoche le bien", !(await page.isChecked(caseTel(premierBien))));
+  await capture("biens-tel");
+  await page.tap('#biens-vues [data-v="bloques"]');
+  await page.tap(`#biens-liste [data-a="biens-plier"][data-v="${premierBien}"]`);
   const bloqueTel = await fen();
-  cas("Bloqué au doigt : les réglages tiennent dans la fenêtre, rien ne déborde", await page.locator(`#biens-liste [data-a="biens-bascule"][data-k="${premierBien}"]`).count() === 3 && !bloqueTel.deborde && bloqueTel.defile <= 1);
+  cas("Bloqués au doigt : les réglages tiennent dans la fenêtre, rien ne déborde", await page.locator(`#biens-liste [data-a="biens-regle"][data-k="${premierBien}"]`).count() === 4 && !bloqueTel.deborde && bloqueTel.defile <= 1);
   const ciblesBiens = await petites("#voile .fenetre");
+  await capture("biens-bloques-tel");
   cas("Biens : chaque geste fait 44 px", !ciblesBiens.length);
   if (ciblesBiens.length) console.log("       " + ciblesBiens.join(" | "));
-  await page.tap('#voile [data-a="biens-tout"][data-v="bloquer"]');
+  await page.tap('#biens-vues [data-v="tous"]');
+  await page.tap(".biens-tout"); await page.tap(".biens-tout");
   const nTel = await page.evaluate(() => biensDeLAcces(accesDe(ACCES.biens.id)).length);
-  cas("« Tout bloquer » au doigt : aucun bien ouvert", (await page.textContent("#biens-compte")) === `Aucun bien ouvert sur ${nTel}`);
+  cas("tout bloqué au doigt : aucun bien ouvert", (await page.textContent('#biens-vues [data-v="bloques"]')) === `Bloqués ${nTel}` && await page.locator("#biens-liste .case:checked").count() === 0);
   await page.tap('#voile [data-a="biens-ok"]');
   await toast("Biens enregistrés");
   cas("la page de la personne le dit", (await page.textContent("#vue .ac-p")).includes(`Aucun bien ouvert sur ${nTel}`));
@@ -581,9 +592,9 @@ try {
   await page.waitForSelector("#biens-liste");
   await page.evaluate((slug) => API.regleBien(ACCES.biens.id, slug, { carte: "cadenas", flou: false, texte: false, mdp: true }), premierBien);
   await page.tap('#voile [data-a="biens-ok"]');
-  await toast("Les biens ont changé entre-temps");
+  await page.locator("#manque", { hasText: "Les biens ont changé entre-temps" }).waitFor({ timeout: 8000 });
   await finies();
-  const [msgTel, okTel] = await page.evaluate(() => ["#toast", '#voile [data-a="biens-ok"]'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }));
+  const [msgTel, okTel] = await page.evaluate(() => ["#manque", '#voile [data-a="biens-ok"]'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }));
   await capture("biens-changes-tel");
   cas("Biens changés ailleurs, au doigt : le message ne couvre pas Enregistrer", msgTel[0] >= okTel[1] || msgTel[1] <= okTel[0]);
   if (!(msgTel[0] >= okTel[1] || msgTel[1] <= okTel[0])) console.log(`       message ${msgTel.join(" à ")}, bouton ${okTel.join(" à ")}`);
@@ -592,18 +603,19 @@ try {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.tap('#vue .ac-p [data-a="acces-biens"]');
   await page.waitForSelector("#biens-liste");
-  const couche = page.locator("#biens-liste .bien-acces").first();
+  const couche = page.locator("#biens-liste .bien-l").first();
   await couche.scrollIntoViewIfNeeded();
   const vuCouche = await page.evaluate(() => {
     const f = document.querySelector("#voile .fenetre").getBoundingClientRect(), l = document.querySelector("#biens-liste").getBoundingClientRect();
-    const b = document.querySelector("#biens-liste .bien-acces").getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+    const b = document.querySelector("#biens-liste .bien-l").getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
     const dedans = (r) => b.top >= r.top - 1 && b.bottom <= r.bottom + 1;
-    return { liste: l.height, entier: dedans(f) && dedans(l), touche: !!document.elementFromPoint(x, y)?.closest("#biens-liste .bien-acces") };
+    return { liste: l.height, entier: dedans(f) && dedans(l), touche: !!document.elementFromPoint(x, y)?.closest("#biens-liste .bien-l") };
   });
   const kCouche = await couche.locator('[data-a="biens-etat"]').first().getAttribute("data-k");
-  await page.tap(`#biens-liste [data-a="biens-etat"][data-k="${kCouche}"][data-v="ouvert"]`);
+  const avantCouche = await page.isChecked(caseTel(kCouche));
+  await page.tap(caseTel(kCouche));
   cas("Biens couché : un bien se voit en entier dans la fenêtre et s'ouvre au doigt", vuCouche.liste >= 60 && vuCouche.entier && vuCouche.touche
-    && (await page.getAttribute(`#biens-liste [data-a="biens-etat"][data-k="${kCouche}"][data-v="ouvert"]`, "aria-pressed")) === "true");
+    && !avantCouche && await page.isChecked(caseTel(kCouche)));
   await page.tap('#voile [data-a="annuler-fen"]');
   // Couché, la liste des accès défile avec la page : une carte se voit en entier, au-dessus de la barre du bas.
   const accesCouche = await page.evaluate(() => { const id = ACCES.ouvert; A["acces-retour"]();

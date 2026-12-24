@@ -9,6 +9,10 @@ const VERSIONS = [
     numero: "V2.22.1",
     date: "24 décembre 2026",
     changements: [
+      ["Amélioration", "Dans la fenêtre Biens d'une personne, une case par bien remplace les boutons Ouvert et Bloqué. « Tout ouvrir » est en haut de la liste, et Tous, Ouverts et Bloqués la trient."],
+      ["Amélioration", "Carte masquée, Photo floutée, Texte caché et Mot de passe du bien se cochent une fois pour tous les biens bloqués. La flèche d'un bien le règle à part."],
+      ["Amélioration", "La recherche de la fenêtre Biens trouve les mots dans n'importe quel ordre, et le nom du site. Pendant une recherche, la case du haut n'ouvre ou ne bloque que les biens trouvés."],
+      ["Fix", "Un bien rouvert puis bloqué de nouveau perdait ses réglages. Il les retrouve, et « Tout ouvrir » ne lève plus le blocage d'un bien archivé."],
       ["Fix", "Un bien bloqué sur un autre appareil se rouvrait quand on enregistrait la fenêtre Biens d'une personne, restée ouverte entre-temps. La fenêtre reprend maintenant ce blocage et garde ce qu'on vient de choisir."],
     ],
   },
