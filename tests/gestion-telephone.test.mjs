@@ -481,6 +481,7 @@ try {
   cas("jamais venu : « Jamais connecté », sans identifiant sur la carte", (await jamais.textContent()).includes("Jamais connecté")
     && !(await jamais.textContent()).includes("rochat"));
   cas("Accès : pas de recherche des biens", await page.locator(".barre").isHidden());
+  cas("Accès : rien ne dépasse sur le côté", await page.evaluate(() => { const p = document.querySelector("#plan"); return p.scrollWidth <= p.clientWidth; }));
   cas("Accès : une seule colonne de cartes", await page.evaluate(() => getComputedStyle(document.querySelector(".ac-cartes")).gridTemplateColumns.split(" ").length === 1));
   cas("Accès : le « … » se voit au doigt, et fait 44 px", await page.evaluate(() => { const b = document.querySelector(".ac-plus"), r = b.getBoundingClientRect();
     return getComputedStyle(b).opacity === "1" && r.width >= 44 && r.height >= 44; }));
@@ -592,6 +593,13 @@ try {
   cas("Biens couché : un bien se voit en entier dans la fenêtre et s'ouvre au doigt", vuCouche.liste >= 60 && vuCouche.entier && vuCouche.touche
     && (await page.getAttribute(`#biens-liste [data-a="biens-etat"][data-k="${kCouche}"][data-v="ouvert"]`, "aria-pressed")) === "true");
   await page.tap('#voile [data-a="annuler-fen"]');
+  // Couché, la liste des accès défile avec la page : une carte se voit en entier, au-dessus de la barre du bas.
+  const accesCouche = await page.evaluate(() => { const id = ACCES.ouvert; A["acces-retour"]();
+    const c = document.querySelector(".ac-carte"); c.scrollIntoView({ block: "center" });
+    const r = c.getBoundingClientRect(), p = document.querySelector("#plan"), q = document.querySelector("#acces-q").getBoundingClientRect().height;
+    const barre = document.querySelector("#bas").getBoundingClientRect(), vu = r.top >= 0 && r.bottom <= (barre.height ? barre.top : innerHeight) && !!document.elementFromPoint(r.left + 20, r.bottom - 6)?.closest(".ac-carte");
+    A["acces-ouvrir"](id); return { vu, q, large: p.scrollWidth - p.clientWidth }; });
+  cas("Accès couché : une carte se voit en entier, la recherche garde ses 44 px", accesCouche.vu && accesCouche.q >= 44, JSON.stringify(accesCouche));
   await page.setViewportSize({ width: 390, height: 844 });
   // La question d'un bien neuf : un nom par ligne, « Plus tard » ne change rien.
   const neufTel = await page.evaluate(() => { const b = BIENS.find((x) => x.site === "geneve" && x.statut === "enligne"); questionNouveauBien(b); return b.slug; });

@@ -1929,7 +1929,7 @@ try {
         ecartSection: sec ? r[0].top - sec.getBoundingClientRect().bottom : -1,
         ecartCartes: r.length > 1 && Math.abs(r[0].top - r[1].top) < 1 ? r[1].left - r[0].right : r.length > 1 ? r[1].top - r[0].bottom : -1,
         bordure: getComputedStyle(cartes[0]).borderTopWidth, texte: document.querySelector(".visites").innerText,
-        tableau: cartes[0].querySelectorAll("table.lecteur-seul tbody tr").length };
+        tableau: cartes[0].querySelectorAll(".lecteur-seul table tbody tr").length };
     });
     const somme = (n) => Array.from({ length: n }, (_, j) => 10 + ((j * 7) % 23)).reduce((a, b) => a + b, 0);
     cas("Visites : une carte par site, dans l'ordre des sites", vis.noms.join(",") === "Genève,Dubaï,Marbella");
@@ -2005,13 +2005,18 @@ try {
   cas("Modifier : l'identifiant n'est écrit qu'une fois, dans son champ", !(await page.textContent("#voile .f-entete-fen")).includes("melanie"));
   cas("Modifier montre le prénom, le nom et l'identifiant", (await page.inputValue("#p-prenom")) === "Mélanie" && (await page.inputValue("#p-nom")) === "Tappin" && (await page.inputValue("#p-identifiant")) === "melanie");
   await page.fill("#p-identifiant", "melanie.t");
+  // Corriger une personne n'envoie pas ses sites s'ils n'ont pas changé : un site retiré entre-temps sur un autre appareil
+  // ne lui est pas rendu.
+  const envoiMelanie = page.waitForRequest((r) => /\/api\/gestion\/personnes\/[0-9a-f]{12}$/.test(r.url()) && r.method() !== "GET");
   await page.click('#voile [data-a="acces-ok"]');
+  const corpsMelanie = (await envoiMelanie).postDataJSON();
+  cas("Modifier l'identifiant n'envoie ni les sites ni l'échéance", corpsMelanie.identifiant === "melanie.t" && !("sites" in corpsMelanie) && !("echeance" in corpsMelanie), Object.keys(corpsMelanie).join());
   await toast("Accès enregistré");
   cas("l'identifiant corrigé est gardé, et la carte ne l'affiche pas", await page.evaluate(() => ACCES.donnees.personnes.find((p) => p.nom === "Mélanie Tappin").identifiant) === "melanie.t"
     && !(await page.textContent(".ac-carte:has-text('Mélanie Tappin')")).includes("melanie"));
   // « Fermer les sessions » (Julien, 21.12.2026) : sur un accès actif, confirmé comme « Révoquer », puis un toast.
   {
-    // Dans le menu « … » de la carte, avec Révoquer (page Accès en cartes, V2.19.0).
+    // Dans le menu « … » de la carte, avec Révoquer (page Accès en cartes, V2.22.0).
     const ligne = page.locator(".ac-carte", { hasText: "Mélanie Tappin" });
     const ouvrirMenu = async () => { await ligne.hover(); await ligne.locator(".ac-plus").click(); await page.waitForSelector(".ac-menu"); };
     await ouvrirMenu();
@@ -2097,6 +2102,14 @@ try {
   const cadreAc = await page.evaluate(() => { const l = document.querySelector("#ac-liste"); const avant = document.querySelector(".ac .titre-page").getBoundingClientRect().top;
     l.scrollTop = 9999; const pl = document.querySelector("#plan"); pl.scrollTop = 9999; return { defile: getComputedStyle(l).overflowY, page: pl.scrollTop, titre: document.querySelector(".ac .titre-page").getBoundingClientRect().top === avant }; });
   cas("Accès : la liste défile dans son cadre, la page reste en place", cadreAc.defile === "auto" && cadreAc.page === 0 && cadreAc.titre, JSON.stringify(cadreAc));
+  // Rien de vide sous les visites : les tableaux des lecteurs d'écran n'allongent pas la liste.
+  const finAc = await page.evaluate(() => { const l = document.querySelector("#ac-liste"); l.scrollTop = 9999;
+    return Math.round(l.getBoundingClientRect().bottom - document.querySelector(".visites").getBoundingClientRect().bottom); });
+  cas("Accès : la liste finit sur les visites, sans vide dessous", finAc >= 0 && finAc <= 40, finAc + " px");
+  // Une recherche repart du haut : le résultat se voit, même la liste défilée.
+  await page.fill("#acces-q", "tapp");
+  cas("Accès : la liste défilée, une recherche montre son résultat", await page.evaluate(() => { const l = document.querySelector("#ac-liste").getBoundingClientRect(), c = document.querySelector(".ac-carte").getBoundingClientRect(); return c.top >= l.top && c.bottom <= l.bottom; }));
+  await page.fill("#acces-q", "");
   await page.evaluate(() => { document.querySelector("#ac-liste").scrollTop = 0; });
   cas("Accès : filtres « Tous », « Genève », « Dubaï », « Marbella », sans chiffre", grilleAc.filtres === "Tous|Genève|Dubaï|Marbella");
   cas("Accès : un seul repère par carte, sans identifiant ni connexions", grilleAc.repere && !/connexions?\b|rochat|melanie|visiteur\b/.test(grilleAc.texte));
@@ -2125,6 +2138,21 @@ try {
   cas("« … » au clavier : ↓ passe au geste suivant", await page.evaluate(() => document.activeElement.textContent === "Biens"));
   await page.mouse.click(5, 5);
   cas("« … » : un clic dehors ferme le menu", await page.locator(".ac-menu").count() === 0);
+  // Le menu se voit en entier, même sur un écran bas : hors du cadre de la liste, qui le couperait.
+  for (const [width, height] of [[1440, 900], [1440, 720], [1024, 768]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(200);
+    for (const i of [0, (await page.locator("#ac-personnes .ac-carte").count()) - 1]) {
+      const c = page.locator("#ac-personnes .ac-carte").nth(i);
+      await c.scrollIntoViewIfNeeded(); await c.hover(); await page.waitForTimeout(150);
+      await c.locator(".ac-plus").click();
+      await page.waitForTimeout(250);
+      const vus = await page.evaluate(() => [...document.querySelectorAll(".ac-menu [role=menuitem]")].map((b) => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + 2)) && b.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 2)); }));
+      cas(`« … » à ${width} × ${height}, carte ${i + 1} : chaque geste se voit et se touche`, vus.length > 1 && vus.every(Boolean), vus.join());
+      await page.keyboard.press("Escape");
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   // La carte ouvre la personne : sites et validité, sans identifiant ; « ← Accès » et le retour du navigateur ramènent à la liste.
   await carteM.locator(".ac-nom").click();
   await page.waitForSelector(".ac-p");
@@ -2132,6 +2160,11 @@ try {
     plein: document.querySelector('.ac-actions [data-a="acces-voir"]').classList.contains("btn-blanc"), bas: [...document.querySelectorAll(".ac-gestes button")].map((b) => b.textContent).join("|"), texte: document.querySelector(".ac-p").textContent }));
   cas("la personne : son nom, Biens, Modifier et Mot de passe en bouton plein", ficheAc.nom === "Mélanie Tappin" && ficheAc.gestes === "Biens|Modifier|Mot de passe" && !ficheAc.plein);
   cas("la personne : Fermer les sessions, Révoquer et Supprimer en bas, sans identifiant", ficheAc.bas === "Fermer les sessions|Révoquer|Supprimer" && !ficheAc.texte.includes("melanie") && /Jusqu’au/.test(ficheAc.texte) && ficheAc.texte.includes("Jamais connecté"));
+  // Rechargée, la page revient sur la personne, sans page de plus dans l'historique.
+  const pagesAvant = await page.evaluate(() => history.length);
+  await page.reload();
+  await page.waitForSelector(".ac-p-nom");
+  cas("la personne rechargée revient, l'historique ne s'allonge pas", (await page.textContent(".ac-p-nom")) === "Mélanie Tappin" && await page.evaluate(() => history.length) === pagesAvant);
   await page.goBack();
   await page.waitForSelector(".ac-cartes");
   cas("le retour du navigateur ramène à la liste", !(await page.evaluate(() => ACCES.ouvert)));

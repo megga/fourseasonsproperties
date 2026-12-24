@@ -22,7 +22,7 @@ function etatPage() {
     acces: S.vue === "acces" && typeof ACCES !== "undefined" ? ACCES.ouvert || null : null,
   };
 }
-const memePage = (a, b) => !!a && !!b && ["vue", "bien", "site", "onglet", "contact", "partenaire", "match", "acces"].every((k) => a[k] === b[k]);
+const memePage = (a, b) => !!a && !!b && ["vue", "bien", "site", "onglet", "contact", "partenaire", "match", "acces"].every((k) => (a[k] ?? null) === (b[k] ?? null));
 const pageDepart = etatPage();
 function noterPage() {
   if (pageRestauree || aReprendre) return;
@@ -78,6 +78,7 @@ function reprendrePage() {
     if (st.gestion.site) Object.assign(S, l.biens, estOngletStatut() ? {} : { statut: l.statut });
     Object.assign(S.contacts, l.contacts); Object.assign(S.partenaires, l.partenaires);
     if (S.vue === "fiche") Object.assign(S, l.origine);
+    if (S.vue === "acces" && typeof ACCES !== "undefined") Object.assign(ACCES, l.acces);
   }
   if (S.vue === "fiche" && bienDe(S.bien)) recherchesDuBien(S.bien);
 }
@@ -96,6 +97,7 @@ function noterHauteur() {
   const f = S.avantQ || S, cherche = S.vue === "portefeuille" && !!S.avantQ;
   const listes = { biens: { lieu: f.lieu, groupe: f.groupe, trans: f.trans, tri: S.tri, prix: S.prix, surface: S.surface, affichage: S.affichage }, statut: f.onglet ? "" : f.statut,
     contacts: { filtre: S.contacts.filtre, tri: S.contacts.tri, n: S.contacts.n, nBiens: S.contacts.nBiens }, partenaires: { tri: S.partenaires.tri, n: S.partenaires.n },
+    acces: typeof ACCES !== "undefined" ? { filtre: ACCES.filtre, tri: ACCES.tri, defile: ACCES.defile || 0 } : null,
     origine: { depuis: S.depuis, yDepuis: S.yDepuis, ouverte: S.ouverte } };
   try { sessionStorage.setItem("fsp-hauteur", JSON.stringify({ rang: rangPage, y: cherche ? 0 : $("#plan").scrollTop, listes })); } catch {}
 }

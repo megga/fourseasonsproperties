@@ -19,7 +19,10 @@ function chargerAcces(force = false) {
   API.personnes().then((r) => {
     const premier = !ACCES.donnees; ACCES.donnees = r; ACCES.erreur = "";
     for (const [s, actif] of Object.entries(r.commun || {})) if (REGLAGES.sites[s]) REGLAGES.sites[s].commun = actif;
-    if (S.vue === "acces") { if (premier) fondre("#vue .ac-carte, #vue .vide"); rendreGarder(); } })
+    if (S.vue !== "acces") return;
+    // Une recherche en cours garde son champ : seule la liste se redessine.
+    if (document.activeElement?.id === "acces-q") return redessinerListeAc();
+    if (premier) fondre("#vue .ac-carte, #vue .vide"); rendreGarder(); })
     .catch((e) => { ACCES.erreur = e.message; ACCES.donnees = ACCES.donnees || { personnes: [], commun: {} }; if (S.vue === "acces") rendreGarder(); });
 }
 // La liste se relit à chaque arrivée sur la page : une entrée sur un site, un accès créé par Alix.
@@ -102,7 +105,8 @@ function vueAcces() {
   requestAnimationFrame(() => { const l = $("#ac-liste"); if (l && ACCES.defile) l.scrollTop = ACCES.defile; });
   const d = ACCES.donnees;
   if (d && ACCES.ouvert && accesDe(ACCES.ouvert)) return vuePersonneAc(accesDe(ACCES.ouvert));
-  ACCES.ouvert = null;
+  // Avant la réponse du serveur, la personne ouverte reste notée : la page rechargée y revient.
+  if (d) ACCES.ouvert = null;
   const tete = `<div class="contacts-tete ac-tete"><h1 class="titre-page"><em>Accès</em></h1><button type="button" class="btn contacts-nouveau ac-nouveau" data-a="acces-form" aria-label="Nouvel accès"><span class="plus-signe">+</span><span class="plus-mot">Nouveau</span></button></div>`;
   if (!d) return `<div class="ac">${tete}</div>`;
   if (ACCES.erreur && !d.personnes.length) return `<div class="ac">${tete}<div class="vide">${esc(ACCES.erreur)}</div></div>`;
@@ -187,11 +191,16 @@ function ouvrirMenuAc(bouton, clavier) {
   const menu = document.createElement("div");
   menu.className = "ac-menu"; menu.setAttribute("role", "menu"); menu.setAttribute("aria-label", p.nom);
   menu.innerHTML = gestesHtmlAc(p, "ac-menu");
-  carte.append(menu); carte.classList.add("menu-ouvert"); bouton.setAttribute("aria-expanded", "true");
-  ACCES.menu = { menu, carte, bouton };
-  // Trop bas dans l'écran : le menu s'ouvre vers le haut.
-  const cadre = $("#ac-liste")?.getBoundingClientRect().bottom ?? innerHeight;
-  if (menu.getBoundingClientRect().bottom > Math.min(cadre, innerHeight) - 16) menu.classList.add("haut");
+  // Posé dans la page, hors du cadre de la liste qui le couperait ; un redessin l'emporte. Sous le bouton, au-dessus quand la
+  // place manque en bas, et toujours en entier dans la page.
+  $("#vue").append(menu); carte.classList.add("menu-ouvert"); bouton.setAttribute("aria-expanded", "true");
+  const r = bouton.getBoundingClientRect(), plan = $("#plan").getBoundingClientRect(), barre = $("#bas")?.getBoundingClientRect();
+  const haut = Math.max(plan.top, 0) + 8, bas = Math.min(plan.bottom, innerHeight, barre?.height ? barre.top : innerHeight) - 8, h = menu.offsetHeight;
+  const dessous = r.bottom + 4 + h <= bas, dessus = r.top - 4 - h >= haut;
+  menu.classList.toggle("haut", !dessous && dessus);
+  menu.style.top = (dessous ? r.bottom + 4 : dessus ? r.top - 4 - h : Math.max(haut, bas - h)) + "px";
+  menu.style.left = Math.max(plan.left + 8, r.right - menu.offsetWidth) + "px";
+  ACCES.menu = { menu, carte, bouton, y: r.top };
   if (clavier) menu.querySelector("[role=menuitem]").focus();
 }
 document.addEventListener("click", (e) => { if (ACCES.menu && !e.target.closest(".ac-menu") && e.target.closest(".ac-plus") !== ACCES.menu.bouton) fermerMenuAc(); });
@@ -207,8 +216,15 @@ document.addEventListener("keydown", (e) => {
   const j = e.key === "Home" ? 0 : e.key === "End" ? l.length - 1 : (i + (e.key === "ArrowDown" ? 1 : -1) + l.length) % l.length;
   l[i < 0 && e.key === "ArrowUp" ? l.length - 1 : j].focus();
 });
-document.addEventListener("scroll", (e) => { if (e.target.id === "ac-liste") ACCES.defile = e.target.scrollTop; }, true);
-document.addEventListener("input", (ev) => { if (ev.target.id === "acces-q") { ACCES.q = ev.target.value; redessinerListeAc(); } });
+document.addEventListener("scroll", (e) => {
+  if (e.target.id === "ac-liste") ACCES.defile = e.target.scrollTop;
+  // Le menu ne suit pas sa carte : il se ferme dès qu'elle bouge.
+  if (ACCES.menu && Math.abs(ACCES.menu.bouton.getBoundingClientRect().top - ACCES.menu.y) > 4) fermerMenuAc();
+}, true);
+window.addEventListener("resize", () => fermerMenuAc());
+// Chercher, filtrer ou trier repart du haut de la liste : le résultat se voit.
+function relireListeAc() { ACCES.defile = 0; const l = $("#ac-liste"); if (l) l.scrollTop = 0; redessinerListeAc(); }
+document.addEventListener("input", (ev) => { if (ev.target.id === "acces-q") { ACCES.q = ev.target.value; relireListeAc(); } });
 
 // Le tri des accès (Greg, vocal du 10.12.2026), comme celui des clients : la dernière connexion d'abord (maquette du
 // 19.12.2026), le dernier accès créé ou l'ordre alphabétique. Les accès révoqués ou expirés restent en bas. Un accès créé
@@ -238,7 +254,7 @@ function visitesAcces(v) {
       <div class="visite-chiffres">${[[1, "Aujourd’hui"], [7, "7 jours"], [JOURS_VISITES, "30 jours"]].map(([n, l]) => `<div><span class="visite-n num">${somme(n)}</span><span class="sous">${l}</span></div>`).join("")}</div>
       <div class="visite-barres" aria-hidden="true" ontouchstart="">${barres}</div>
       <div class="visite-axe sous num" aria-hidden="true"><span>${jourCourt(jours[0])}</span><span>${jourCourt(jours[JOURS_VISITES - 1])}</span></div>
-      <table class="lecteur-seul"><caption>${nom}</caption><thead><tr><th scope="col">Jour</th><th scope="col">Vues</th></tr></thead><tbody>${lignes}</tbody></table></div>`;
+      <div class="lecteur-seul"><table><caption>${nom}</caption><thead><tr><th scope="col">Jour</th><th scope="col">Vues</th></tr></thead><tbody>${lignes}</tbody></table></div></div>`;
   }).join("");
   return `<div class="section">Visites</div><div class="visites">${cartes}</div>`;
 }
@@ -250,7 +266,7 @@ function accesTries() {
 document.addEventListener("change", (ev) => {
   if (ev.target.id !== "acces-tri") return;
   ACCES.tri = ev.target.value;
-  if (S.vue === "acces") redessinerListeAc();
+  if (S.vue === "acces") relireListeAc();
 });
 
 // La fenêtre d'un accès : créer (avec son mot de passe) ou modifier (prénom, nom, identifiant, sites, durée). Prénom,
@@ -466,8 +482,8 @@ Object.assign(A, {
   "acces-ouvrir": (v) => { fermerMenuAc(); ACCES.ouvert = v; rendre(); remonter(); },
   "acces-retour": () => { const v = ACCES.ouvert; ACCES.ouvert = null; rendre(); remonter(); const c = $(`.ac-carte[data-id="${v}"] .ac-ouvrir`); if (c) { c.scrollIntoView({ block: "center" }); c.focus({ preventScroll: true }); } },
   "acces-menu": (v, el, e) => { const ouvert = ACCES.menu?.bouton === el; fermerMenuAc(); if (!ouvert) ouvrirMenuAc(el, e && e.detail === 0); },
-  "acces-geste": (v, el) => { fermerMenuAc(); if (el.closest("#voile")) fermer(); A[el.dataset.k](v); },
-  "acces-filtre": (v, el) => { ACCES.filtre = v; el.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === el)); redessinerListeAc(); },
+  "acces-geste": (v, el) => { fermerMenuAc(true); if (el.closest("#voile")) fermer(); A[el.dataset.k](v); },
+  "acces-filtre": (v, el) => { ACCES.filtre = v; el.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === el)); relireListeAc(); },
   "acces-plier": () => { ACCES.pli = !ACCES.pli; redessinerListeAc(); const b = $(".ac-pli"); b?.focus({ preventScroll: true }); if (ACCES.pli) b?.nextElementSibling?.scrollIntoView({ block: "nearest", behavior: "smooth" }); },
   "acces-form": (v) => {
     const p = v ? accesDe(v) : null;
@@ -475,27 +491,37 @@ Object.assign(A, {
     // Un accès d'avant n'a que son nom entier : il reste dans Nom.
     ACCES.form = p ? { id: p.id, prenom: p.prenom || "", nom: p.famille ?? p.nom, identifiant: p.identifiant, sites: [...p.sites], duree: p.echeance ? "date" : "permanent", echeance: p.echeance ? isoLocal(p.echeance) : septJours }
       : { prenom: "", nom: "", identifiant: "", mdp: genererMdpAcces(), sites: SITES.map(([s]) => s), duree: "permanent", echeance: septJours };
-    if (p) ACCES.form.depart = { duree: ACCES.form.duree, echeance: ACCES.form.echeance };
+    if (p) ACCES.form.depart = { duree: ACCES.form.duree, echeance: ACCES.form.echeance, sites: [...p.sites].sort().join() };
     fenetreAccesForm(p);
     if (!p) $("#p-prenom").focus();
   },
   // Julien, 19.12.2026 : l'icône à côté du mot de passe le copie, tel qu'il est dans le champ.
-  "acces-copier-mdp": () => copier($("#p-mdp").value, "Copié."),
+  "acces-copier-mdp": () => copier($("#p-mdp").value, "Copié.", true),
   "acces-generer": () => { $("#p-mdp").value = genererMdpAcces(); },
   "acces-site": (v, el) => {
     const l = ACCES.form.sites, i = l.indexOf(v);
     if (i >= 0) l.splice(i, 1); else l.push(v);
     el.setAttribute("aria-pressed", i < 0);
   },
-  "acces-duree": (v) => { garderSaisie(); ACCES.form.duree = v; fenetreAccesForm(accesDe(ACCES.form.id)); },
+  "acces-duree": (v) => {
+    garderSaisie(); ACCES.form.duree = v;
+    // La fenêtre redessinée reste où elle était, sur la durée choisie ; une date précise se montre.
+    const y = $("#voile .fenetre").scrollTop;
+    fenetreAccesForm(accesDe(ACCES.form.id));
+    $("#voile .fenetre").scrollTop = y;
+    $(`#voile [data-a="acces-duree"][data-v="${v}"]`).focus({ preventScroll: true });
+    if (v === "date") $("#p-echeance").scrollIntoView({ block: "center" });
+  },
   "acces-ok": (v) => {
     garderSaisie();
     const f = ACCES.form, echeance = echeanceChoisie(f);
     const manque = [!f.prenom.trim() && !f.nom.trim() && "le nom", !v && !String(f.identifiant || "").trim() && "l’identifiant", !f.sites.length && "un site", f.duree === "date" && !echeance && "la date"].filter(Boolean);
     if (manque.length) return ($("#manque").textContent = "Il manque " + manque.join(", ").replace(/, ([^,]*)$/, " et $1") + ".");
     if (!v && String(f.mdp).trim().length < 12) return ($("#manque").textContent = "Douze caractères au moins pour le mot de passe.");
-    const corps = { prenom: f.prenom.trim(), nom: f.nom.trim(), sites: f.sites };
-    // Une modification n'envoie l'échéance que si elle change : renommer un accès expiré reste possible.
+    const corps = { prenom: f.prenom.trim(), nom: f.nom.trim() };
+    // Une modification n'envoie les sites et l'échéance que s'ils changent : renommer ne rend pas un site retiré entre-temps
+    // sur un autre appareil, et un accès expiré se renomme.
+    if (!v || [...f.sites].sort().join() !== f.depart.sites) corps.sites = f.sites;
     if (!v || f.duree !== f.depart.duree || (f.duree === "date" && f.echeance !== f.depart.echeance)) corps.echeance = echeance;
     if (!v) Object.assign(corps, { identifiant: f.identifiant.trim(), motDePasse: f.mdp });
     else if (f.identifiant.trim() && f.identifiant.trim() !== accesDe(v)?.identifiant) corps.identifiant = f.identifiant.trim();
@@ -516,7 +542,7 @@ Object.assign(A, {
     if (mdp.trim().length < 12) return ($("#manque").textContent = "Douze caractères au moins pour le mot de passe.");
     agir(() => API.modifierPersonne(v, { motDePasse: mdp }), (r) => { remplacerAcces(r.personne); rendreGarder(); fenetreTransmettre(r.personne, mdp); });
   },
-  "acces-copier": () => copier(ACCES.transmettre || "", "Copié."),
+  "acces-copier": () => copier(ACCES.transmettre || "", "Copié.", true),
   "acces-revoquer": (v) => fenetre({ titre: "Révoquer cet accès ?", sous: accesDe(v).nom, pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="acces-revoquer-ok" data-v="${v}">Révoquer</button>` }),
   // Un refus (le dernier accès permanent d'un site coupé) ferme d'abord la confirmation : il ne reste pas derrière.
   "acces-revoquer-ok": (v) => agir(() => API.modifierPersonne(v, { revoque: true }).catch((e) => { fermer(); throw e; }), (r) => { remplacerAcces(r.personne); fermer(); rendreGarder(); toast("Accès révoqué."); }),

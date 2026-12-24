@@ -36,7 +36,7 @@ const ROUTES = {
     "/annonces/villa-x/traduire", "/annonces/villa-x/garder", "/annonces/villa-x/prive", "/annonces/villa-x/pieces",
     "/annonces/villa-x/pieces/plan.pdf", "/annonces/villa-x/pieces/plan.pdf/publier", "/annonces/villa-x/documents/2/interne"],
   sites: ["/cadenas/villa-x", "/acces", "/acces/site", "/acces/cadenas", "/acces/porte/geneve", "/acces/verrou/geneve",
-    "/annonces/villa-x/acces", "/annonces/villa-x/cle", "/personnes", "/personnes/0123456789ab", "/personnes/0123456789ab/mot-de-passe",
+    "/annonces/villa-x/acces", "/annonces/villa-x/cle", "/personnes", "/personnes/0123456789ab", "/personnes/0123456789ab/mot-de-passe", "/personnes/0123456789ab/fermer-sessions",
     "/personnes/0123456789ab/biens/villa-x", "/personnes/commun/geneve", "/personnes/flous"],
   contacts: ["/clients", "/clients/recherches", "/clients/recherches/r0123456789", "/clients/recherches/r0123456789/biens",
     "/clients/recherches/r0123456789/envois", "/clients/recherches/r0123456789/envois/3", "/partenaires", "/partenaires/p0123456789"],

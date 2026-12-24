@@ -574,12 +574,13 @@ try {
     const vues = await page.evaluate(() => [...new Set([...document.querySelectorAll('#nav [data-a="aller"], #bas [data-a="aller"]')].map((b) => b.dataset.v))]);
     const ecrans = [...vues.map((v) => [v, (v) => { S.ouverte = null; S.partenaires.ouvert = null; A.aller(v); }, v]),
       ["un client", (id) => { A.aller("recherches"); A["c-ouvrir"](id); }, idClient], ["un partenaire", () => { A.aller("partenaires"); A["pt-ouvrir"](PARTENAIRES[0].id); }],
-      ["une personne des accès", () => { A.aller("acces"); ACCES.donnees = { commun: {}, personnes: [{ id: "0123456789ab", nom: "Camille Rochat", identifiant: "camille", sites: ["geneve"], type: "permanent", echeance: null, etat: "active", connexions: 0, sept: 0, recentes: [], biens: null }] }; A["acces-ouvrir"]("0123456789ab"); }],
+      ["une personne des accès", async () => { A.aller("acces"); for (let i = 0; i < 80 && !ACCES.donnees; i++) await new Promise((r) => setTimeout(r, 50)); await API.personnes(); ACCES.donnees = { commun: {}, personnes: [{ id: "0123456789ab", nom: "Camille Rochat", identifiant: "camille", sites: ["geneve"], type: "permanent", echeance: null, etat: "active", connexions: 0, sept: 0, recentes: [], biens: null }] }; A["acces-ouvrir"]("0123456789ab"); }],
       ["un bien", () => A.ouvrir(BIENS.find((b) => b.titre && b.photos?.length).slug)], ["une fiche PDF", () => { A.aller("fiches"); document.querySelector(".fp-lb")?.click(); }],
       ["versions", () => A.aller("versions")], ["versions plus bas", () => { document.querySelector(".plan").scrollTop = 1300; }]];
     for (const [ecran, aller, v] of ecrans) {
       await page.evaluate(`(${aller})(${JSON.stringify(v)})`);
       await page.waitForTimeout(500);
+      if (ecran === "une personne des accès") cas("la personne est bien ouverte", await page.locator(".ac-p-nom").count() === 1);
       const l = await dessous();
       await capture(page, nom.replace(/ /g, "-").toLowerCase() + "-" + ecran.replace(/ /g, "-"));
       cas(`${ecran} : rien sous le bouton d'Alix`, !l.length, l.join(" ; "));

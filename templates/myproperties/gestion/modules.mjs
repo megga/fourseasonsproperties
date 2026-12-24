@@ -51,7 +51,7 @@ export const MODULES = {
       re("\\/acces(?:\\/site|\\/cadenas)?"),
       re("\\/acces\\/(?:porte|verrou)\\/[a-z]+"),
       re(`${BIEN}\\/(?:acces|cle)`),
-      re("\\/personnes(?:\\/(?:[0-9a-f]{12}(?:\\/mot-de-passe|\\/biens\\/[a-z0-9-]{1,120})?|commun\\/[a-z]+|flous))?"),
+      re("\\/personnes(?:\\/(?:[0-9a-f]{12}(?:\\/mot-de-passe|\\/fermer-sessions|\\/biens\\/[a-z0-9-]{1,120})?|commun\\/[a-z]+|flous))?"),
     ],
     scripts: ["app/acces.js"],
     styles: ["app/acces.css"],

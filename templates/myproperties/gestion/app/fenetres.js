@@ -38,8 +38,10 @@ const fermer = () => {
 };
 const ajuster = (t) => { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; };
 const btnAnnuler = `<button type="button" class="btn btn-blanc" data-a="annuler-fen">Annuler</button>`;
-function copier(texte, message) {
-  try { navigator.clipboard.writeText(texte).then(() => toast(message), () => toast("Copie refusée ici : " + texte)); } catch (e) { toast("Copie refusée ici : " + texte); }
+// Un mot de passe d'accès (secret) ne s'écrit pas dans le message d'une copie refusée.
+function copier(texte, message, secret) {
+  const refus = () => toast(secret ? "Copie refusée ici." : "Copie refusée ici : " + texte);
+  try { navigator.clipboard.writeText(texte).then(() => toast(message), refus); } catch (e) { refus(); }
 }
 const champ = (k, label, val, cls = "c2", o = {}) => `<div class="champ ${cls}"><label for="ch-${k}">${label}</label>${o.area
   ? `<textarea class="saisie" id="ch-${k}" data-c="f.${k}" rows="${o.rows || 3}">${esc(val)}</textarea>`

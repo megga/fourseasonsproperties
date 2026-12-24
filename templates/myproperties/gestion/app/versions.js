@@ -13,6 +13,7 @@ const VERSIONS = [
       ["Nouveauté", "Le menu « … » d'une carte donne Mot de passe, Biens, Modifier, Fermer les sessions, Révoquer et Supprimer, sans ouvrir la personne. Sur iPhone, il s'ouvre en bas de l'écran."],
       ["Amélioration", "Un clic sur une carte ouvre la page de la personne : ses connexions, ses biens et ses gestes. Révoquer et Supprimer sont à l'écart, en bas."],
       ["Amélioration", "Dans Nouvel accès, les sites se cochent, le mot de passe se génère et se copie dans son champ, et la date de fin s'affiche sous la durée."],
+      ["Fix", "Corriger le nom d'une personne pouvait lui rendre un site retiré entre-temps sur un autre appareil. Ses sites ne changent plus que si on les coche ou les décoche."],
     ],
   },
   {
