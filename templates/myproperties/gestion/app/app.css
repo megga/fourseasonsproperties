@@ -343,6 +343,8 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
   .fenetre-biens:has(#biens-liste){height:100%}
   .fenetre-biens .biens-liste{max-height:none;min-height:0}
   .fenetre-biens #biens-liste{height:auto}
+  /* Un message pendant que la fenêtre Biens est ouverte se pose au-dessus d'« Enregistrer », sans le couvrir. */
+  #voile:not([hidden]):has(#biens-liste) ~ .toast{bottom:calc(164px + env(safe-area-inset-bottom,0px))}
 }
 /* Sur un écran bas (téléphone couché), la fenêtre Biens défile en entier, comme « Modifier l'accès ». */
 @media (max-height:500px){

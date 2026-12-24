@@ -417,12 +417,14 @@ function poserRegle(slug, r) {
   redessinerBiens();
 }
 // Les biens ont changé ailleurs depuis l'ouverture de la fenêtre (409) : ce qui a été choisi ici se repose sur les biens
-// relus, et tout le reste les suit. Un blocage que la fenêtre n'a pas montré n'est donc jamais levé, même par « Tout ouvrir ».
+// relus, et tout le reste les suit. Réglé des deux côtés, un bien reste bloqué : le blocage posé ailleurs l'emporte, et s'il
+// y a été ouvert, celui choisi ici reste. « Tout ouvrir » et « Tout bloquer » (e.tout) règlent tous les biens.
 function reposerBiens(e, relus) {
-  const autresDe = (biens) => biens ? regleNette(biens.autres) : "ouvert";
-  const autres = memeRegle(e.autres, autresDe(e.avant)) ? autresDe(relus) : e.autres, liste = {};
+  const autresDe = (biens) => biens ? regleNette(biens.autres) : "ouvert", dite = (biens, slug) => JSON.stringify(biens?.liste?.[slug]);
+  const trancher = (vue, ici, relue, ailleurs) => (!e.tout && memeRegle(ici, vue)) || (ailleurs && relue !== "ouvert") ? relue : ici;
+  const autres = trancher(autresDe(e.avant), e.autres, autresDe(relus), !memeRegle(autresDe(e.avant), autresDe(relus))), liste = {};
   for (const slug of new Set([e.avant, e, relus].flatMap((biens) => Object.keys(biens?.liste || {})))) {
-    const ici = regleDe(e, slug), r = memeRegle(ici, regleDe(e.avant, slug)) ? regleDe(relus, slug) : ici;
+    const r = trancher(regleDe(e.avant, slug), regleDe(e, slug), regleDe(relus, slug), dite(e.avant, slug) !== dite(relus, slug));
     if (!memeRegle(r, autres)) liste[slug] = r;
   }
   Object.assign(e, { avant: relus, autres, liste });
@@ -455,7 +457,7 @@ Object.assign(A, {
       liste: p.biens ? Object.fromEntries(Object.entries(p.biens.liste || {}).map(([k, r]) => [k, regleNette(r)])) : {} };
     fenetreBiens();
   },
-  "biens-tout": (v) => { Object.assign(ACCES.biens, { autres: v === "ouvrir" ? "ouvert" : { ...BLOCAGE }, liste: {} }); redessinerBiens(); },
+  "biens-tout": (v) => { Object.assign(ACCES.biens, { autres: v === "ouvrir" ? "ouvert" : { ...BLOCAGE }, liste: {}, tout: true }); redessinerBiens(); },
   "biens-etat": (v, el) => {
     const slug = el.dataset.k, e = ACCES.biens, r = regleDe(e, slug);
     if ((r === "ouvert") === (v === "ouvert")) return;
@@ -464,6 +466,8 @@ Object.assign(A, {
   "biens-carte": (v, el) => { const slug = el.dataset.k; poserRegle(slug, { ...regleDe(ACCES.biens, slug), carte: v }); },
   "biens-bascule": (v, el) => { const slug = el.dataset.k, r = regleDe(ACCES.biens, slug); poserRegle(slug, { ...r, [v]: !r[v] }); },
   "biens-ok": () => {
+    // Au clavier, un second Entrée passe malgré .occupe : il renverrait l'ancienne liste avec les biens relus.
+    if (enCours) return;
     const e = ACCES.biens, p = accesDe(e.id);
     const liste = Object.fromEntries(Object.entries(e.liste).filter(([, r]) => !memeRegle(r, e.autres)));
     const biens = e.autres === "ouvert" && !Object.keys(liste).length ? null : { autres: e.autres, liste };

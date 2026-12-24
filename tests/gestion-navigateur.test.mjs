@@ -2327,15 +2327,43 @@ try {
   await page.click('#voile [data-a="annuler-fen"]');
   cas("Annuler : la page de la personne montre les biens du serveur", (await listeServeur()) === [cible.slug, second, troisieme].sort().join()
     && (await page.textContent(".ac-p")).includes(`${tous.length - 3} biens ouverts sur ${tous.length}`));
+  // Deux Entrée d'affilée sur Enregistrer : la seconde renvoyait la liste périmée avec les biens relus, et le serveur l'acceptait.
+  await page.click('.ac-p [data-a="acces-biens"]');
+  await page.waitForSelector("#biens-liste");
+  const quatrieme = tous.find((x) => ![cible.slug, second, troisieme].includes(x));
+  await bloquerAilleurs(quatrieme);
+  await page.click(`#biens-liste [data-a="biens-etat"][data-k="${second}"][data-v="ouvert"]`);
+  const lent = async (route) => { if (route.request().method() === "PUT") await new Promise((r) => setTimeout(r, 400)); return route.continue(); };
+  await page.route(/\/api\/gestion\/personnes\/[0-9a-f]{12}$/, lent);
+  envois.length = 0;
+  await page.focus('#voile [data-a="biens-ok"]');
+  await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
+  await toast("Les biens ont changé entre-temps");
+  await calme();
+  await page.unroute(/\/api\/gestion\/personnes\/[0-9a-f]{12}$/, lent);
+  cas("deux Entrée sur Enregistrer : un seul envoi, le bien bloqué ailleurs le reste", envois.filter((e) => /^\/personnes\/[0-9a-f]{12}$/.test(e.chemin)).length === 1
+    && (await listeServeur()) === [cible.slug, second, troisieme, quatrieme].sort().join() && (await page.textContent("#f-titre")) === "Biens", await listeServeur());
+  await page.evaluate(() => { fermer(); });
   const reposes = await page.evaluate((B) => {
-    const M = { ...B, carte: "masquee" };
-    const poser = (avant, autres, liste, relus) => { const e = { avant, autres, liste }; reposerBiens(e, relus); return { autres: e.autres, liste: e.liste }; };
-    return { toutBloqueAilleurs: poser(null, "ouvert", { c: M }, { autres: B, liste: {} }), memeBien: poser({ autres: "ouvert", liste: { a: B } }, "ouvert", {}, { autres: "ouvert", liste: { a: M, b: B } }),
-      rouvertAilleurs: poser({ autres: "ouvert", liste: { a: B } }, "ouvert", { a: B, c: B }, null) };
+    const M = { ...B, carte: "masquee" }, un = (r) => ({ autres: "ouvert", liste: { a: r } }), tous = { autres: B, liste: {} };
+    // geste : ce qu'on fait dans la fenêtre ouverte sur « avant » ; relus : ce que le serveur rend ensuite.
+    const poser = (avant, relus, geste) => {
+      ACCES.biens = { avant, autres: avant?.autres ?? "ouvert", liste: { ...avant?.liste } };
+      geste(ACCES.biens); reposerBiens(ACCES.biens, relus);
+      const { autres, liste } = ACCES.biens; ACCES.biens = null; return { autres, liste };
+    };
+    const tout = (v) => () => A["biens-tout"](v), bien = (k, r) => () => poserRegle(k, r);
+    return [
+      ["tout bloqué ailleurs : le reste suit, le bien réglé ici garde son réglage", poser(null, tous, bien("c", M)), { autres: B, liste: { c: M } }],
+      ["un bien bloqué autrement ailleurs et rouvert ici reste bloqué", poser(un(B), { autres: "ouvert", liste: { a: M, b: B } }, bien("a", "ouvert")), { autres: "ouvert", liste: { a: M, b: B } }],
+      ["un bien rouvert ailleurs et durci ici garde le blocage", poser(un(B), null, bien("a", M)), un(M)],
+      ["un bien rouvert ailleurs reste ouvert si on n'y a pas touché", poser(un(B), null, bien("c", B)), { autres: "ouvert", liste: { c: B } }],
+      ["« Tout bloquer » ne ramène pas une carte masquée ailleurs", poser(null, un(M), tout("bloquer")), { autres: B, liste: { a: M } }],
+      ["« Tout bloquer » tient quand tout a été ouvert ailleurs", poser({ autres: B, liste: { c: "ouvert" } }, null, tout("bloquer")), tous],
+      ["« Tout ouvrir » ne lève pas le blocage d'un bien que la fenêtre ne connaît pas", poser(tous, { autres: B, liste: { inconnu: M } }, tout("ouvrir")), { autres: "ouvert", liste: { inconnu: M } }],
+    ].map(([nom, vu, voulu]) => [nom, JSON.stringify(vu), JSON.stringify(voulu)]);
   }, BLOQUE);
-  cas("tout bloqué ailleurs : tout le reste suit, le bien réglé ici garde son réglage", JSON.stringify(reposes.toutBloqueAilleurs) === JSON.stringify({ autres: BLOQUE, liste: { c: { ...BLOQUE, carte: "masquee" } } }));
-  cas("un même bien changé des deux côtés : le choix fait ici reste, l'autre blocage aussi", JSON.stringify(reposes.memeBien) === JSON.stringify({ autres: "ouvert", liste: { b: BLOQUE } }));
-  cas("un bien rouvert ailleurs reste ouvert", JSON.stringify(reposes.rouvertAilleurs) === JSON.stringify({ autres: "ouvert", liste: { c: BLOQUE } }));
+  for (const [nom, vu, voulu] of reposes) cas(nom, vu === voulu, vu);
   await page.click('[data-a="acces-retour"]');
   // Pour la question : Mélanie bloque tout, Visiteur bloque un seul bien (ses autres restent ouverts).
   await ouvrirBiens("Mélanie Tappin");

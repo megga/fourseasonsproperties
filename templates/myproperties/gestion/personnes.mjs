@@ -314,9 +314,12 @@ function biensSaisis(b) {
 }
 
 /** Deux réglages de biens, propres (biensLus, biensSaisis), disent-ils la même chose ? L'ordre des biens ne compte pas,
- *  et « tout ouvert » s'écrit null ou une liste vide. */
+ *  « tout ouvert » s'écrit null ou une liste vide, et un bien dit ouvert n'ajoute rien quand les autres le sont. */
 function memesBiens(a, b) {
-  const signe = (x) => JSON.stringify([x?.autres ?? "ouvert", Object.entries(x?.liste ?? {}).sort(([m], [n]) => (m < n ? -1 : 1))]);
+  const signe = (x) => {
+    const autres = x?.autres ?? "ouvert";
+    return JSON.stringify([autres, Object.entries(x?.liste ?? {}).filter(([, r]) => r !== "ouvert" || autres !== "ouvert").sort(([m], [n]) => (m < n ? -1 : 1))]);
+  };
   return signe(a) === signe(b);
 }
 
@@ -1032,6 +1035,8 @@ export async function personnesRoute(request, env, route, session, json, { atten
       }
       // Les biens qu'elle ouvre (Greg, 09.12.2026) : tout (null), ou une liste. Ses sessions restent ouvertes : les sites
       // relisent la règle à chaque page (dix secondes de cache au plus).
+      // biensAvant seul vient d'une page à moitié rechargée pendant un déploiement : refusé, elle croirait avoir enregistré.
+      if ("biensAvant" in corps && !("biens" in corps)) return json({ erreur: PAGE_PERIMEE }, 409);
       if ("biens" in corps) {
         const { biens, erreur } = biensSaisis(corps.biens);
         if (erreur) return json({ erreur }, 400);
@@ -1040,7 +1045,8 @@ export async function personnesRoute(request, env, route, session, json, { atten
         if (!("biensAvant" in corps)) return json({ erreur: PAGE_PERIMEE }, 409);
         const lus = biensSaisis(corps.biensAvant);
         if (lus.erreur) return json({ erreur: lus.erreur }, 400);
-        if (!memesBiens(lus.biens, p.biens)) {
+        // Déjà dans l'état voulu (une réponse perdue, puis le même envoi) : rien à refuser.
+        if (!memesBiens(lus.biens, p.biens) && !memesBiens(biens, p.biens)) {
           const fiche = ((await FICHES.lire(env)) || {})[id];
           const connexions = await lireConnexions(env);
           return json({ erreur: BIENS_CHANGES, personne: vue(id, p, ranger(fiche, p), (connexions || {})[id]) }, 409);

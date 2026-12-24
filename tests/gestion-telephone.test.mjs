@@ -576,6 +576,18 @@ try {
   await page.tap('#voile [data-a="biens-ok"]');
   await toast("Biens enregistrés");
   cas("la page de la personne le dit", (await page.textContent("#vue .ac-p")).includes(`Aucun bien ouvert sur ${nTel}`));
+  // Un bien change ailleurs, fenêtre ouverte : le message demande d'enregistrer, il ne couvre donc pas le bouton.
+  await page.tap('#vue .ac-p [data-a="acces-biens"]');
+  await page.waitForSelector("#biens-liste");
+  await page.evaluate((slug) => API.regleBien(ACCES.biens.id, slug, { carte: "cadenas", flou: false, texte: false, mdp: true }), premierBien);
+  await page.tap('#voile [data-a="biens-ok"]');
+  await toast("Les biens ont changé entre-temps");
+  await finies();
+  const [msgTel, okTel] = await page.evaluate(() => ["#toast", '#voile [data-a="biens-ok"]'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }));
+  await capture("biens-changes-tel");
+  cas("Biens changés ailleurs, au doigt : le message ne couvre pas Enregistrer", msgTel[0] >= okTel[1] || msgTel[1] <= okTel[0]);
+  if (!(msgTel[0] >= okTel[1] || msgTel[1] <= okTel[0])) console.log(`       message ${msgTel.join(" à ")}, bouton ${okTel.join(" à ")}`);
+  await page.evaluate(() => fermer());
   // Couché (844 × 390), la fenêtre Biens défile en entier, comme « Modifier l'accès » : un bien se voit et se touche.
   await page.setViewportSize({ width: 844, height: 390 });
   await page.tap('#vue .ac-p [data-a="acces-biens"]');

@@ -1049,7 +1049,7 @@ console.log("\nles biens par accès");
   const pose = await gestionB(`/api/gestion/personnes/${idMel}`, { methode: "PUT", entetes: gregB, corps: { biens: reglage, biensAvant: null } });
   cas("Greg règle les biens de Mélanie", pose.status === 200 && JSON.stringify(pose.corps.personne.biens) === JSON.stringify(reglage));
   cas("une règle illisible est refusée à l'écriture", (await gestionB(`/api/gestion/personnes/${idMel}`, { methode: "PUT", entetes: gregB,
-    corps: { biens: { autres: "ouvert", liste: { [A]: { carte: "cadenas" } } } } })).status === 400);
+    corps: { biens: { autres: "ouvert", liste: { [A]: { carte: "cadenas" } } }, biensAvant: reglage } })).status === 400);
   cas("la liste des accès porte « biens »", (await gestionB("/api/gestion/personnes", { entetes: gregB })).corps.personnes.find((p) => p.id === idMel).biens?.liste?.[C]?.carte === "masquee");
   const lu = (await gestionB("/api/gestion/acces", { entetes: gregB })).corps;
   cas("GET /acces rend les biens réservés avec mot de passe, et leur en donne un, verrou inactif",
@@ -1261,6 +1261,13 @@ console.log("\nles biens par accès");
   const sansLue = await regler({ biens: null });
   cas("sans la liste lue (un onglet d'avant cette version), rien ne s'écrit", sansLue.status === 409 && biensDeVera()?.liste[A]?.carte === "cadenas");
   cas("une liste lue illisible est refusée", (await regler({ biens: null, biensAvant: { autres: "ouvert" } })).status === 400 && !!biensDeVera());
+  // Une page chargée pendant le déploiement peut mêler l'ancien acces.js et le nouvel api.js : la liste y prend la place de biensAvant.
+  cas("biensAvant sans la liste : refusé, au lieu d'un « Biens enregistrés » qui n'écrit rien", (await regler({ biensAvant: { autres: "ouvert", liste: { [B]: bloque() } } })).status === 409);
+  // La réponse s'est perdue en route : le même enregistrement repart avec les biens lus d'avant.
+  const deuxFois = { biens: { autres: "ouvert", liste: { [C]: bloque() } }, biensAvant: { autres: "ouvert", liste: { [A]: bloque() } } };
+  cas("le même enregistrement envoyé deux fois passe deux fois", (await regler(deuxFois)).status === 200 && (await regler(deuxFois)).status === 200 && Object.keys(biensDeVera().liste).join() === C);
+  await gestionB(`/api/gestion/personnes/${idVera}/biens/${D}`, { methode: "PUT", entetes: gregB, corps: { regle: "ouvert" } });
+  cas("un bien dit ouvert quand les autres le sont déjà n'est pas un changement", (await regler({ biens: { autres: "ouvert", liste: { [A]: bloque(), [C]: bloque() } }, biensAvant: deuxFois.biens })).status === 200);
   cas("un autre réglage de la personne part sans la liste", (await regler({ nom: "Véra" })).status === 200 && !!biensDeVera()?.liste[A]);
 
   console.log("\nune règle illisible ne rouvre rien");
