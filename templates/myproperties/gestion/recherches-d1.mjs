@@ -35,13 +35,25 @@ const TABLES = [
     recherche TEXT NOT NULL REFERENCES recherches(id) ON DELETE CASCADE, slug TEXT NOT NULL,
     apparue TEXT NOT NULL, vue TEXT, ecartee TEXT, PRIMARY KEY (recherche, slug))`,
   "CREATE TABLE IF NOT EXISTS reglages (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL)",
+  // Un bien envoyé par WhatsApp depuis Match (gestion/envoi-match.mjs, 24.12.2026), une ligne par clé :
+  //   courtier  le compte qui envoie (celui au nom duquel Alix pousse les états), pas toujours celui de la recherche
+  //   quand     l'instant de l'envoi ; maj : celui de l'état
+  //   envoi     son numéro dans « envois », une fois remis
+  //   numero    en chiffres internationaux ; accord : le jour de l'accord donné à cet envoi, en attendant d'entrer dans la
+  //             fiche (garde : 1 quand le numéro et l'accord y sont)
+  `CREATE TABLE IF NOT EXISTS envois_whatsapp (
+    cle TEXT PRIMARY KEY, recherche TEXT NOT NULL REFERENCES recherches(id) ON DELETE CASCADE, slug TEXT NOT NULL,
+    courtier TEXT NOT NULL, etat TEXT NOT NULL, motif TEXT, reponse TEXT, quand TEXT NOT NULL, maj TEXT NOT NULL, envoi INTEGER,
+    numero TEXT NOT NULL, accord TEXT, garde INTEGER NOT NULL DEFAULT 0)`,
+  "CREATE INDEX IF NOT EXISTS envois_whatsapp_paire ON envois_whatsapp (recherche, slug)",
 ];
 
 // Les colonnes ajoutées après la création de la table (09.12.2026) : ajoutées une fois à une base qui ne les a pas.
 // recherches.origine (lot 5, les envois) : « envois » pour un client entré à la main dans les Envois sans recherche ;
 // NULL pour toutes les autres. Sans critère, une telle recherche ne répond à aucun bien (gestion/clients.mjs).
 // recherches.civilite (lot 6 du panneau d'Alix) : « madame », « monsieur », ou NULL.
-const AJOUTS = [["delai_avant", "TEXT"], ["piscine", "TEXT"], ["chambres_max", "INTEGER"], ["origine", "TEXT"], ["civilite", "TEXT"]];
+// recherches.accord_whatsapp (envoi depuis Match) : le jour où le client a accepté les messages WhatsApp, ou NULL.
+const AJOUTS = [["delai_avant", "TEXT"], ["piscine", "TEXT"], ["chambres_max", "INTEGER"], ["origine", "TEXT"], ["civilite", "TEXT"], ["accord_whatsapp", "TEXT"]];
 // Les colonnes des envois ajoutées au lot 5 (Greg, 21.12.2026 : le suivi des biens envoyés), NULL pour un envoi d'avant :
 //   origine  qui l'a noté : « match » (Valider), « alix » (envoyé par Alix sur WhatsApp), « gestion » (saisi à la main)
 //   rappel   le jour de la relance (AAAA-MM-JJ, à 9 h à Genève) : choisi à la main, sinon quatre jours après l'envoi
@@ -52,7 +64,7 @@ const AJOUTS_ENVOIS = [["origine", "TEXT"], ["rappel", "TEXT"], ["note", "TEXT"]
 // Les colonnes, et d'où chacune se lit dans une recherche ({client, criteres, suivi, notes}).
 const COLONNES = [
   ["nom", (r) => r.client.nom], ["prenom", (r) => r.client.prenom], ["civilite", (r) => r.client.civilite ?? null], ["telephone", (r) => r.client.telephone], ["email", (r) => r.client.email],
-  ["contact_direct", (r) => bool(r.client.direct)], ["apporteur", (r) => r.client.apporteur],
+  ["accord_whatsapp", (r) => r.client.accordWhatsapp ?? null], ["contact_direct", (r) => bool(r.client.direct)], ["apporteur", (r) => r.client.apporteur],
   ["vente_location", (r) => r.criteres.transaction], ["types", (r) => JSON.stringify(r.criteres.types)],
   ["communes", (r) => JSON.stringify(r.criteres.communes)], ["quartiers", (r) => JSON.stringify(r.criteres.quartiers)],
   ["surface_min", (r) => r.criteres.surface], ["terrain_min", (r) => r.criteres.terrain], ["chambres", (r) => r.criteres.chambres], ["chambres_max", (r) => r.criteres.chambresMax], ["sdb", (r) => r.criteres.sdb],
@@ -77,7 +89,8 @@ export function depuisLigne(l, envois = []) {
     id: l.id, courtier: l.courtier, cree: l.cree, modifie: l.modifie, origine: l.origine ?? null,
     client: { nom: l.nom, prenom: l.prenom, telephone: l.telephone, email: l.email, direct: lireBool(l.contact_direct), apporteur: l.apporteur,
       // Absente si elle n'est pas posée : une fiche sans civilité se rend comme avant.
-      ...(l.civilite ? { civilite: l.civilite } : {}) },
+      ...(l.civilite ? { civilite: l.civilite } : {}),
+      ...(l.accord_whatsapp ? { accordWhatsapp: l.accord_whatsapp } : {}) },
     criteres: {
       transaction: l.vente_location, types: liste(l.types), communes: liste(l.communes), quartiers: liste(l.quartiers),
       surface: l.surface_min, terrain: l.terrain_min, chambres: l.chambres, chambresMax: l.chambres_max ?? null, sdb: l.sdb,
@@ -185,6 +198,7 @@ export async function remplacer(db, r) {
 
 export async function supprimer(db, id) {
   await db.batch([db.prepare("DELETE FROM envois WHERE recherche = ?").bind(id), db.prepare("DELETE FROM correspondances WHERE recherche = ?").bind(id),
+    db.prepare("DELETE FROM envois_whatsapp WHERE recherche = ?").bind(id),
     db.prepare("DELETE FROM recherches WHERE id = ?").bind(id)]);
 }
 

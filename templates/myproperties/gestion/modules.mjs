@@ -61,7 +61,7 @@ export const MODULES = {
     liaisons: ["PHOTOS", "COMPTEURS"],
   },
   contacts: {
-    routes: [/^\/clients(?:$|\/(?!correspondances$|envois$))/, /^\/partenaires(?:$|\/)/],
+    routes: [/^\/clients(?:$|\/(?!correspondances(?:$|\/envoi(?:\/etat)?$)|envois$))/, /^\/partenaires(?:$|\/)/],
     scripts: [],
     menu: ["recherches", "partenaires"],
     demande: [],
@@ -89,6 +89,18 @@ export const MODULES = {
     demande: ["contacts", "notes"],
     secrets: [...SOCLE_MEGGA],
     liaisons: ["RECHERCHES"],
+  },
+  // L'envoi d'un bien au client par WhatsApp depuis Match (24.12.2026) : l'aperçu, l'envoi et les états poussés par Alix
+  // (gestion/envoi-match.mjs). Allumé, il ne s'ouvre qu'aux comptes de sa liste (gestion/envoi-match-comptes.mjs), à part de
+  // celle des envois. alix-panneau : la clé qui signe le compte envoyé au socle (GESTION_PANNEAU_CLE) est la sienne.
+  "envoi-match": {
+    routes: [re("\\/clients\\/correspondances\\/envoi(?:\\/etat)?")],
+    scripts: ["app/envoi-match.js"],
+    styles: ["app/envoi-match.css"],
+    menu: [],
+    demande: ["match", "alix-panneau"],
+    secrets: [...SOCLE_MEGGA],
+    liaisons: ["RECHERCHES", "PHOTOS"],
   },
   notes: {
     routes: [/^\/notes(?:$|\/)/],

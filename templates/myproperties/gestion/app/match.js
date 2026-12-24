@@ -3,6 +3,8 @@
 // cherchent. Pour chacun, Valider (un envoi du bien noté dans sa recherche, visible dans Contacts et sur la fiche) ou
 // Écarter (il ne revient plus). Les deux s'annulent quelques secondes. Rien ne part vers le client : Greg le contacte
 // lui-même. Les paires et leur état viennent du serveur (gestion/clients.mjs, GET /clients/correspondances).
+// Avec le module envoi-match (app/envoi-match.js), le bien part au client par WhatsApp depuis sa ligne : « Envoyer »
+// s'ajoute, « Déjà envoyé » remplace « Valider », et l'état du message prend la place des critères.
 
 const MATCH = [];
 const CHERCHE_ENCORE = ["active", "en-attente"];
@@ -13,7 +15,9 @@ const envoiDe = (r, slug) => {
   return r.envois.filter((e) => e.slug === slug || (ref && e.reference === ref)).sort((a, b) => b.id - a.id)[0] || null;
 };
 const valideeMatch = (p) => !!envoiDe(p.r, p.slug);
-const aTraiter = (p) => !p.ecartee && !valideeMatch(p);
+// Un message en route, sans réponse, envoyé ou remis n'est plus à traiter ; refusé ou pas parti, il y revient.
+const traiteeMatch = (p) => valideeMatch(p) || (allume("envoi-match") && messageParti(p));
+const aTraiter = (p) => !p.ecartee && !traiteeMatch(p);
 const nouvelle = (p) => aTraiter(p) && !p.vue;
 // Les paires montrées : leur recherche cherche encore et leur bien est là. Chacune garde sa recherche (p.r), pour ne
 // pas la rechercher à chaque ligne.
@@ -34,7 +38,7 @@ function biensMatch() {
     par.get(p.slug).push(p);
   }
   const l = ordre.map((slug) => ({ b: bienDe(slug), paires: par.get(slug) }));
-  const aFaire = l.filter((x) => x.paires.some(aTraiter)), faits = l.filter((x) => !x.paires.some(aTraiter) && x.paires.some(valideeMatch));
+  const aFaire = l.filter((x) => x.paires.some(aTraiter)), faits = l.filter((x) => !x.paires.some(aTraiter) && x.paires.some(traiteeMatch));
   return { aFaire, faits, choisi: [...aFaire, ...faits].find((x) => x.b.slug === S.match.bien) || aFaire[0] || null };
 }
 // Sur téléphone, la liste seule tant qu'aucun bien n'est ouvert.
@@ -49,6 +53,7 @@ const ligneBienMatch = (x, choisi, petit) => {
     ${petit ? "" : `<span class="m-point${x.paires.some(nouvelle) ? " allume" : ""}" aria-hidden="true"></span>`}</button>`;
 };
 function ligneClientMatch(p) {
+  if (allume("envoi-match")) return ligneEnvoiMatch(p);
   const r = p.r, envoi = envoiDe(r, p.slug);
   return `<div class="m-client${envoi ? " fait" : ""}">
     <span class="m-initiales" aria-hidden="true">${esc(initiales(r.nom))}</span>
@@ -65,6 +70,7 @@ function vueMatch() {
   if (!S.carnets && !aFaire.length && !faits.length) return `<h1 class="titre-page">Match</h1>${squelettes(6)}`;
   if (!aFaire.length && !faits.length) return `<h1 class="titre-page">Match</h1><div class="vide">Aucune correspondance pour l’instant.</div>`;
   const clients = x ? x.paires.filter((p) => !p.ecartee).sort((a, b) => aTraiter(b) - aTraiter(a)) : [];
+  if (x && allume("envoi-match")) garderOrdreMatch(x.b.slug, clients);
   return `<div class="match${S.match.ouvert ? " match-ouvert" : ""}">
     <div class="m-liste">
       <h1 class="titre-page">Match</h1>
@@ -96,14 +102,17 @@ function voirMatch() {
   neuves.forEach((p) => enVue.add(p));
   const maintenant = new Date().toISOString();
   API.marquerCorrespondances(neuves.map((p) => [p.recherche, p.slug]), { vue: true })
-    .then(() => { neuves.forEach((p) => { p.vue = maintenant; }); if (S.vue === "match") setTimeout(() => { if (S.vue === "match" && $("#voile").hidden) rendreGarder(); }, 1200); else rendreNav(); })
+    .then(() => { neuves.forEach((p) => { p.vue = maintenant; }); if (S.vue === "match") setTimeout(() => { if (S.vue === "match" && $("#voile").hidden) redessinerMatch(); }, 1200); else rendreNav(); })
     .catch(() => {}).finally(() => neuves.forEach((p) => enVue.delete(p)));
 }
 
 // Relu à l'ouverture de la gestion et à chaque ouverture de Match : un contact ou un bien ajouté entre-temps y arrive.
 function chargerMatch() {
-  return API.correspondances().then((r) => { MATCH.splice(0, MATCH.length, ...(r.correspondances || [])); }).catch(() => {});
+  return Promise.all([API.correspondances(), allume("envoi-match") ? lireEnvoisMatch() : null])
+    .then(([r]) => { MATCH.splice(0, MATCH.length, ...(r.correspondances || [])); }).catch(() => {});
 }
+// Avec le module envoi-match, seul ce qui a changé se redessine : la page ne saute pas et le focus reste où il est.
+const redessinerMatch = () => (allume("envoi-match") ? majMatch() : rendreGarder());
 
 const paireDe = (v) => { const [recherche, slug] = String(v).split(" "); return MATCH.find((p) => p.recherche === recherche && p.slug === slug); };
 // Le dernier client d'un bien traité : le bien passe dans « Traités », la page s'ouvre sur le suivant.
@@ -111,7 +120,7 @@ function apresGesteMatch(slug) {
   setTimeout(() => {
     if (S.vue !== "match") return;
     if (S.match.bien === slug && !pairesMatch().some((p) => p.slug === slug && aTraiter(p))) S.match.bien = biensMatch().aFaire[0]?.b.slug || null;
-    rendreGarder();
+    redessinerMatch();
   }, 700);
 }
 // Un bien écarté quitte aussi la fiche du client et le panneau Contacts du bien, sans relire le serveur (qui ne le rend
@@ -134,7 +143,7 @@ const gesteEnCours = new Set();
 const allerAvantMatch = A.aller;
 Object.assign(A, {
   aller: (v, el) => {
-    if (v === "match") chargerMatch().then(() => { if (S.vue === "match" && $("#voile").hidden) rendreGarder(); else rendreNav(); });
+    if (v === "match") chargerMatch().then(() => { if (S.vue === "match" && $("#voile").hidden) redessinerMatch(); else rendreNav(); });
     return allerAvantMatch(v, el);
   },
   "m-bien": (v) => { if (ecranEtroit()) S.match.y = $("#plan").scrollTop; S.match.bien = v; S.match.ouvert = true; rendreGarder(); if (ecranEtroit()) remonter(); },
@@ -142,13 +151,13 @@ Object.assign(A, {
   "m-traites": () => { S.match.traites = !S.match.traites; rendreGarder(); },
   "m-valider": (v) => {
     const p = paireDe(v), r = p?.r;
-    if (!r || valideeMatch(p) || gesteEnCours.has(p)) return;
+    if (!r || traiteeMatch(p) || gesteEnCours.has(p)) return;
     S.match.bien = p.slug; gesteEnCours.add(p);
     agir(() => API.noterEnvoi(r.id, p.slug, bienDe(p.slug)?.ref).finally(() => gesteEnCours.delete(p)), (rep) => {
       remplacerRecherche(rep.recherche);
-      rendreGarder(); apresGesteMatch(p.slug);
+      redessinerMatch(); apresGesteMatch(p.slug);
       const envoi = envoiDe(rechercheDepuis(rep.recherche), p.slug);
-      toast("Validé", envoi && { libelle: "Annuler", faire: () => agir(() => API.retirerEnvoi(r.id, envoi.id), (x) => { remplacerRecherche(x.recherche); S.match.bien = p.slug; rendreGarder(); }) });
+      toast(allume("envoi-match") ? "Noté" : "Validé", envoi && { libelle: "Annuler", faire: () => agir(() => API.retirerEnvoi(r.id, envoi.id), (x) => { remplacerRecherche(x.recherche); S.match.bien = p.slug; redessinerMatch(); }) });
     });
   },
   "m-ecarter": (v) => {
@@ -158,8 +167,8 @@ Object.assign(A, {
     agir(() => API.marquerCorrespondances([[p.recherche, p.slug]], { ecartee: true }).finally(() => gesteEnCours.delete(p)), () => {
       p.ecartee = new Date().toISOString();
       const remettre = retirerDuContact(p);
-      rendreGarder(); apresGesteMatch(p.slug);
-      toast("Écarté", { libelle: "Annuler", faire: () => agir(() => API.marquerCorrespondances([[p.recherche, p.slug]], { ecartee: false }), () => { p.ecartee = null; remettre(); S.match.bien = p.slug; rendreGarder(); }) });
+      redessinerMatch(); apresGesteMatch(p.slug);
+      toast("Écarté", { libelle: "Annuler", faire: () => agir(() => API.marquerCorrespondances([[p.recherche, p.slug]], { ecartee: false }), () => { p.ecartee = null; remettre(); S.match.bien = p.slug; redessinerMatch(); }) });
     });
   },
 });

@@ -75,10 +75,13 @@ Object.assign(A, {
     const P = " r-plus", titre = (t) => `<div class="c4 intertitre r-inter${P}">${t}</div>`;
     const date = (id, label, val, cls = "c1") => `<div class="champ ${cls}"><label for="${id}">${label}</label><input class="saisie" type="date" id="${id}" value="${esc(val || "")}"></div>`;
     S.rech.plus = false;
+    // L'accord du client aux messages WhatsApp (module envoi-match), sous « Téléphone » : au téléphone, il a son rang à lui.
+    const sousTel = matchMedia("(max-width:560px)").matches;
+    const accord = allume("envoi-match") ? `<div class="champ c4 em-contact-accord"><div class="cases"><label><input type="checkbox" class="case" id="r-accord"${cl.accordWhatsapp ? " checked" : ""}><span>Accepte les messages WhatsApp</span></label></div></div>` : "";
     fenetre({ titre: v ? "Modifier le contact" : "Nouveau contact", large: true, cls: "fenetre-contact",
       // La civilité (lot 6 du panneau d'Alix) : les comptes du panneau seulement.
       corps: `${allume("alix-panneau") ? groupe("Civilité", "civ", S.rech.civ, [["madame", "Madame"], ["monsieur", "Monsieur"]], "c4") : ""}${champP("r-prenom", "Prénom", cl.prenom || "", "c1")}${champP("r-nom", "Nom", cl.nom || "", "c1")}
-        ${champP("r-tel", "Téléphone", cl.telephone || "", "c1")}${date("r-relance", "Relance", sv.relance)}
+        ${champP("r-tel", "Téléphone", cl.telephone || "", "c1")}${sousTel ? accord : ""}${date("r-relance", "Relance", sv.relance)}${sousTel ? "" : accord}
         ${groupe("Transaction", "trans", S.rech.trans, [["vente", "Achat"], ["location", "Location"]], "c2 r-trans")}
         ${champPropose("r-communes", "Où", "", "c1 r-ou", { multi: S.rech.communes, ph: "Cologny, Vandœuvres" })}${champP("r-max", "Budget maximum", nb(c.budgetMax), "c1")}
         <div class="champ c4" role="group" aria-labelledby="r-types"><span class="lab" id="r-types">Type de bien</span><div class="cases">${[["appartement", "Appartement"], ["villa", "Villa"], ["chalet", "Chalet"], ["terrain", "Terrain"], ["hotel", "Hôtel"], ["immeuble", "Immeuble"]].map(([o, l]) => caseL("r-multi", o, "types", S.rech.types.includes(o), l)).join("")}</div></div>
@@ -126,7 +129,9 @@ Object.assign(A, {
     // Sans « notes » : le serveur garde la note de la fiche telle qu'elle est (le panneau Notes l'écrit).
     const corps = {
       client: { prenom: val("r-prenom"), nom: val("r-nom"), telephone: val("r-tel"), email: val("r-email"), direct: S.rech.direct, apporteur: S.rech.direct === true ? "" : val("r-apporteur"),
-        ...(allume("alix-panneau") ? { civilite: S.rech.civ } : {}) },
+        ...(allume("alix-panneau") ? { civilite: S.rech.civ } : {}),
+        // Seulement si la case a changé : rien d'autre ne touche à l'accord du client.
+        ...($("#r-accord") && $("#r-accord").checked !== $("#r-accord").defaultChecked ? { accordWhatsapp: $("#r-accord").checked } : {}) },
       criteres: { transaction: S.rech.trans, offMarket: S.rech.off, types: S.rech.types, communes: lieux("r-communes", "communes"), quartiers: lieux("r-quartiers", "quartiers"),
         surface: n("r-surface"), terrain: n("r-terrain"), chambres: ch.min, chambresMax: ch.max, sdb: n("r-sdb"), parking: n("r-parking"), garage: n("r-garage"),
         // Plus de budget minimum dans la fiche (concept A) : un ancien minimum s'efface, sinon il bloquait un maximum plus bas.

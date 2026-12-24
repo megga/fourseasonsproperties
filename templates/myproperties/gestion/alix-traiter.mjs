@@ -80,7 +80,8 @@ import { json, peutModifier } from "./serveur.mjs";
 import { CHEMIN_DONNEES, lire } from "./depot.mjs";
 import { trouverAnnonce } from "./annonces.mjs";
 import { ficheSupprimee, ligneFiche } from "./actions.mjs";
-import { clientsRoute, recherchesVisibles } from "./clients.mjs";
+import { baseDesRecherches, clientsRoute, recherchesVisibles } from "./clients.mjs";
+import { pairesEnvoyees } from "./envoi-match.mjs";
 import { partenairesRoute } from "./partenaires.mjs";
 import { slugActuel } from "./renommes.mjs";
 import { hmacHex } from "./signature.mjs";
@@ -471,9 +472,13 @@ async function match(ctx) {
     const ref = biens.get(slug)?.reference;
     return (x.envois || []).some((e) => e.slug === slug || (ref && e.reference === ref));
   };
+  // Envoyé par WhatsApp depuis Match (module envoi-match) : en route, sans réponse ou envoyé, il n'est plus à traiter ;
+  // refusé ou pas parti, il y revient. La même règle que l'écran (app/match.js).
+  const partis = ctx.config.modules.has("envoi-match")
+    ? await pairesEnvoyees(await baseDesRecherches(ctx.env), ctx.session.role === "admin" ? null : ctx.session.courtier) : new Set();
   const nombre = new Set(paires.filter((p) => {
     const x = recherches.get(p.recherche);
-    return x && CHERCHE_ENCORE.has(x.suivi?.statut || "active") && biens.has(p.slug) && !p.ecartee && !envoye(x, p.slug);
+    return x && CHERCHE_ENCORE.has(x.suivi?.statut || "active") && biens.has(p.slug) && !p.ecartee && !envoye(x, p.slug) && !partis.has(p.recherche + " " + p.slug);
   }).map((p) => p.slug)).size;
   return nombre ? [{ id: "m", genre: "match", personne: null, bien: null, question: null, gestes: GESTES.match, depuis: null, nombre }] : [];
 }

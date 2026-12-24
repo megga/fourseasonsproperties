@@ -16,7 +16,7 @@ const SITE = path.join(RACINE, "templates", "myproperties");
 const INDEX = path.join(SITE, "gestion", "index.html");
 // index.html tel que la gestion le sert à Four Seasons : l'Apparence allumée (V2.15.0), le fichier entier.
 // Les envois (lot 5) sont fermés à ces comptes (gestion/envois-comptes.mjs) : leurs deux lignes ne sont pas servies.
-const indexServi = () => fs.readFileSync(INDEX, "utf8").replace('<link rel="stylesheet" href="app/envois.css">\n', "").replace('<script src="app/envois.js"></script>\n', "");
+const indexServi = () => ["envois", "envoi-match"].reduce((html, f) => html.replace(`<link rel="stylesheet" href="app/${f}.css">\n`, "").replace(`<script src="app/${f}.js"></script>\n`, ""), fs.readFileSync(INDEX, "utf8"));
 const { indexAvecModules } = await import(pathToFileURL(path.join(SITE, "gestion", "modules.mjs")));
 const { CLE_COMPTES, comptesDuPanneau } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-panneau.mjs")));
 const { gestion, signer, fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
@@ -48,8 +48,8 @@ const db = await fauxD1();
 fauxGithub(RACINE);
 const MODULES_ALLUMES = lireClient("fourseasons").modules;
 // Sans liste des envois, leur module est fermé à tous : éteint, dans les deux cas.
-const MODULES_ETEINTS = MODULES_ALLUMES.filter((m) => m !== "alix-panneau" && m !== "envois");
-const MODULES_JULIEN = MODULES_ALLUMES.filter((m) => m !== "envois");
+const MODULES_ETEINTS = MODULES_ALLUMES.filter((m) => !["alix-panneau", "envois", "envoi-match"].includes(m));
+const MODULES_JULIEN = MODULES_ALLUMES.filter((m) => !["envois", "envoi-match"].includes(m));
 const { CLIENT } = composer(lireClient("fourseasons"), "geneve");
 const ALIX_JS = fs.readFileSync(path.join(SITE, "gestion", "app", "alix.js"), "utf8");
 const ALIX_CSS = fs.readFileSync(path.join(SITE, "gestion", "app", "alix.css"), "utf8");

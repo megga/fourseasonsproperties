@@ -19,7 +19,8 @@ function toast(t, action) {
     minuteur = setTimeout(() => { e.hidden = true; sortieToast = null; }, sortieToast ? 230 : 0);
   }, action ? 6000 : 3600);
 }
-function fenetre({ titre, sous = "", avant = "", corps = "", pied, large = false, cls = "" }) {
+// auFocus : faux si la fenêtre pose le focus elle-même (la feuille d'envoi, app/envoi-match.js).
+function fenetre({ titre, sous = "", avant = "", corps = "", pied, large = false, cls = "", auFocus = true }) {
   const v = $("#voile"), nouvelle = v.hidden, ancienTitre = v.querySelector("#f-titre")?.textContent;
   v.innerHTML = `<div class="fenetre${large ? " large" : ""}${cls ? " " + cls : ""}" role="dialog" aria-modal="true" aria-labelledby="f-titre"><div class="f-entete-fen"><h2 id="f-titre">${titre}</h2>${sous ? `<p>${esc(sous)}</p>` : ""}</div>${avant}${corps ? `<div class="f-champs">${corps}</div>` : ""}<div class="pied">${pied}</div></div>`;
   v.hidden = false;
@@ -32,7 +33,7 @@ function fenetre({ titre, sous = "", avant = "", corps = "", pied, large = false
   v.querySelectorAll("textarea").forEach(ajuster);
   if (!v.querySelector("#form-ok")) rejouerFondu();
   const f = v.querySelector("input:not([type=file]),textarea,select");
-  if (f && !large) f.focus();
+  if (f && !large && auFocus) f.focus();
 }
 // Le brouillon de la fenêtre (brouillons.js) garde sa dernière saisie avant qu'elle disparaisse.
 const fermer = () => {

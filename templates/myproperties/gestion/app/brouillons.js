@@ -124,13 +124,14 @@ const BROUILLON = (() => {
 function lireContact() {
   if (!$("#voile #r-nom")) return null;
   const v = {};
-  $("#voile").querySelectorAll("input[id], textarea[id]").forEach((e) => { v["champ:" + e.id] = e.value; });
+  $("#voile").querySelectorAll("input[id], textarea[id]").forEach((e) => { v["champ:" + e.id] = e.type === "checkbox" ? e.checked : e.value; });
   for (const [k, x] of Object.entries(S.rech)) if (k !== "plus") v["rech:" + k] = Array.isArray(x) ? [...x] : x;
   return v;
 }
 function poserContact(k, v) {
   if (k.startsWith("champ:")) {
     const e = $("#voile #" + CSS.escape(k.slice(6)));
+    if (e?.type === "checkbox" && typeof v === "boolean") { e.checked = v; return true; }
     if (!e || typeof v !== "string") return false;
     e.value = v;
     if (e.tagName === "TEXTAREA") ajuster(e);

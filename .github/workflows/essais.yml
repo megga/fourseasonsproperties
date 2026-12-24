@@ -87,6 +87,8 @@ jobs:
           # Les trois courtes ensemble (6 min) : moins que chacune des deux autres.
           - nom: Téléphone, revue et dictée
             suites: gestion-telephone gestion-revue-navigateur gestion-dictee-navigateur
+          - nom: Envoyer depuis Match
+            suites: gestion-envoi-match-navigateur
     steps:
       - uses: actions/checkout@v4
 

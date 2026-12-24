@@ -77,6 +77,7 @@ import { TYPES_DOCUMENT } from "./annonces.mjs";
 import { FAMILLES, chiffresPrix, detailNombre, ecartBien, plat } from "./vitrine.mjs";
 import { base, compter, creer, ecartees, compterEnvois, envoisDeLaRecherche, etatCorrespondances, lireEnvoi, lireUne, lister, marquerCorrespondances, noterEnvoi, noterRetour, reglerRappelEnvoi, remplacer, retirerEnvoi, supprimer } from "./recherches-d1.mjs";
 import { annulerRelances, rattraper, synchroniser } from "./envois.mjs";
+import { envoiMatchRoute, relevantDeLEnvoiMatch } from "./envoi-match.mjs";
 import { oublierTraces } from "./alix-traces.mjs";
 import { MAX_TEXTE, baseNotes, corbeille as corbeilleNote, creer as creerNote, detacher, ecrireFiche, nouvelId as nouvelIdNote } from "./notes-d1.mjs";
 
@@ -210,6 +211,7 @@ function clientDe(brut) {
   c.direct = ouiNon(o.direct);
   c.apporteur = c.direct === true ? "" : texte(o.apporteur, 160);
   if (CIVILITES.includes(o.civilite)) c.civilite = o.civilite;
+  if (date(o.accordWhatsapp)) c.accordWhatsapp = o.accordWhatsapp;
   return { c, erreurs };
 }
 
@@ -289,14 +291,18 @@ function suiviDe(brut) {
 
 /** Une recherche complète à partir de l'ancienne (ou rien) et des champs reçus. notes : le texte reçu, nettoyé, à
  *  écrire dans les notes (ecrireNotes), ou null sans champ notes ; la recherche garde les siennes (la copie).
- *  auteur : l'auteur d'une note écrite par Alix, « visiteur » si notes_de le dit, « alix » sinon (null hors Alix). */
-export function recherche(avant, corps, session) {
+ *  auteur : l'auteur d'une note écrite par Alix, « visiteur » si notes_de le dit, « alix » sinon (null hors Alix).
+ *  avecAccord : l'accord du client reçu compte (accordOuvert) ; sinon celui de la fiche reste. */
+export function recherche(avant, corps, session, avecAccord = false) {
   const erreurs = [];
   const r = avant ? structuredClone(avant) : { id: nouvelId(), courtier: session.courtier, cree: new Date().toISOString(), notes: "" };
   if (!avant || "client" in corps) {
     const recu = { ...(corps.client || {}) };
     // La civilité : null la retire ; une valeur inconnue, ou venue d'Alix, qui ne la voit pas, ne change rien.
     if ("civilite" in recu && (session.via === "alix" || (recu.civilite !== null && !CIVILITES.includes(recu.civilite)))) delete recu.civilite;
+    // L'accord : true le pose au jour dit (celui déjà donné garde sa date), false ou null le retire ; rien d'autre ne le change.
+    if (avecAccord && recu.accordWhatsapp === true) recu.accordWhatsapp = avant?.client?.accordWhatsapp || aujourdhui();
+    else if (!avecAccord || (recu.accordWhatsapp !== false && recu.accordWhatsapp !== null)) delete recu.accordWhatsapp;
     const { c, erreurs: e } = clientDe({ ...(avant?.client || {}), ...recu });
     r.client = c;
     erreurs.push(...e);
@@ -441,15 +447,19 @@ export function baseDesRecherches(env) {
 const prete = (r) => ({ ...r, criteres: criteresDe(r.criteres).c });
 // La même pour une session. Jusqu'à la mise en service du panneau, Alix ne voit pas la civilité (décision de Julien,
 // 19.12.2026) : la condition est à retirer ce jour-là, avec l'essai civilite_cachee_a_alix.
-function pretePour(session, r) {
+// L'accord du client aux messages WhatsApp : seulement avec le module envoi-match, ouvert à ce compte ; jamais à Alix.
+const accordOuvert = (session, config) => session.via !== "alix" && !!config?.modules.has("envoi-match");
+function pretePour(session, r, config) {
   const p = prete(r);
+  if (p.client?.accordWhatsapp && !accordOuvert(session, config)) { const { accordWhatsapp, ...client } = p.client; p.client = client; }
   if (session.via === "alix" && p.client?.civilite) { const { civilite, ...client } = p.client; p.client = client; }
   return p;
 }
 
-/** Les recherches visibles à la session, comme GET /clients : un courtier les siennes, un admin toutes. */
-export async function recherchesVisibles(env, session) {
-  return (await lister(await baseDesRecherches(env), session.role === "admin" ? null : session.courtier)).map((r) => pretePour(session, r));
+/** Les recherches visibles à la session, comme GET /clients : un courtier les siennes, un admin toutes. Sans `config`,
+ *  l'accord du client n'y est pas. */
+export async function recherchesVisibles(env, session, config) {
+  return (await lister(await baseDesRecherches(env), session.role === "admin" ? null : session.courtier)).map((r) => pretePour(session, r, config));
 }
 
 // ─── Les routes ─────────────────────────────────────────────────
@@ -483,7 +493,8 @@ export async function clientsRoute(request, env, route, config, session, github,
 
 async function routes(request, env, route, config, session, github, attendre = () => {}) {
   const methode = request.method;
-  const pret = (r) => pretePour(session, r);
+  const pret = (r) => pretePour(session, r, config);
+  const avecAccord = accordOuvert(session, config);
   // Les notes d'un contact et les recherches d'un bien : seulement si leur module est allumé (gestion/modules.mjs,
   // décisions 11b.6 et T4).
   const avecNotes = config.modules.has("notes");
@@ -491,7 +502,7 @@ async function routes(request, env, route, config, session, github, attendre = (
   const donneesSite = async () => JSON.parse((await lire(config, github)).textes[CHEMIN_DONNEES]);
 
   const db = () => baseDesRecherches(env);
-  const lesMiennes = () => recherchesVisibles(env, session);
+  const lesMiennes = () => recherchesVisibles(env, session, config);
   // Les biens d'une recherche, sans ceux que Greg a écartés pour elle dans Match (Greg, 21.12.2026). `ecartes` : déjà lus.
   // `tousLesBiens` pour la page du client (revue du 23.12.2026 : elle s'arrêtait à vingt) ; `biens`, les vingt premiers,
   // pour Alix, qui annonce à Greg ce qui s'y ajoute (packs/immobilier/recherches.py) : l'allonger lui ferait tout annoncer.
@@ -535,7 +546,7 @@ async function routes(request, env, route, config, session, github, attendre = (
 
   if (route === "/clients/recherches" && methode === "POST") {
     const corps = await corpsJson();
-    const { r, erreurs, notes, auteur } = recherche(null, corps, session);
+    const { r, erreurs, notes, auteur } = recherche(null, corps, session, avecAccord);
     if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
     const base = await db();
     if (await compter(base, session.courtier) >= MAX_RECHERCHES) return json({ erreur: `${MAX_RECHERCHES} recherches au plus : supprimez-en.` }, 400);
@@ -545,6 +556,17 @@ async function routes(request, env, route, config, session, github, attendre = (
     // d'Alix (WhatsApp, panneau) ne se signalent pas : elle les connaît déjà.
     if (session.via !== "alix") attendre(signalerRecherche(env, r.id));
     return json({ recherche: await avecBiens(pret(await lireUne(base, r.id)), await donneesSite()) }, 201);
+  }
+
+  // Un bien envoyé au client depuis Match (module envoi-match) : gestion/envoi-match.mjs.
+  if (relevantDeLEnvoiMatch(route)) {
+    const base = await db();
+    const lire = async (id) => { const r = await lireUne(base, id); return r && visible(session, r) ? r : null; };
+    return envoiMatchRoute(request, env, route, session, {
+      config, base, lire, donnees: donneesSite, attendre, relancer: (id, donnees) => relancer(base, id, donnees),
+      rendre: async (id, donnees) => { const r = await lire(id); return r && avecBiens(pret(r), donnees); },
+      plein: async (id) => ((await compterEnvois(base, id)) >= MAX_ENVOIS ? TROP_D_ENVOIS : null),
+    });
   }
 
   // Match : les paires des recherches en cours, sur tous les biens qui leur répondent (pas seulement les vingt premiers).
@@ -666,7 +688,7 @@ async function routes(request, env, route, config, session, github, attendre = (
     if (!suite && methode === "PUT") {
       // Depuis la recherche lue, sans les champs que la correspondance en déduit : sinon une piscine, une vue ou un
       // « pas mitoyen » retirés des listes y reviendraient (relecture du 22.11.2026).
-      const { r, erreurs, notes, auteur } = recherche(lue, await corpsJson(), session);
+      const { r, erreurs, notes, auteur } = recherche(lue, await corpsJson(), session, avecAccord);
       if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
       await remplacer(base, r);
       if (avecNotes) await ecrireNotes(env, r, notes, session, auteur);

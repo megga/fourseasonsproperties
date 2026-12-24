@@ -33,7 +33,7 @@ const copies = [];
 async function workerDe(modules) {
   const copie = siteDeTest(SITE);
   copies.push(copie);
-  const { CLIENT, SITE: SITE_GENEVE } = composer({ ...client, modules: modules.filter((m) => m !== "alix-panneau") }, "geneve");
+  const { CLIENT, SITE: SITE_GENEVE } = composer({ ...client, modules: modules.filter((m) => !["alix-panneau", "envoi-match"].includes(m)) }, "geneve");
   fs.writeFileSync(path.join(copie, "site.mjs"), `export const CLIENT = ${JSON.stringify(CLIENT)};\nexport const SITE = ${JSON.stringify(SITE_GENEVE)};\n`);
   return (await import(pathToFileURL(path.join(copie, "_worker.js")))).default;
 }

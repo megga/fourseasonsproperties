@@ -71,6 +71,7 @@ import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from 
 import { allumes, indexAvecModules, moduleDe } from "./modules.mjs";
 import { estUneRelectureDuPanneau, FICHIERS_DU_PANNEAU, MODULE_PANNEAU, panneauOuvert } from "./alix-panneau.mjs";
 import { comptesDesEnvois, FICHIERS_DES_ENVOIS, MODULE_ENVOIS, ROUTES_DE_LA_LISTE } from "./envois-comptes.mjs";
+import { comptesDeLEnvoiMatch, FICHIERS_DE_L_ENVOI_MATCH, MODULE_ENVOI_MATCH } from "./envoi-match-comptes.mjs";
 import { TOUR, noterAction, prixRange } from "./alix-actions.mjs";
 import { alixLitUnDepot } from "./alix-pieces.mjs";
 import { libererEssai, reserverEssai } from "./essais.mjs";
@@ -189,6 +190,18 @@ export async function gestion(request, env, { github = appelGithub, attendre, mo
     }
   }
 
+  // L'envoi depuis Match (gestion/envoi-match-comptes.mjs) : le même verrou, avec sa propre liste.
+  if (config.modules.has(MODULE_ENVOI_MATCH)) {
+    const route = chemin.startsWith(PREFIXE_API + "/") ? chemin.slice(PREFIXE_API.length) : null;
+    const utile = route ? ROUTES_DE_LA_LISTE.test(route)
+      : PAGES_DES_MODULES.includes(chemin) || FICHIERS_DE_L_ENVOI_MATCH.includes(chemin);
+    if (!utile || !(await comptesDeLEnvoiMatch(env)).has(session.courtier)) {
+      config.modules = new Set([...config.modules].filter((m) => m !== MODULE_ENVOI_MATCH));
+      config.envoiMatchFerme = true;
+      if (route && moduleDe(route) === MODULE_ENVOI_MATCH) return json({ erreur: "Introuvable." }, 404);
+    }
+  }
+
   // Le module alix-panneau allumé ne s'ouvre qu'aux comptes de sa liste (gestion/alix-panneau.mjs) : pour les autres,
   // sa route répond comme celle d'un module éteint, plus haut, sans prolonger la session. Une seule exception : Alix lit
   // un dépôt du panneau (GET /alix/pieces/<id>) au nom d'un compte dont le panneau est ouvert (gestion/alix-pieces.mjs).
@@ -227,14 +240,16 @@ export async function gestion(request, env, { github = appelGithub, attendre, mo
   // Le panneau d'Alix fermé à ce compte, ou éteint : ses fichiers sont introuvables, et la page, gestion/client.json
   // répondent comme le déploiement du module éteint (gestion/alix-panneau.mjs).
   // La liste n'est lue que pour ces chemins, pas pour chaque script de app/. Les envois fermés à ce compte : de même.
-  const fermeEnvois = config.envoisFermes === true;
+  const fermeEnvois = config.envoisFermes === true, fermeEnvoiMatch = config.envoiMatchFerme === true;
   const fermePanneau = (FICHIERS_DU_PANNEAU.includes(chemin) || (config.modules.has(MODULE_PANNEAU) && PAGES_DES_MODULES.includes(chemin)))
     && !(await panneauOuvert(env, config, session));
-  if ((fermePanneau && FICHIERS_DU_PANNEAU.includes(chemin)) || (fermeEnvois && FICHIERS_DES_ENVOIS.includes(chemin))) {
+  if ((fermePanneau && FICHIERS_DU_PANNEAU.includes(chemin)) || (fermeEnvois && FICHIERS_DES_ENVOIS.includes(chemin))
+    || (fermeEnvoiMatch && FICHIERS_DE_L_ENVOI_MATCH.includes(chemin))) {
     return new Response("Introuvable", { status: 404, headers: { "Cache-Control": "no-store" } });
   }
-  const page = pagePrivee(fermePanneau || (fermeEnvois && PAGES_DES_MODULES.includes(chemin))
-    ? await sansModules(request, env, config, chemin, [...(fermePanneau ? [MODULE_PANNEAU] : []), ...(fermeEnvois ? [MODULE_ENVOIS] : [])])
+  const page = pagePrivee(fermePanneau || ((fermeEnvois || fermeEnvoiMatch) && PAGES_DES_MODULES.includes(chemin))
+    ? await sansModules(request, env, config, chemin,
+      [...(fermePanneau ? [MODULE_PANNEAU] : []), ...(fermeEnvois ? [MODULE_ENVOIS] : []), ...(fermeEnvoiMatch ? [MODULE_ENVOI_MATCH] : [])])
     : await env.ASSETS.fetch(request));
   // Les scripts et styles de app/ se gardent, mais le navigateur redemande s'ils ont changé (un 304 sans
   // corps sinon) : environ 250 Ko de moins à chaque ouverture (audit du 17.12.2026). Les pages, jamais.
@@ -242,7 +257,7 @@ export async function gestion(request, env, { github = appelGithub, attendre, mo
   return prolonger(page, session, config);
 }
 
-/** Ce qu'un module fermé à un compte (alix-panneau, envois) change, hors de ses fichiers : la page et gestion/client.json. */
+/** Ce qu'un module fermé à un compte (alix-panneau, envois, envoi-match) change, hors de ses fichiers : la page et gestion/client.json. */
 const PAGES_DES_MODULES = [PREFIXE_GESTION + "/", PREFIXE_GESTION + "/index.html", PREFIXE_GESTION + "/client.json"];
 
 /** La réponse du déploiement telle que ces modules éteints la donneraient : la page HTML sans leurs lignes

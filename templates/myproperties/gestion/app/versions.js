@@ -6,6 +6,15 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.24.0",
+    date: "24 décembre 2026",
+    changements: [
+      ["Nouveauté", "Dans Match, « Envoyer » fait partir un bien au client par WhatsApp. Le message, le numéro et l'accord du client se relisent avant l'envoi."],
+      ["Nouveauté", "Le client répond par « Recevoir la fiche » ou « Pas pour moi ». Dans Match, sa ligne dit si le message est remis ou refusé, et ce qu'il a répondu."],
+      ["Amélioration", "Dans Match, « Valider » s'appelle maintenant « Déjà envoyé »."],
+    ],
+  },
+  {
     numero: "V2.23.2",
     date: "24 décembre 2026",
     changements: [
