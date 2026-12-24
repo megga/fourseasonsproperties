@@ -1123,9 +1123,11 @@ const SECTIONS = {
     await neuve(p, { rappels: [{ id: "r1", texte: "rappeler le notaire", etat: "envoye", quand: maintenant() }] });
     const fond = (s) => p.evaluate((x) => getComputedStyle(document.querySelector(x)).backgroundColor, s), souris = p.taille === "ordi";
     const nom = () => p.getAttribute("#ax-bouton", "title");
-    cas("l'étoile dit « Alix »", await nom() === "Alix", await nom());
+    // Le nom se pose au premier dessin du panneau, un instant après l'étoile.
+    const nomme = (n) => attendre(p, (x) => document.getElementById("ax-bouton").title === x, n);
+    cas("l'étoile dit « Alix »", await nomme("Alix"), await nom());
     await ouvrir(p);
-    cas("…« Fermer » une fois ouverte", await nom() === "Fermer", await nom());
+    cas("…« Fermer » une fois ouverte", await nomme("Fermer"), await nom());
     await tache(p, "p").waitFor();
     for (const [quoi, sel] of [["la coche d'un rappel", ".ax-tache-ok"], ["l'étoile", "#ax-bouton"]]) {
       if (sel === "#ax-bouton") await fermer(p);
