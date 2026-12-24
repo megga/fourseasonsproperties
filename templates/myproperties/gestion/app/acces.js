@@ -416,6 +416,17 @@ function poserRegle(slug, r) {
   if (memeRegle(r, e.autres)) delete e.liste[slug]; else e.liste[slug] = r;
   redessinerBiens();
 }
+// Les biens ont changé ailleurs depuis l'ouverture de la fenêtre (409) : ce qui a été choisi ici se repose sur les biens
+// relus, et tout le reste les suit. Un blocage que la fenêtre n'a pas montré n'est donc jamais levé, même par « Tout ouvrir ».
+function reposerBiens(e, relus) {
+  const autresDe = (biens) => biens ? regleNette(biens.autres) : "ouvert";
+  const autres = memeRegle(e.autres, autresDe(e.avant)) ? autresDe(relus) : e.autres, liste = {};
+  for (const slug of new Set([e.avant, e, relus].flatMap((biens) => Object.keys(biens?.liste || {})))) {
+    const ici = regleDe(e, slug), r = memeRegle(ici, regleDe(e.avant, slug)) ? regleDe(relus, slug) : ici;
+    if (!memeRegle(r, autres)) liste[slug] = r;
+  }
+  Object.assign(e, { avant: relus, autres, liste });
+}
 document.addEventListener("input", (ev) => { if (ev.target.id === "biens-q" && ACCES.biens) { ACCES.biens.q = ev.target.value; redessinerBiens(); } });
 // Après un enregistrement : les mots de passe des biens bloqués (le serveur en crée un pour ceux qui l'acceptent).
 const relireCles = () => API.acces().then((a) => { if (a && lireAccesBiens(a) && $("#voile").hidden) rendreGarder(); }).catch(() => {});
@@ -440,7 +451,7 @@ Object.assign(A, {
   "acces-biens": (v) => {
     const p = accesDe(v);
     if (!p) return;
-    ACCES.biens = { id: v, q: "", autres: p.biens ? regleNette(p.biens.autres) : "ouvert",
+    ACCES.biens = { id: v, q: "", avant: p.biens, autres: p.biens ? regleNette(p.biens.autres) : "ouvert",
       liste: p.biens ? Object.fromEntries(Object.entries(p.biens.liste || {}).map(([k, r]) => [k, regleNette(r)])) : {} };
     fenetreBiens();
   },
@@ -458,7 +469,11 @@ Object.assign(A, {
     const biens = e.autres === "ouvert" && !Object.keys(liste).length ? null : { autres: e.autres, liste };
     agir(async () => {
       if (biens) await envoyerFlous(biensDeLAcces(p).map((b) => [b, regleDe(biens, b.slug)]));
-      return API.biensPersonne(e.id, biens);
+      return API.biensPersonne(e.id, e.avant, biens).catch((err) => {
+        const relue = err.statut === 409 && err.reponse?.personne;
+        if (relue) { remplacerAcces(relue); reposerBiens(e, relue.biens); rendreGarder(); redessinerBiens(); }
+        throw err;
+      });
     }, (r) => { remplacerAcces(r.personne); ACCES.biens = null; fermer(); rendreGarder(); toast("Biens enregistrés."); relireCles(); });
   },
   "nouveau-choix": (v, el) => {

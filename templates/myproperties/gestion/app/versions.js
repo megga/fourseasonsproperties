@@ -6,6 +6,13 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.22.1",
+    date: "24 décembre 2026",
+    changements: [
+      ["Fix", "Un bien bloqué sur un autre appareil se rouvrait quand on enregistrait la fenêtre Biens d'une personne, restée ouverte entre-temps. La fenêtre reprend maintenant ce blocage et garde ce qu'on vient de choisir."],
+    ],
+  },
+  {
     numero: "V2.22.0",
     date: "24 décembre 2026",
     changements: [

@@ -2258,7 +2258,7 @@ try {
     && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{1,4000}$/.test(flou[cible.image])
     && await page.evaluate((d) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i.naturalWidth === 16); i.onerror = () => ok(false); i.src = d; }), flou[cible.image]));
   cas("la liste envoyée : les autres biens ouverts, les trois biens avec leurs réglages", iBiens >= 0 && JSON.stringify(envois[iBiens].corps) === JSON.stringify({ biens: { autres: "ouvert", liste: {
-    [cible.slug]: { carte: "cadenas", flou: true, texte: false, mdp: false }, [second]: BLOQUE, [troisieme]: { carte: "masquee", flou: false, texte: true, mdp: true } } } }));
+    [cible.slug]: { carte: "cadenas", flou: true, texte: false, mdp: false }, [second]: BLOQUE, [troisieme]: { carte: "masquee", flou: false, texte: true, mdp: true } } }, biensAvant: null }));
   const lue = await personne("Mélanie Tappin");
   cas("le serveur garde la liste de l'accès", JSON.stringify(lue.biens?.liste?.[cible.slug]) === JSON.stringify({ carte: "cadenas", flou: true, texte: false, mdp: false }) && lue.biens.autres === "ouvert");
   cas("la vignette floue est rangée pour les sites", lireR2("acces/flous.json"));
@@ -2283,7 +2283,7 @@ try {
   envois.length = 0;
   await page.click('#voile [data-a="biens-ok"]');
   await toast("Biens enregistrés");
-  cas("« Tout bloquer » envoie le blocage pour tous, sans liste", JSON.stringify(envois.find((e) => /^\/personnes\/[0-9a-f]{12}$/.test(e.chemin))?.corps) === JSON.stringify({ biens: { autres: BLOQUE, liste: {} } }));
+  cas("« Tout bloquer » envoie le blocage pour tous, sans liste", JSON.stringify(envois.find((e) => /^\/personnes\/[0-9a-f]{12}$/.test(e.chemin))?.corps) === JSON.stringify({ biens: { autres: BLOQUE, liste: {} }, biensAvant: lue.biens }));
   await ouvrirBiens("Mélanie Tappin");
   await page.click('#voile [data-a="biens-tout"][data-v="ouvrir"]');
   cas("« Tout ouvrir » : tout est ouvert", (await page.textContent("#biens-compte")) === `${tous.length} biens ouverts sur ${tous.length}`);
@@ -2291,8 +2291,51 @@ try {
   await page.click('#voile [data-a="biens-ok"]');
   await toast("Biens enregistrés");
   await page.click('.ac-carte:has-text("Mélanie Tappin") .ac-ouvrir');
-  cas("« Tout ouvrir » envoie biens: null, et la personne ne parle plus de biens", JSON.stringify(envois.find((e) => /^\/personnes\/[0-9a-f]{12}$/.test(e.chemin))?.corps) === JSON.stringify({ biens: null })
+  cas("« Tout ouvrir » envoie biens: null, et la personne ne parle plus de biens", JSON.stringify(envois.find((e) => /^\/personnes\/[0-9a-f]{12}$/.test(e.chemin))?.corps) === JSON.stringify({ biens: null, biensAvant: { autres: BLOQUE, liste: {} } })
     && (await personne("Mélanie Tappin")).biens === null && await page.locator(".ac-p .ac-bien").count() === 0);
+  await page.click('[data-a="acces-retour"]');
+  // Un bien bloqué ailleurs (un autre appareil, Alix) pendant que la fenêtre est ouverte (24.12.2026) : l'enregistrement
+  // le rouvrait. La liste périmée est refusée, la fenêtre reprend le blocage et garde ce qui vient d'être choisi.
+  const bloquerAilleurs = (slug) => page.evaluate(([n, x, regle]) => API.personnes().then((r) => API.regleBien(r.personnes.find((p) => p.nom === n).id, x, regle)).then(() => {}), ["Mélanie Tappin", slug, BLOQUE]);
+  const etatBien = (slug) => presse(`#biens-liste [data-a="biens-etat"][data-k="${slug}"]`);
+  const listeServeur = async () => Object.keys((await personne("Mélanie Tappin")).biens?.liste || {}).sort().join();
+  await page.click('.ac-carte:has-text("Mélanie Tappin") .ac-ouvrir');
+  await page.click('.ac-p [data-a="acces-biens"]');
+  await page.waitForSelector("#biens-liste");
+  await bloquerAilleurs(second);
+  await page.click(`#biens-liste [data-a="biens-etat"][data-k="${troisieme}"][data-v="bloque"]`);
+  await page.click('#voile [data-a="biens-ok"]');
+  cas("Biens changés ailleurs : la fenêtre le dit et reste ouverte", await toast("Les biens ont changé entre-temps. Vérifiez, puis enregistrez.")
+    && (await page.textContent("#f-titre")) === "Biens");
+  await capture("biens-changes-ailleurs");
+  cas("…le bien bloqué ailleurs s'y montre bloqué, celui qu'on vient de bloquer aussi", (await etatBien(second)) === "false,true" && (await etatBien(troisieme)) === "false,true"
+    && (await page.textContent("#biens-compte")) === `${tous.length - 2} biens ouverts sur ${tous.length}`);
+  cas("…rien n'est écrit : le serveur garde le blocage", (await listeServeur()) === second);
+  await page.click('#voile [data-a="biens-ok"]');
+  await toast("Biens enregistrés");
+  cas("Enregistrer de nouveau écrit les deux blocages", (await listeServeur()) === [second, troisieme].sort().join());
+  // « Tout ouvrir » ne lève pas un blocage que la fenêtre n'a pas encore montré.
+  await page.click('.ac-p [data-a="acces-biens"]');
+  await page.waitForSelector("#biens-liste");
+  await bloquerAilleurs(cible.slug);
+  await page.click('#voile [data-a="biens-tout"][data-v="ouvrir"]');
+  await page.click('#voile [data-a="biens-ok"]');
+  await toast("Les biens ont changé entre-temps");
+  cas("« Tout ouvrir » sur une liste périmée : le bien bloqué ailleurs reste bloqué, les autres s'ouvrent", (await etatBien(cible.slug)) === "false,true"
+    && (await page.textContent("#biens-compte")) === `${tous.length - 1} biens ouverts sur ${tous.length}`);
+  await calme();
+  await page.click('#voile [data-a="annuler-fen"]');
+  cas("Annuler : la page de la personne montre les biens du serveur", (await listeServeur()) === [cible.slug, second, troisieme].sort().join()
+    && (await page.textContent(".ac-p")).includes(`${tous.length - 3} biens ouverts sur ${tous.length}`));
+  const reposes = await page.evaluate((B) => {
+    const M = { ...B, carte: "masquee" };
+    const poser = (avant, autres, liste, relus) => { const e = { avant, autres, liste }; reposerBiens(e, relus); return { autres: e.autres, liste: e.liste }; };
+    return { toutBloqueAilleurs: poser(null, "ouvert", { c: M }, { autres: B, liste: {} }), memeBien: poser({ autres: "ouvert", liste: { a: B } }, "ouvert", {}, { autres: "ouvert", liste: { a: M, b: B } }),
+      rouvertAilleurs: poser({ autres: "ouvert", liste: { a: B } }, "ouvert", { a: B, c: B }, null) };
+  }, BLOQUE);
+  cas("tout bloqué ailleurs : tout le reste suit, le bien réglé ici garde son réglage", JSON.stringify(reposes.toutBloqueAilleurs) === JSON.stringify({ autres: BLOQUE, liste: { c: { ...BLOQUE, carte: "masquee" } } }));
+  cas("un même bien changé des deux côtés : le choix fait ici reste, l'autre blocage aussi", JSON.stringify(reposes.memeBien) === JSON.stringify({ autres: "ouvert", liste: { b: BLOQUE } }));
+  cas("un bien rouvert ailleurs reste ouvert", JSON.stringify(reposes.rouvertAilleurs) === JSON.stringify({ autres: "ouvert", liste: { c: BLOQUE } }));
   await page.click('[data-a="acces-retour"]');
   // Pour la question : Mélanie bloque tout, Visiteur bloque un seul bien (ses autres restent ouverts).
   await ouvrirBiens("Mélanie Tappin");
@@ -2341,7 +2384,7 @@ try {
   cas("« Plus tard » ferme sans rien envoyer : le bien suit les autres", await page.evaluate(() => document.querySelector("#voile").hidden) && !envois.length
     && await page.evaluate((x) => API.personnes().then((r) => r.personnes.every((p) => !p.biens || !(x in p.biens.liste))), plusTard));
   // Les accès retrouvent leurs biens ouverts : la suite du parcours n'en dépend pas.
-  for (const nom of ["Mélanie Tappin", "Visiteur"]) await page.evaluate((n) => API.personnes().then((r) => API.biensPersonne(r.personnes.find((p) => p.nom === n).id, null)), nom);
+  for (const nom of ["Mélanie Tappin", "Visiteur"]) await page.evaluate((n) => API.personnes().then((r) => { const p = r.personnes.find((q) => q.nom === n); return API.biensPersonne(p.id, p.biens, null); }), nom);
   await page.evaluate(() => API.acces().then(lireAccesBiens));
 
   // L'espace Notes (étape 1 du plan Notes, Alix et WhatsApp, 14.12.2026) : la toile du bureau, contre le vrai serveur

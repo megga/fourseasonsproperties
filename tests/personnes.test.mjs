@@ -1046,7 +1046,7 @@ console.log("\nles biens par accès");
 
   const bloque = (o = {}) => ({ carte: "cadenas", flou: false, texte: true, mdp: true, ...o });
   const reglage = { autres: "ouvert", liste: { [A]: bloque(), [B]: bloque({ flou: true, texte: false, mdp: false }), [C]: bloque({ carte: "masquee" }), [D]: bloque({ texte: false }) } };
-  const pose = await gestionB(`/api/gestion/personnes/${idMel}`, { methode: "PUT", entetes: gregB, corps: { biens: reglage } });
+  const pose = await gestionB(`/api/gestion/personnes/${idMel}`, { methode: "PUT", entetes: gregB, corps: { biens: reglage, biensAvant: null } });
   cas("Greg règle les biens de Mélanie", pose.status === 200 && JSON.stringify(pose.corps.personne.biens) === JSON.stringify(reglage));
   cas("une règle illisible est refusée à l'écriture", (await gestionB(`/api/gestion/personnes/${idMel}`, { methode: "PUT", entetes: gregB,
     corps: { biens: { autres: "ouvert", liste: { [A]: { carte: "cadenas" } } } } })).status === 400);
@@ -1059,7 +1059,7 @@ console.log("\nles biens par accès");
   await gestionB("/api/gestion/acces", { entetes: gregB });
   cas("relue, GET /acces n'écrit rien quand aucun mot de passe ne manque",
     !ecrituresB.slice(ecrituresAvant).some((c) => c.startsWith("acces/verrou-") || c === "acces/mots-de-passe.json"));
-  await gestionB(`/api/gestion/personnes/${idLucie}`, { methode: "PUT", entetes: gregB, corps: { biens: { autres: "ouvert", liste: { [D]: bloque({ texte: false }) } } } });
+  await gestionB(`/api/gestion/personnes/${idLucie}`, { methode: "PUT", entetes: gregB, corps: { biens: { autres: "ouvert", liste: { [D]: bloque({ texte: false }) } }, biensAvant: null } });
   const VIGNETTE = "data:image/jpeg;base64,QUJDRA==";
   cas("Greg pose la vignette floue d'une image", (await gestionB("/api/gestion/personnes/flous", { methode: "PUT", entetes: gregB, corps: { flous: { [`${B}-01.jpg`]: VIGNETTE } } })).status === 200
     && JSON.parse(new TextDecoder().decode(R2b.objets.get("acces/flous.json").octets))[`${B}-01.jpg`] === VIGNETTE);
@@ -1242,6 +1242,27 @@ console.log("\nles biens par accès");
     && JSON.stringify(paulBloque.corps.personne.biens) === JSON.stringify({ autres: "ouvert", liste: { [E]: bloque() } }));
   cas("…et ce bien reçoit un mot de passe", !!(await gestionB("/api/gestion/acces", { entetes: gregB })).corps.cles[E]);
 
+  // Un onglet resté ouvert renvoie toute la liste (24.12.2026) : un bien bloqué ailleurs entre-temps se rouvrait. La liste
+  // part maintenant avec celle qui a été lue (biensAvant) ; périmée, elle est refusée et la personne à jour revient.
+  console.log("\nune liste périmée");
+  const idVera = await nouvelle("vera", ["geneve"]);
+  const regler = (corps) => gestionB(`/api/gestion/personnes/${idVera}`, { methode: "PUT", entetes: gregB, corps });
+  const biensDeVera = () => luB("acces/personnes.json").personnes[idVera].biens;
+  const lueParLOnglet = (await gestionB("/api/gestion/personnes", { entetes: gregB })).corps.personnes.find((p) => p.id === idVera).biens;
+  await gestionB(`/api/gestion/personnes/${idVera}/biens/${A}`, { methode: "PUT", entetes: alixB, corps: { regle: bloque() } });
+  const perimee = await regler({ biens: { autres: "ouvert", liste: { [B]: bloque() } }, biensAvant: lueParLOnglet });
+  cas("un bien bloqué ailleurs reste bloqué quand un onglet resté ouvert enregistre", JSON.stringify(biensDeVera()) === JSON.stringify({ autres: "ouvert", liste: { [A]: bloque() } }));
+  cas("…la liste périmée est refusée (409), avec la personne à jour", perimee.status === 409 && !!perimee.corps.erreur
+    && perimee.corps.personne?.id === idVera && JSON.stringify(perimee.corps.personne.biens) === JSON.stringify(biensDeVera()));
+  const relue = await regler({ biens: { autres: "ouvert", liste: { [B]: bloque(), [A]: bloque() } }, biensAvant: perimee.corps.personne?.biens });
+  cas("bâtie sur la personne relue, elle s'écrit", relue.status === 200 && Object.keys(biensDeVera().liste).sort().join() === [A, B].sort().join());
+  cas("l'ordre des biens lus ne compte pas", (await regler({ biens: null, biensAvant: { liste: { [A]: bloque(), [B]: bloque() }, autres: "ouvert" } })).status === 200 && biensDeVera() === null);
+  await regler({ biens: { autres: "ouvert", liste: { [A]: bloque() } }, biensAvant: null });
+  const sansLue = await regler({ biens: null });
+  cas("sans la liste lue (un onglet d'avant cette version), rien ne s'écrit", sansLue.status === 409 && biensDeVera()?.liste[A]?.carte === "cadenas");
+  cas("une liste lue illisible est refusée", (await regler({ biens: null, biensAvant: { autres: "ouvert" } })).status === 400 && !!biensDeVera());
+  cas("un autre réglage de la personne part sans la liste", (await regler({ nom: "Véra" })).status === 200 && !!biensDeVera()?.liste[A]);
+
   console.log("\nune règle illisible ne rouvre rien");
   const etat = JSON.parse(new TextDecoder().decode(R2b.objets.get("acces/personnes.json").octets));
   etat.personnes[idMel].biens.liste[A] = "n'importe quoi";
@@ -1252,7 +1273,8 @@ console.log("\nles biens par accès");
   await R2b.put("acces/personnes.json", new TextEncoder().encode(JSON.stringify(etat)));
   oublierB();
   cas("une liste abîmée bloque tout", (await geneveB(`/property/${E}`, { cookie: mel })).status === 401);
-  cas("tout ouvrir : l'accueil redevient celui de tous", (await gestionB(`/api/gestion/personnes/${idMel}`, { methode: "PUT", entetes: gregB, corps: { biens: null } })).status === 200
+  const abimes = (await gestionB("/api/gestion/personnes", { entetes: gregB })).corps.personnes.find((p) => p.id === idMel).biens;
+  cas("tout ouvrir : l'accueil redevient celui de tous", (await gestionB(`/api/gestion/personnes/${idMel}`, { methode: "PUT", entetes: gregB, corps: { biens: null, biensAvant: abimes } })).status === 200
     && (await geneveB("/", { cookie: mel })).texte === base);
 
   console.log("\nMarbella, porte fermée");

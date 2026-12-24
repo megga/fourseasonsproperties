@@ -612,7 +612,7 @@ try {
   cas("« Plus tard » ferme sans rien changer", await page.evaluate(() => document.querySelector("#voile").hidden)
     && await page.evaluate((x) => API.personnes().then((r) => r.personnes.every((p) => !p.biens || !(x in p.biens.liste))), neufTel));
   // Rochat retrouve tous ses biens, et la gestion relit les mots de passe des biens qui ne sont plus réservés.
-  await page.evaluate(() => API.biensPersonne(ACCES.donnees.personnes.find((p) => p.nom === "Maître Rochat").id, null).then(() => API.acces()).then(lireAccesBiens));
+  await page.evaluate(() => API.personnes().then((r) => { const p = r.personnes.find((q) => q.nom === "Maître Rochat"); return API.biensPersonne(p.id, p.biens, null); }).then(() => API.acces()).then(lireAccesBiens));
   await page.tap('#bas [data-v="portefeuille"]');
 
   // Les partenaires (Greg, 09.12.2026) : sans menu de gauche, Clients et Partenaires en tête des Contacts.
