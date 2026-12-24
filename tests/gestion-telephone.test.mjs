@@ -616,6 +616,13 @@ try {
   await page.tap(caseTel(kCouche));
   cas("Biens couché : un bien se voit en entier dans la fenêtre et s'ouvre au doigt", vuCouche.liste >= 60 && vuCouche.entier && vuCouche.touche
     && !avantCouche && await page.isChecked(caseTel(kCouche)));
+  // Un envoi raté se dit dans un message : il ne couvre jamais « Enregistrer », couché ou droit.
+  const messageCouvre = () => page.evaluate(() => { toast("Le serveur ne répond pas. Réessayez dans un instant."); const [m, b] = ["#toast", '#voile [data-a="biens-ok"]'].map((s) => document.querySelector(s).getBoundingClientRect()); document.querySelector("#toast").hidden = true;
+    return m.top < b.bottom && m.bottom > b.top && m.left < b.right && m.right > b.left; });
+  const couvre = [await messageCouvre()];
+  await page.setViewportSize({ width: 390, height: 844 }); couvre.push(await messageCouvre());
+  await page.setViewportSize({ width: 844, height: 390 });
+  cas("Biens : un message ne couvre pas « Enregistrer », couché ou droit", !couvre.includes(true), couvre.join(", "));
   await page.tap('#voile [data-a="annuler-fen"]');
   // Couché, la liste des accès défile avec la page : une carte se voit en entier, au-dessus de la barre du bas.
   const accesCouche = await page.evaluate(() => { const id = ACCES.ouvert; A["acces-retour"]();

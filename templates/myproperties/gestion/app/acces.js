@@ -392,10 +392,13 @@ function poserRegle(e, slug, r) {
   if (memeRegle(r, e.autres)) delete e.liste[slug]; else e.liste[slug] = r;
 }
 const bloquerBien = (e, slug) => poserRegle(e, slug, e.propres[slug] || { ...e.commun });
-// Tous les biens montrés, et ceux qui viendront. Un bien que la fenêtre ne montre pas (archivé, hors marché) garde son blocage.
-function reglerTout(e, ouvre, montres) {
+// Tous les biens montrés, et ceux qui viendront. Un bien que la fenêtre ne montre pas (archivé, hors marché) garde le blocage écrit
+// dans la liste. Un bien archivé garde aussi celui qu'il tenait des autres (24.12.2026) : remis en ligne, il s'ouvrirait. Un
+// mandat hors marché suit les autres : bloqué ici, rien dans la gestion ne le rouvrirait.
+function reglerTout(e, ouvre, montres, archives = []) {
   if (ouvre) for (const slug of montres) poserRegle(e, slug, "ouvert");
-  const caches = Object.entries(e.liste).filter(([slug, r]) => r !== "ouvert" && !montres.includes(slug));
+  const suivaient = ouvre ? archives.filter((slug) => regleDe(e.avant, slug) !== "ouvert") : [];
+  const caches = [...new Set([...Object.keys(e.liste), ...suivaient])].filter((slug) => !montres.includes(slug)).map((slug) => [slug, regleDe(e, slug)]).filter(([, r]) => r !== "ouvert");
   Object.assign(e, { autres: ouvre ? "ouvert" : { ...e.commun }, liste: {}, tout: true });
   for (const [slug, r] of caches) poserRegle(e, slug, r);
   if (!ouvre) for (const slug of montres) bloquerBien(e, slug);
@@ -535,7 +538,7 @@ Object.assign(A, {
     if (!n && e.garde) { Object.assign(e, e.garde, { garde: null }); return redessinerBiens(); }
     if (n && n < l.length) e.garde = { autres: e.autres, liste: { ...e.liste }, propres: { ...e.propres }, tout: e.tout };
     const ouvre = n < l.length;
-    if (!e.q.trim()) reglerTout(e, ouvre, l.map((b) => b.slug));
+    if (!e.q.trim()) reglerTout(e, ouvre, l.map((b) => b.slug), BIENS.filter((b) => b.statut === "archivee" && accesDe(e.id).sites.includes(b.site)).map((b) => b.slug));
     else for (const b of l) if (ouvre) poserRegle(e, b.slug, "ouvert"); else bloquerBien(e, b.slug);
     redessinerBiens();
   },
