@@ -6,13 +6,43 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
-    numero: "V2.17.0",
-    date: "19 décembre 2026",
+    numero: "V2.19.0",
+    date: "22 décembre 2026",
     changements: [
       ["Nouveauté", "La page Accès passe en cartes : chaque personne a son avatar, ses sites et sa dernière connexion. Les filtres Genève, Dubaï et Marbella et la recherche sont en haut, les accès expirés et révoqués sont regroupés en bas."],
-      ["Nouveauté", "Le menu « … » d'une carte donne Mot de passe, Biens, Modifier, Révoquer et Supprimer, sans ouvrir la personne. Sur iPhone, il s'ouvre en bas de l'écran."],
+      ["Nouveauté", "Le menu « … » d'une carte donne Mot de passe, Biens, Modifier, Fermer les sessions, Révoquer et Supprimer, sans ouvrir la personne. Sur iPhone, il s'ouvre en bas de l'écran."],
       ["Amélioration", "Un clic sur une carte ouvre la page de la personne : ses connexions, ses biens et ses gestes. Révoquer et Supprimer sont à l'écart, en bas."],
       ["Amélioration", "Dans Nouvel accès, les sites se cochent, le mot de passe se génère et se copie dans son champ, et la date de fin s'affiche sous la durée."],
+    ],
+  },
+  {
+    numero: "V2.18.0",
+    date: "21 décembre 2026",
+    changements: [
+      ["Amélioration", "Vos accès aux sites restent connectés un an, repoussé à chaque visite."],
+      ["Nouveauté", "Dans Accès, les visites de chaque site : aujourd'hui, sur 7 jours, sur 30 jours, et une barre par jour. Les robots ne comptent pas."],
+      ["Nouveauté", "Dans Accès, « Fermer les sessions » déconnecte un accès sur tous ses appareils, sans changer son mot de passe."],
+    ],
+  },
+  {
+    numero: "V2.17.0",
+    date: "21 décembre 2026",
+    changements: [
+      ["Nouveauté", "Dans « Modifier l'annonce », Le bien a neuf champs de plus : années de construction et de rénovation, chauffage, énergie, surface utile, terrasse, ascenseur, appartement indépendant et dépendance. Ils s'affichent sur la fiche du site, en français et en anglais, et sur la fiche PDF."],
+      ["Amélioration", "Les chambres d'une recherche peuvent être une fourchette : « 5 à 6 » ou « 5/6 ». Match ne propose que les biens dans la fourchette."],
+      ["Amélioration", "Le champ « Où » d'une recherche propose les communes dès les premières lettres. On en choisit plusieurs et on les retire une à une. Les quartiers de Marbella et de Dubaï aussi."],
+    ],
+  },
+  {
+    numero: "V2.16.1",
+    date: "21 décembre 2026",
+    changements: [
+      ["Fix", "Les biens masqués se mêlaient aux biens visibles : ils ne sont plus que dans « Masqués »."],
+      ["Fix", "Un bien écarté dans Match restait sur la page du client et sur la fiche du bien : il n'y est plus."],
+      ["Fix", "Sur iPhone, la fiche PDF restait avec coordonnées dans l'éditeur : « Avec coordonnées » et « Anonyme » sont en haut, l'aperçu et le PDF téléchargé suivent ce choix."],
+      ["Fix", "Sur iPhone, « Plus » cachait la barre du bas : elle reste là, et toucher Plus de nouveau le referme."],
+      ["Fix", "Sur le site, revenir à l'accueil par le logo ramenait tout en haut : la page revient sur le bien qu'on vient de voir."],
+      ["Amélioration", "Chalet s'ajoute aux types de bien. Il compte avec les villas, et un client qui cherche un chalet le reçoit dans Match."],
     ],
   },
   {

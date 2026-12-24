@@ -17,6 +17,7 @@ const SITE = path.join(RACINE, "templates", "myproperties");
 const { CLE_COMPTES } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-panneau.mjs")));
 const { gestion, signer, fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { alixRoute } = await import(pathToFileURL(path.join(SITE, "gestion", "alix.mjs")));
+const { instantGeneve } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-traiter.mjs")));
 const { CHEMIN_DONNEES } = await import(pathToFileURL(path.join(SITE, "gestion", "depot.mjs")));
 const { sha256Hex, hmacHex } = await import(pathToFileURL(path.join(SITE, "gestion", "signature.mjs")));
 const { lireClient } = await import(pathToFileURL(path.join(RACINE, "scripts", "site-config.mjs")));
@@ -59,7 +60,8 @@ await R2.put(CLE_COMPTES, JSON.stringify({ comptes: [JULIEN, MARIE] }));
 const cookie = async (courtier) => `mp_gestion=${await signer({ c: courtier, exp: Math.floor(Date.now() / 1000) + 600 }, SECRET)}`;
 
 // La fausse porte : le journal, les rappels et la trace, réglables par test. Le reste va au faux GitHub.
-const porte = { journal: [], rappels: [], trace: 200, panne: new Set(), appels: [] };
+// Lot 5 : `whatsapp` (GET /site/appels), `fil` (GET /site/conversation, première page) ; chaque trace a son id (t1, t2…).
+const porte = { journal: [], rappels: [], trace: 200, panne: new Set(), appels: [], envoi: null, etat: null, whatsapp: [], fil: [], traces: 0 };
 const depot = fauxGithub(RACINE);
 {
   const github = globalThis.fetch;
@@ -69,11 +71,29 @@ const depot = fauxGithub(RACINE);
     const corps = options.body ? JSON.parse(options.body) : null;
     porte.appels.push({ url: u, methode: options.method || "GET", entetes: options.headers || {}, corps });
     const chemin = new URL(u).pathname;
-    const quoi = chemin.endsWith("/journal") ? "journal" : chemin.endsWith("/rappels") ? "rappels" : chemin.endsWith("/conversation/trace") ? "trace" : "";
+    const quoi = chemin.endsWith("/journal") ? "journal" : chemin.endsWith("/rappels") ? "rappels" : chemin.endsWith("/conversation/trace") ? "trace"
+      : chemin.endsWith("/envoi") ? "envoi" : chemin.endsWith("/appels") ? "appels" : chemin.endsWith("/conversation") ? "conversation" : "";
     if (porte.panne.has(quoi)) throw new TypeError("fetch failed (porte endormie, essai)");
     if (quoi === "journal") return new Response(JSON.stringify({ periode: "ces 7 derniers jours", total: porte.journal.length, personnes: porte.journal }));
     if (quoi === "rappels") return new Response(JSON.stringify({ rappels: porte.rappels, ...(porte.heure !== undefined ? { heure: porte.heure } : {}) }));
-    if (quoi === "trace") return new Response(JSON.stringify({ id: "t1", quand: Date.now() / 1000 }), { status: porte.trace });
+    // L'envoi préparé (lot 4), comme le socle (megga-agents#639) : lu en GET {envoi: {nom, numero, sujet, document,
+    // quand, slug, titre, mot_de_passe}} ; le geste {geste, quand}, rien d'autre (sinon 400), `quand` comparé à la
+    // milliseconde à celui du GET (porte.decale le fausse) : s'il ne correspond pas, « aucun » et rien ne part. Sinon
+    // porte.etat ; l'envoi reste préparé après un échec, part après le reste.
+    if (quoi === "envoi" && (options.method || "GET") === "GET") return new Response(JSON.stringify({ envoi: porte.envoi }));
+    if (quoi === "envoi") {
+      if (!corps || Object.keys(corps).sort().join() !== "geste,quand" || !["envoyer", "annuler"].includes(corps.geste)
+        || typeof corps.quand !== "number" || !Number.isFinite(corps.quand)) return new Response(JSON.stringify({ erreur: "corps refusé" }), { status: 400 });
+      const attendu = porte.envoi ? porte.envoi.quand + (porte.decale || 0) : null;
+      if (attendu === null || Math.round(corps.quand * 1000) !== Math.round(attendu * 1000)) {
+        return new Response(JSON.stringify({ etat: "aucun", nom: null, numero: null, slug: null }));
+      }
+      if (porte.etat?.etat !== "echec") porte.envoi = null;
+      return new Response(JSON.stringify(porte.etat));
+    }
+    if (quoi === "appels") return new Response(JSON.stringify({ appels: porte.whatsapp }));
+    if (quoi === "conversation") return new Response(JSON.stringify({ messages: porte.fil, suite: null }));
+    if (quoi === "trace") return new Response(JSON.stringify({ id: `t${++porte.traces}`, quand: Date.now() / 1000 }), { status: porte.trace });
     return new Response("{}", { status: 404 });
   };
 }
@@ -172,8 +192,8 @@ const SANS = await rechercheDe({ nom: "Client Essai Sans Relance" });
     && t[0].url === `${PORTE}/site/agence-essai/conversation/trace`, JSON.stringify(t.map((x) => x.corps)));
   const signe = String(t[0]?.entetes["x-gestion-compte"] || "");
   const [v, compte, exp, sig] = signe.split(":");
-  const attendue = await hmacHex(`v2\n${compte}\n${exp}\nPOST\n/site/conversation/trace\n${await sha256Hex("J’ai noté la relance de Client Essai Un.")}`, CLE_PANNEAU);
-  cas("…X-Gestion-Compte : le compte de la session, signature du texte", v === "v2" && compte === JULIEN && sig === attendue
+  const attendue = await hmacHex(`v3\n${compte}\n${exp}\nPOST\n/site/conversation/trace\n${await sha256Hex("J’ai noté la relance de Client Essai Un.")}\n`, CLE_PANNEAU);
+  cas("…X-Gestion-Compte : le compte de la session, signature du texte", v === "v3" && compte === JULIEN && sig === attendue
     && t[0].entetes.authorization === `Bearer ${CLE_SITE}`);
 
   porte.appels = [];
@@ -361,7 +381,7 @@ console.log("\nRappels");
     && JSON.stringify(p[0].gestes) === JSON.stringify(["fait"]), JSON.stringify(p));
   const lu = porte.appels.find((x) => x.url.endsWith("/rappels"));
   const [, compte, exp, sig] = String(lu?.entetes["x-gestion-compte"] || "").split(":");
-  cas("…lus avec le compte signé, GET sans empreinte", compte === JULIEN && sig === await hmacHex(`v2\n${compte}\n${exp}\nGET\n/site/rappels\n`, CLE_PANNEAU));
+  cas("…lus avec le compte signé, GET sans empreinte", compte === JULIEN && sig === await hmacHex(`v3\n${compte}\n${exp}\nGET\n/site/rappels\n\n`, CLE_PANNEAU));
   porte.appels = [];
   const fait = await geste("p-41", { geste: "fait" });
   cas("rappel_fait : fermé, sans phrase", fait.status === 200 && !ligneDe(fait, "p-41") && !!ligneDe(fait, "p-43") && fait.json.trace === null && traces().length === 0);
@@ -409,6 +429,395 @@ console.log("\nL'ordre");
   const t = await geste(relance.id, { geste: "oui" });
   porte.trace = 200;
   cas("trace en échec : le geste reste fait, trace: false", t.status === 200 && t.json.trace === false && (await lireRecherche(PLUS)).suivi.relance === null, t.corps);
+}
+
+// ── L'envoi préparé (lot 4) ─────────────────────────────────────
+
+console.log("\nL'envoi préparé");
+{
+  const INSCRIT = await rechercheDe({ nom: "Client Essai Envoi", telephone: "079 000 00 21" });
+  const DOUBLE_A = await rechercheDe({ nom: "Client Essai Double A", telephone: "+41 79 000 00 22" });
+  const DOUBLE_B = await rechercheDe({ nom: "Client Essai Double B", telephone: "0041790000022" });
+  // Un instant à décimales, comme time.time() au socle : il repart tel quel, sans arrondi.
+  const quand = Math.floor(Date.now() / 1000) - 120 + 0.123456789;
+  const preparer = (autres = {}) => {
+    porte.envoi = { nom: "Client Essai Envoi", numero: "41790000021", sujet: "Villa d'essai", document: "Fiche essai.pdf", quand, slug: BIEN, titre: "Villa d'essai",
+      mot_de_passe: false, ...autres };
+  };
+  const envoisDe = async (id) => (await lireRecherche(id)).envois || [];
+  const id = `e-${Math.round(quand)}`;
+
+  preparer();
+  porte.appels = [];
+  const r = await aTraiter();
+  const e = ligneDe(r, id);
+  cas("envoi_ligne : en tête, « Envoyer à … ? », Envoyer et Annuler, le nom de la fiche", r.json.lignes[0]?.id === id && e?.genre === "envoi"
+    && e.question === "Envoyer à Client Essai Envoi ?" && JSON.stringify(e.gestes) === JSON.stringify(["envoyer", "annuler"]) && e.document === "Fiche essai.pdf"
+    && e.personne?.nom === "Client Essai Envoi" && e.depuis === Math.round(quand * 1000), JSON.stringify(r.json.lignes[0]));
+  const lu = porte.appels.find((x) => x.url.endsWith("/envoi"));
+  const [, compte, exp, sig] = String(lu?.entetes["x-gestion-compte"] || "").split(":");
+  cas("…lue par GET /site/envoi, compte signé, sans empreinte ; le numéro hors de l'identifiant", lu?.methode === "GET" && lu.url === `${PORTE}/site/agence-essai/envoi`
+    && compte === JULIEN && sig === await hmacHex(`v3\n${compte}\n${exp}\nGET\n/site/envoi\n\n`, CLE_PANNEAU) && !/790000021/.test(id));
+  porte.envoi = { ...porte.envoi, nom: "" };
+  cas("…sans nom : le numéro, avec son « + »", ligneDe(await aTraiter(), id)?.question === "Envoyer à +41790000021 ?");
+  preparer();
+  porte.envoi = { ...porte.envoi, nom: "", document: null, slug: null };
+  porte.etat = { etat: "envoye", nom: "41790000021", numero: "41790000021", slug: null }; // comme le socle : le numéro
+  porte.appels = [];
+  await geste(id, { geste: "envoyer" });
+  cas("…sans nom, la phrase au fil garde le « + »", traces().at(-1)?.corps?.texte === "J’ai envoyé le message à +41790000021 sur WhatsApp.", traces().at(-1)?.corps?.texte);
+
+  // envoyer_inscrit
+  preparer();
+  porte.etat = { etat: "envoye", nom: "Client Essai Envoi", numero: "41790000021", slug: BIEN };
+  porte.appels = [];
+  const avant = (await envoisDe(INSCRIT)).length;
+  const ok = await geste(id, { geste: "envoyer" });
+  const poste = porte.appels.find((x) => x.url.endsWith("/envoi") && x.methode === "POST");
+  const brut = JSON.stringify({ geste: "envoyer", quand });
+  const [, c2, e2, s2] = String(poste?.entetes["x-gestion-compte"] || "").split(":");
+  cas("envoyer_inscrit : POST /site/envoi {geste: envoyer, quand}, le quand exact du GET, signé sur le corps brut envoyé", JSON.stringify(poste?.corps) === brut
+    && poste.corps.quand === quand && c2 === JULIEN && s2 === await hmacHex(`v3\n${c2}\n${e2}\nPOST\n/site/envoi\n${await sha256Hex(brut)}\n`, CLE_PANNEAU), JSON.stringify(poste?.corps));
+  const envois = await envoisDe(INSCRIT);
+  cas("…inscrit dans la recherche au même numéro (079… = 41…), date du jour à Genève", ok.status === 200 && ok.json.inscrit === true && ok.json.etat === "envoye"
+    && envois.length === avant + 1 && envois.some((x) => x.slug === BIEN && x.envoye === jour(0)), `${ok.corps} ${JSON.stringify(envois)}`);
+  cas("…« J’ai envoyé la fiche à … sur WhatsApp. », trace: true", ok.json.trace === true
+    && traces().at(-1)?.corps?.texte === "J’ai envoyé la fiche à Client Essai Envoi sur WhatsApp.", traces().at(-1)?.corps?.texte);
+
+  // envoyer_sans_recherche
+  preparer({ numero: "41790000023", nom: "Inconnu Essai" });
+  porte.etat = { etat: "envoye", nom: "Inconnu Essai", numero: "41790000023", slug: BIEN };
+  porte.appels = [];
+  const sans = await geste(id, { geste: "envoyer" });
+  cas("envoyer_sans_recherche : envoyé, rien d'inscrit (inscrit: null), la trace part", sans.status === 200 && sans.json.inscrit === null && sans.json.trace === true
+    && traces().at(-1)?.corps?.texte === "J’ai envoyé la fiche à Inconnu Essai sur WhatsApp.", sans.corps);
+
+  // envoyer_deux_recherches
+  preparer({ numero: "41790000022", nom: "Client Essai Double" });
+  porte.etat = { etat: "envoye", nom: "Client Essai Double", numero: "41790000022", slug: BIEN };
+  const deux = await geste(id, { geste: "envoyer" });
+  cas("envoyer_deux_recherches : deux recherches au même numéro, rien d'inscrit", deux.status === 200 && deux.json.inscrit === null
+    && (await envoisDe(DOUBLE_A)).length === 0 && (await envoisDe(DOUBLE_B)).length === 0, deux.corps);
+
+  // envoyer_message_trace
+  preparer({ document: null, slug: null });
+  porte.etat = { etat: "envoye", nom: "Client Essai Envoi", numero: "41790000021", slug: null };
+  porte.appels = [];
+  const n0 = (await envoisDe(INSCRIT)).length;
+  const message = await geste(id, { geste: "envoyer" });
+  cas("envoyer_message_trace : un message sans fiche, « J’ai envoyé le message à … sur WhatsApp. », rien d'inscrit", message.status === 200
+    && message.json.inscrit === null && (await envoisDe(INSCRIT)).length === n0
+    && traces().at(-1)?.corps?.texte === "J’ai envoyé le message à Client Essai Envoi sur WhatsApp.", traces().at(-1)?.corps?.texte);
+
+  // ouverture
+  preparer();
+  porte.etat = { etat: "ouverture", nom: "Client Essai Envoi", numero: "41790000021", slug: BIEN };
+  porte.appels = [];
+  const n1 = (await envoisDe(INSCRIT)).length;
+  const ouverture = await geste(id, { geste: "envoyer" });
+  cas("envoyer_ouverture : modèle d'ouverture parti, rien d'inscrit, « Message d’ouverture envoyé à …. La fiche part dès sa réponse. »",
+    ouverture.status === 200 && ouverture.json.etat === "ouverture" && ouverture.json.trace === true && ouverture.json.inscrit === null
+    && traces().length === 1 && traces()[0].corps?.texte === "Message d’ouverture envoyé à Client Essai Envoi. La fiche part dès sa réponse."
+    && (await envoisDe(INSCRIT)).length === n1, ouverture.corps);
+  // Un nom qui finit par un point : pas de point en double.
+  preparer();
+  porte.envoi = { ...porte.envoi, nom: "Essai Conseil S.A." };
+  porte.etat = { etat: "ouverture", nom: "Essai Conseil S.A.", numero: "41790000021", slug: BIEN };
+  porte.appels = [];
+  await geste(id, { geste: "envoyer" });
+  cas("…ouverture, nom qui finit par un point : un seul point", traces()[0]?.corps?.texte === "Message d’ouverture envoyé à Essai Conseil S.A. La fiche part dès sa réponse.", traces()[0]?.corps?.texte);
+  // Un message seul, sans fiche.
+  preparer();
+  porte.envoi = { ...porte.envoi, document: null, slug: null };
+  porte.etat = { etat: "ouverture", nom: "Client Essai Envoi", numero: "41790000021", slug: null };
+  porte.appels = [];
+  const seul = await geste(id, { geste: "envoyer" });
+  cas("…ouverture, message seul : « Message d’ouverture envoyé à …. Le message part dès sa réponse. »", seul.json?.inscrit === null
+    && traces()[0]?.corps?.texte === "Message d’ouverture envoyé à Client Essai Envoi. Le message part dès sa réponse.", traces()[0]?.corps?.texte);
+
+  // echec, aucun : la ligne reste, rien n'est noté comme traité (décision de Julien, 19.12.2026).
+  const traitee = (ligneId) => db.sqlite.prepare("SELECT COUNT(*) AS n FROM alix_traites WHERE ligne = ?").get(ligneId).n;
+  {
+    preparer();
+    porte.etat = { etat: "echec", nom: "Client Essai Envoi", numero: "41790000021", slug: BIEN };
+    porte.appels = [];
+    const x = await geste(id, { geste: "envoyer" });
+    const apres = ligneDe(await aTraiter(), id);
+    cas("envoyer_echec : 409 « Pas fait. Réessaie. », sans trace ; la ligne reste, avec Envoyer et Annuler, rien de noté", x.status === 409
+      && x.json?.erreur === "Pas fait. Réessaie." && traces().length === 0 && JSON.stringify(apres?.gestes) === JSON.stringify(["envoyer", "annuler"]) && traitee(id) === 0, x.corps);
+  }
+  for (const [etat, texte] of [["bloque", "Numéro bloqué. Rien n’est parti."], ["plafond", "Plafond du jour atteint. Rien n’est parti."]]) {
+    preparer();
+    porte.etat = { etat, nom: "Client Essai Envoi", numero: "41790000021", slug: BIEN };
+    porte.appels = [];
+    const avant = (await envoisDe(INSCRIT)).length;
+    const x = await geste(id, { geste: "envoyer" });
+    const apres = ligneDe(await aTraiter(), id);
+    cas(`envoyer_${etat} : « ${texte} » au fil, la ligne part, rien d'inscrit`, x.status === 200 && x.json?.etat === etat && x.json?.trace === true
+      && traces().length === 1 && traces()[0].corps?.texte === texte && !apres && x.json?.inscrit === null && (await envoisDe(INSCRIT)).length === avant, x.corps);
+  }
+  {
+    // Le socle ne reconnaît plus le quand (un autre envoi préparé entre-temps, ou un instant mal relu) : « aucun », rien
+    // ne part, l'envoi reste préparé.
+    preparer();
+    porte.etat = { etat: "envoye", nom: "Client Essai Envoi", numero: "41790000021", slug: BIEN };
+    porte.decale = 0.002;
+    porte.appels = [];
+    const x = await geste(id, { geste: "envoyer" });
+    porte.decale = 0;
+    const apres = ligneDe(await aTraiter(), id);
+    cas("envoyer_aucun : un quand qui ne correspond plus, « aucun » : 409 « Pas fait. Réessaie. », rien ne part, la ligne reste, rien de noté",
+      x.status === 409 && x.json?.erreur === "Pas fait. Réessaie." && traces().length === 0 && porte.envoi !== null && !!apres && traitee(id) === 0, x.corps);
+  }
+
+  // Le mot de passe : la ligne porte motDePasse (un booléen) et le titre du bien, ou null.
+  preparer({ document: null, slug: null, mot_de_passe: true });
+  const mdp = ligneDe(await aTraiter(), id);
+  preparer({ document: null, slug: null, mot_de_passe: true, titre: null });
+  const mdpSansTitre = ligneDe(await aTraiter(), id);
+  preparer({ mot_de_passe: "oui" });
+  const pasBooleen = ligneDe(await aTraiter(), id);
+  preparer();
+  const sansMdp = ligneDe(await aTraiter(), id);
+  cas("envoi_mot_de_passe : motDePasse et titre dans la ligne ; sans titre, titre null ; motDePasse vrai seulement pour true",
+    mdp?.motDePasse === true && mdp.titre === "Villa d'essai" && mdpSansTitre?.motDePasse === true && mdpSansTitre.titre === null
+    && pasBooleen?.motDePasse === false && sansMdp?.motDePasse === false && sansMdp.titre === "Villa d'essai" && mdp.quand === quand,
+    JSON.stringify([mdp, mdpSansTitre, pasBooleen]));
+
+  // inscription en panne
+  preparer();
+  porte.etat = { etat: "envoye", nom: "Client Essai Envoi", numero: "41790000021", slug: BIEN };
+  const prep = db.prepare;
+  db.prepare = (sql) => (/INSERT INTO envois/.test(sql) ? { bind: () => ({ executer() { throw new Error("D1 en panne (essai)"); } }) } : prep(sql));
+  const erreurs = [];
+  const err = console.error;
+  console.error = (...x) => erreurs.push(x.join(" "));
+  const panne = await geste(id, { geste: "envoyer" });
+  console.error = err;
+  db.prepare = prep;
+  cas("…inscription en panne : l'envoi reste fait, inscrit: false, la trace part", panne.status === 200 && panne.json.inscrit === false && panne.json.trace === true
+    && erreurs.some((x) => /non inscrit/.test(x)), `${panne.corps} ${erreurs.join(" | ")}`);
+  preparer();
+  porte.trace = 500;
+  const sansTrace = await geste(id, { geste: "envoyer" });
+  porte.trace = 200;
+  cas("…trace en panne : l'envoi reste fait, trace: false", sansTrace.status === 200 && sansTrace.json.trace === false && sansTrace.json.etat === "envoye", sansTrace.corps);
+
+  // annuler
+  preparer();
+  porte.etat = { etat: "annule", nom: "Client Essai Envoi", numero: "41790000021", slug: BIEN };
+  porte.appels = [];
+  const annule = await geste(id, { geste: "annuler" });
+  cas("annuler : POST {geste: annuler, quand}, « Je n’ai rien envoyé. »", annule.status === 200 && annule.json.trace === true
+    && JSON.stringify(porte.appels.find((x) => x.methode === "POST" && x.url.endsWith("/envoi"))?.corps) === JSON.stringify({ geste: "annuler", quand })
+    && traces().at(-1)?.corps?.texte === "Je n’ai rien envoyé.", annule.corps);
+
+  // la ligne n'est plus là, un autre quand, un geste inconnu
+  porte.envoi = null;
+  porte.appels = [];
+  const partie = await geste(id, { geste: "envoyer" });
+  preparer({ quand: quand + 60 });
+  const autre = await geste(id, { geste: "envoyer" });
+  const inconnu = await geste(`e-${Math.round(quand + 60)}`, { geste: "oui" });
+  cas("…ligne partie ou remplacée par un autre envoi : 404 ; geste inconnu : 400 ; aucun POST au socle",
+    partie.status === 404 && autre.status === 404 && inconnu.status === 400 && !porte.appels.some((x) => x.methode === "POST" && x.url.endsWith("/envoi")),
+    `${partie.status} ${autre.status} ${inconnu.status}`);
+
+  // socle_en_panne_autres_lignes
+  preparer();
+  const genresAvant = new Set((await aTraiter()).json.lignes.map((l) => l.genre));
+  porte.panne = new Set(["envoi"]);
+  const endormi = await aTraiter();
+  porte.panne = new Set();
+  const genresApres = new Set(endormi.json.lignes.map((l) => l.genre));
+  genresAvant.delete("envoi");
+  cas("socle_en_panne_autres_lignes : GET /site/envoi en panne, 200 sans ligne envoi, les autres là", endormi.status === 200 && genresAvant.size > 0
+    && !genresApres.has("envoi") && [...genresAvant].every((g) => genresApres.has(g)), `${[...genresAvant]} / ${[...genresApres]}`);
+  porte.envoi = null;
+}
+
+// ── Lot 5 : les visiteurs mis en relation sur WhatsApp ──────────
+
+console.log("\nVisiteurs mis en relation sur WhatsApp");
+const fermee = (id) => db.sqlite.prepare("SELECT * FROM alix_traites WHERE compte = ? AND ligne = ?").get(JULIEN, id);
+{
+  porte.whatsapp = [{ personne: "41790001111", nom: "Visiteur Essai WhatsApp", quand: Date.now() / 1000 - 3600 }];
+  porte.appels = [];
+  const r = await aTraiter();
+  const w = r.json.lignes.filter((l) => l.id.startsWith("w-"));
+  cas("appel_whatsapp : une ligne « Visite fixée ? », genre appel, Oui et Plus tard", w.length === 1 && w[0].genre === "appel" && w[0].question === "Visite fixée ?"
+    && JSON.stringify(w[0].gestes) === JSON.stringify(["oui", "plus-tard"]) && w[0].personne?.nom === "Visiteur Essai WhatsApp"
+    && w[0].personne.telephone === "+41790001111" && w[0].bien === null && typeof w[0].depuis === "number", JSON.stringify(w));
+  cas("…w- et une empreinte, jamais le numéro, ni dans l'id ni dans une adresse", /^w-[0-9a-f]{16}$/.test(w[0]?.id || "") && !w[0].id.includes("790001111")
+    && porte.appels.every((x) => !x.url.includes("790001111")));
+  const lu = porte.appels.find((x) => x.url.endsWith("/appels"));
+  const [v, compte, exp, sig] = String(lu?.entetes["x-gestion-compte"] || "").split(":");
+  cas("…GET /site/appels, clé du site, compte signé v3 sans empreinte ni paramètre", lu?.url === `${PORTE}/site/agence-essai/appels` && lu.methode === "GET"
+    && lu.entetes.authorization === `Bearer ${CLE_SITE}` && v === "v3" && compte === JULIEN && sig === await hmacHex(`v3\n${compte}\n${exp}\nGET\n/site/appels\n\n`, CLE_PANNEAU));
+  porte.appels = [];
+  const oui = await geste(w[0].id, { geste: "oui" });
+  cas("…Oui la ferme : « Quel jour et à quelle heure, la visite de … ? » avec le numéro, jamais le nom WhatsApp, alix_traites oui", oui.status === 200 && !ligneDe(oui, w[0].id)
+    && traces()[0]?.corps?.texte === "Quel jour et à quelle heure, la visite de +41790001111 ?" && fermee(w[0].id)?.geste === "oui"
+    && fermee(w[0].id).jusqua === null, oui.corps);
+
+  const CLIENT_WA = await rechercheDe({ prenom: "Client", nom: "Essai WhatsApp", telephone: "+41 79 000 11 12" });
+  await demande({ nom: "Visiteur Essai Double", telephone: "+41 79 000 11 13", il_y_a: 1 });
+  porte.whatsapp = [
+    { personne: "41790001112", nom: "Nom WhatsApp Essai", quand: Date.now() / 1000 - 600 },
+    { personne: "41790001113", nom: "Visiteur Essai Double", quand: Date.now() / 1000 - 300 },
+    { personne: "41790001113", nom: "Visiteur Essai Double", quand: Date.now() / 1000 - 200 },
+  ];
+  const r2 = await aTraiter();
+  const client = r2.json.lignes.find((l) => l.genre === "appel" && l.personne?.telephone === "+41790001112");
+  cas("appel_deja_client : le numéro d'une recherche : la même ligne, au nom de la recherche", /^w-/.test(client?.id || "") && client.personne.nom === "Client Essai WhatsApp",
+    JSON.stringify(client));
+  const doubles = r2.json.lignes.filter((l) => l.genre === "appel" && ["+41790001113", "+41 79 000 11 13"].includes(l.personne?.telephone));
+  cas("appel_doublon_demande : déjà demande du site (même numéro) : une seule ligne, celle de la demande", doubles.length === 1 && doubles[0].id.startsWith("d-"),
+    JSON.stringify(doubles));
+  const tard = await geste(client.id, { geste: "plus-tard" });
+  cas("…Plus tard la garde, reportée, sans phrase", tard.status === 200 && ligneDe(tard, client.id)?.reportee === true && tard.json.trace === null);
+  porte.appels = [];
+  const ouiC = await geste(client.id, { geste: "oui" });
+  cas("…Oui sur le numéro d'une recherche : la phrase porte le nom de la recherche", ouiC.status === 200
+    && traces()[0]?.corps?.texte === "Quel jour et à quelle heure, la visite de Client Essai WhatsApp ?", traces()[0]?.corps?.texte);
+  void CLIENT_WA;
+  porte.whatsapp = [];
+}
+
+// ── Lot 5 : « Dans les notes ? » ────────────────────────────────
+
+console.log("\n« Dans les notes ? »");
+const notesDe = (courtier) => {
+  try { return db.sqlite.prepare("SELECT * FROM notes WHERE courtier = ? ORDER BY rowid").all(courtier); } catch { return []; }
+};
+{
+  const quand = Date.now() / 1000;
+  const long = "Le notaire d'essai passe jeudi à 10 h pour la villa d'essai, avec les plans du sous-sol et le dossier du géomètre.";
+  porte.fil = [
+    { id: "m10", de: "greg", texte: long, quand: quand - 60 },
+    { id: "m11", de: "alix", texte: "Je le mets dans les notes\u202f?", quand: quand - 30 },
+  ];
+  const r = await aTraiter();
+  const q = ligneDe(r, "q-m11");
+  const court = [...long].slice(0, 79).join("") + "…";
+  cas("dans_les_notes : la ligne q-<id>, « Dans les notes ? », Oui et Non ; le texte coupé à 80 signes", q?.genre === "note" && q.question === "Dans les notes ?"
+    && JSON.stringify(q.gestes) === JSON.stringify(["oui", "non"]) && q.texte === court && [...q.texte].length === 80 && q.personne === null && q.bien === null, JSON.stringify(q));
+  cas("…la note entière n'est pas dans la réponse", !r.corps.includes(long));
+  const avant = notesDe(JULIEN).length;
+  porte.appels = [];
+  const oui = await geste("q-m11", { geste: "oui" });
+  const notes = notesDe(JULIEN);
+  const note = notes.at(-1);
+  cas("dans_les_notes_oui : la note écrite dans Notes, au nom du compte, auteur alix, le message de Greg entier", oui.status === 200 && notes.length === avant + 1
+    && note.texte === long && note.auteur === "alix" && note.courtier === JULIEN && !ligneDe(oui, "q-m11"), `${oui.status} ${JSON.stringify(note)}`);
+  cas("…trace exacte « Je l’ai mis dans les notes : « … » », insécables", oui.json.trace === true
+    && traces()[0]?.corps?.texte === `Je l’ai mis dans les notes\u00a0: «\u00a0${court}\u00a0»`, traces()[0]?.corps?.texte);
+  const lues = await appel("GET", "/api/gestion/notes");
+  cas("…lue par Notes, auteur alix", lues.json?.notes?.some((n) => n.texte === long && n.auteur === "alix"));
+  cas("…fermée : absente au GET suivant, un second Oui rend 404", !ligneDe(await aTraiter(), "q-m11") && (await geste("q-m11", { geste: "oui" })).status === 404
+    && notesDe(JULIEN).length === avant + 1);
+
+  porte.fil = [
+    { id: "m20", de: "greg", texte: "Envoie le dossier d'essai par e-mail au notaire.", quand: quand - 20 },
+    { id: "m21", de: "alix", texte: "Je n’envoie pas d’e-mail. Je le note ?", quand: quand - 10 },
+  ];
+  const n0 = notesDe(JULIEN).length;
+  porte.appels = [];
+  const ligneNon = ligneDe(await aTraiter(), "q-m21");
+  const non = await geste("q-m21", { geste: "non" });
+  cas("dans_les_notes_non : « Je n’ai rien noté. », aucune note, la ligne fermée", ligneNon?.texte === "Envoie le dossier d'essai par e-mail au notaire."
+    && non.status === 200 && traces()[0]?.corps?.texte === "Je n’ai rien noté." && notesDe(JULIEN).length === n0 && !ligneDe(non, "q-m21")
+    && fermee("q-m21")?.geste === "non", non.corps);
+
+  porte.fil = [
+    { id: "m30", de: "greg", texte: "Appelle Marc Essai.", quand: quand - 8 },
+    { id: "m31", de: "alix", texte: "Je ne peux pas appeler. Je note de rappeler Marc Essai\u00a0?", quand: quand - 5 },
+  ];
+  porte.appels = [];
+  const rappeler = ligneDe(await aTraiter(), "q-m31");
+  const ouiR = await geste("q-m31", { geste: "oui" });
+  cas("dans_les_notes_rappeler : texte « Rappeler <nom>. », la note aussi", rappeler?.texte === "Rappeler Marc Essai." && ouiR.status === 200
+    && notesDe(JULIEN).at(-1)?.texte === "Rappeler Marc Essai." && traces()[0]?.corps?.texte === "Je l’ai mis dans les notes\u00a0: «\u00a0Rappeler Marc Essai.\u00a0»",
+    `${JSON.stringify(rappeler)} ${traces()[0]?.corps?.texte}`);
+  const nomLong = "Marc Essai " + "très ".repeat(40) + "<script>";
+  porte.fil = [
+    { id: "m32", de: "greg", texte: "Appelle-le.", quand: quand - 6 },
+    { id: "m33", de: "alix", texte: `Je ne peux pas appeler. Je note de rappeler ${nomLong}\u00a0?`, quand: quand - 5 },
+  ];
+  const nLong = notesDe(JULIEN).length;
+  const ouiL = await geste("q-m33", { geste: "oui" });
+  const ecrite = notesDe(JULIEN).at(-1)?.texte || "";
+  cas("dans_les_notes_rappeler_borne : le nom venu du modèle est borné, sans signe hors des noms", ouiL.status === 200 && notesDe(JULIEN).length === nLong + 1
+    && ecrite.startsWith("Rappeler Marc Essai très") && [...ecrite].length <= 70 && !/[<>]/.test(ecrite), ecrite);
+
+  porte.fil = [
+    { id: "m40", de: "greg", texte: "Le gardien d'essai a changé.", quand: quand - 4 },
+    { id: "m41", de: "alix", texte: "Je le mets dans les notes ?", quand: quand - 3 },
+    { id: "m42", de: "greg", texte: "Non, laisse.", quand: quand - 2 },
+  ];
+  const n1 = notesDe(JULIEN).length;
+  const depasse = await aTraiter();
+  cas("dans_les_notes_depasse : Greg a écrit après la question : pas de ligne, rien d'écrit", !depasse.json.lignes.some((l) => l.genre === "note")
+    && notesDe(JULIEN).length === n1 && (await geste("q-m41", { geste: "oui" })).status === 404);
+  porte.fil = [
+    { id: "m60", de: "greg", genre: "texte", texte: "Le code du portail d'essai change lundi.", quand: quand - 4 },
+    { id: "m61", de: "alix", genre: "texte", texte: "Je le mets dans les notes ?", quand: quand - 3 },
+    { id: "m62", de: "alix", genre: "trace", texte: "Client Essai est à relancer aujourd’hui.", quand: quand - 2 },
+    { id: "m63", de: "alix", genre: "veille", texte: "Un bien d'essai est entré au portefeuille.", quand: quand - 1 },
+  ];
+  const apresTrace = ligneDe(await aTraiter(), "q-m61");
+  cas("dans_les_notes_apres_trace : une trace ou une veille après la question ne la ferme pas", apresTrace?.texte === "Le code du portail d'essai change lundi.",
+    JSON.stringify(apresTrace));
+  porte.fil = [{ id: "m50", de: "greg", texte: "Bonjour.", quand }, { id: "m51", de: "alix", texte: "Je le mets dans les notes ? Ou pas.", quand }];
+  cas("…une autre phrase d'Alix : pas de ligne", !(await aTraiter()).json.lignes.some((l) => l.genre === "note"));
+  porte.fil = [];
+}
+
+// ── Lot 5 : la relance du matin, les traces de Contacts ─────────
+
+console.log("\nLa relance du matin");
+{
+  const MATIN = await rechercheDe({ prenom: "Client", nom: "Essai Matin", telephone: "+41 79 000 11 14" }, { suivi: { relance: jour(0) } });
+  const dits = () => traces().filter((t) => t.corps?.texte === "Client Essai Matin est à relancer aujourd’hui.");
+  const vrai = Date.now;
+  const aHeure = async (h, faire) => {
+    const t = instantGeneve(jour(0), h);
+    Date.now = () => t;
+    try { return await faire(); } finally { Date.now = vrai; }
+  };
+  porte.appels = [];
+  await aHeure(7, async () => { await aTraiter(); await aTraiter(); });
+  cas("relance_du_matin_une_fois : avant 8 h, aucune trace", dits().length === 0, String(dits().length));
+  porte.trace = 500;
+  await aHeure(9, () => aTraiter());
+  porte.trace = 200;
+  const refusee = dits().length;
+  porte.appels = [];
+  const lignes = await aHeure(9, async () => { const a = await aTraiter(); await aTraiter(); return a; });
+  cas("…après 8 h, deux lectures : une trace « … est à relancer aujourd’hui. », la ligne toujours là", dits().length === 1 && !!ligneDe(lignes, `r-${MATIN}`),
+    String(dits().length));
+  cas("…une trace refusée par le socle : retentée à la lecture suivante", refusee === 1);
+  const id = `t${porte.traces}`;
+  const rangee = db.sqlite.prepare("SELECT * FROM alix_cartes WHERE compte = ? AND message = ?").get(JULIEN, id);
+  cas("…la carte du client rangée avec le message", rangee?.genre === "cartes" && rangee.refs === JSON.stringify([{ genre: "client", ref: MATIN }]), JSON.stringify(rangee));
+  porte.fil = [{ id, de: "alix", texte: "Client Essai Matin est à relancer aujourd’hui.", quand: Date.now() / 1000 }];
+  const fil = await appel("GET", "/api/gestion/alix/conversation");
+  const m = fil.json?.messages?.find((x) => x.id === id);
+  cas("…GET /alix/conversation rend la carte du client sous le message", m?.cartes?.length === 1 && m.cartes[0].genre === "client" && m.cartes[0].ref === MATIN
+    && m.cartes[0].nom === "Client Essai Matin", fil.corps);
+  porte.fil = [];
+
+  // relance_trace_contacts
+  const REPORT = await rechercheDe({ nom: "Client Essai Report Trace" }, { suivi: { relance: jour(-1) } });
+  await geste(`r-${MATIN}`, { geste: "oui" });
+  await geste(`r-${REPORT}`, { geste: "plus-tard" });
+  const tracesDe = (cible) => db.sqlite.prepare("SELECT genre, texte, compte FROM alix_traces WHERE cible = ?").all(cible);
+  cas("relance_trace_contacts : oui : « Relancé le JJ.MM. » dans alix_traces", JSON.stringify(tracesDe(MATIN)) === JSON.stringify([{ genre: "relance", texte: `Relancé le ${jjmm(jour(0))}`, compte: JULIEN }]),
+    JSON.stringify(tracesDe(MATIN)));
+  cas("…plus tard : « Relance reportée au JJ.MM. » (demain)", JSON.stringify(tracesDe(REPORT)) === JSON.stringify([{ genre: "report", texte: `Relance reportée au ${jjmm(jour(1))}`, compte: JULIEN }]),
+    JSON.stringify(tracesDe(REPORT)));
+  const parRoute = await appel("GET", `/api/gestion/alix/traces?cible=${MATIN}`);
+  cas("…rendue par GET /alix/traces", parRoute.json?.traces?.[0]?.texte === `Relancé le ${jjmm(jour(0))}`, parRoute.corps);
 }
 
 // ── Module éteint ───────────────────────────────────────────────

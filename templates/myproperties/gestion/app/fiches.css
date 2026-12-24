@@ -190,6 +190,21 @@
 .fp-ile .fp-teq{column-gap:15.72px;row-gap:0;padding:0;font-size:7.69px;line-height:10.48px}
 .fp-ile .fp-teq>span{border-top:.44px solid var(--fp-filet-page);padding:5.24px 12.23px 6.11px 7.86px}
 .fp-ile .fp-teq>span::before{top:9.43px;width:2.27px;height:2.27px}
+/* Les lignes du tableau : un fond pour la ligne choisie, le cadre bleu reste au tableau ; la ligne qu'on écrit prend
+   seule le cadre (celui du tableau s'efface, sa barre aussi). */
+.fp-ile-det .fp-ile-part{isolation:isolate}
+.fp-ile-det .fp-tr{position:relative}
+.fp-ile-det .fp-tr::before{content:"";position:absolute;inset:-1.4px -3px 1px;z-index:-1;border-radius:3px;pointer-events:none;transition:background .12s}
+.fp-ile-det .fp-tr.fp-tr-sel::before{background:rgba(var(--accent-rgb),.12)}
+.fp-ile.fp-ile-ecrit .fp-ile-part::after,.fp-ile.fp-ile-sel.fp-ile-ecrit .fp-ile-part::after{box-shadow:none}
+.fp-ile.fp-ile-ecrit .fp-ile-barre,.fp-ile.fp-ile-sel.fp-ile-ecrit .fp-ile-barre{display:none}
+.fp-ile-det .fp-tr-ed::before{background:var(--page-doc);box-shadow:0 0 0 1.5px var(--accent)}
+.fp-ile-det .fp-tr-ed.fp-tr-ko::before{box-shadow:0 0 0 1.5px var(--rouge)}
+.fp-tr-champ{display:block;width:100%;min-width:0;height:11.36px;margin:0;padding:0;border:0;border-radius:0;outline:none;background:none;font:inherit;line-height:11.36px;color:inherit;caret-color:var(--accent);-webkit-user-select:text;user-select:text}
+.fp-tr-champ:focus,.fp-tr-champ:focus-visible{outline:none}
+.fp-tr-champ[data-champ="0"]{color:var(--gris-texte)}
+.fp-tr-champ[data-champ="1"]{text-align:right}
+@media (hover:hover) and (min-width:1100px){.fp-ile-det:not(.fp-ile-ecrit) .fp-tr:not(.fp-tr-sel):hover::before{background:rgba(var(--accent-rgb),.05)}}
 .fp-ile-barre{position:absolute;right:calc(100% + 8.5px + 5px * var(--fp-inv,1));top:calc(var(--fp-pt,0px) - 5.5px);display:none;flex-direction:column;align-items:center;gap:calc(2px * var(--fp-inv,1));padding:calc(4px * var(--fp-inv,1));border-radius:calc(12px * var(--fp-inv,1));background:var(--blanc);box-shadow:0 calc(8px * var(--fp-inv,1)) calc(24px * var(--fp-inv,1)) rgba(var(--ombre-rgb),.16),0 0 0 calc(1px * var(--fp-inv,1)) rgba(var(--nuit-rgb),.05)}
 .fp-ile.fp-ile-sel .fp-ile-barre{display:flex}
 .fp-ile-barre button{width:calc(36px * var(--fp-inv,1));height:calc(36px * var(--fp-inv,1));display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:calc(8px * var(--fp-inv,1));background:none;color:var(--nuit);cursor:pointer;transition:background .15s,color .15s}
@@ -464,6 +479,8 @@
   .fp-ile:hover:not(.fp-ile-sel) .fp-ile-part::after{box-shadow:none}
   .fp-el:hover:not(.fp-el-sel){border-color:var(--trait)}
   .fp-tel-outils-l{display:flex;justify-content:center;gap:var(--e1)}
+  .fp-tel-outils .fp-version{margin-bottom:4px}
+  .fp-tel-outils .fp-etat-doc:empty{display:none}
   .fp-tel-pages .fp-pages{gap:var(--e2);zoom:var(--fp-zoom,.75)}
   .fp-tel-pages .fp-pg{box-shadow:none}
   .fp-tel-pages .fp-entre{font-size:16px}
@@ -490,6 +507,14 @@
   .fp-ed-tel{position:fixed;inset:0;z-index:28;background:var(--blanc);display:flex;flex-direction:column}
   .fp-ed-tel-tete{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(12px + env(safe-area-inset-top,0px)) var(--e2) 12px;border-bottom:1px solid var(--trait)}
   .fp-ed-tel-tete b{font-weight:500}
+  .fp-tab-tel{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--e1) var(--e2) calc(20px + env(safe-area-inset-bottom,0px))}
+  .fp-tab-l{display:flex;align-items:center;gap:var(--e1);padding:12px 0;border-bottom:1px solid var(--trait)}
+  .fp-tab-l:focus-within{border-bottom-color:var(--accent)}
+  .fp-tab-c{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+  .fp-tab-c input{display:block;width:100%;min-width:0;margin:0;padding:4px 0;border:0;border-radius:0;outline:none;background:none;font:17px/1.35 var(--police);color:var(--nuit)}
+  .fp-tab-c .fp-tab-a{font-size:15px;color:var(--gris-texte)}
+  .fp-tab-retirer{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:12px;background:none;color:var(--nuit)}
+  .fp-tab-retirer svg{width:20px;height:20px}
   .fp-ed-tel-zone{flex:1;min-height:0;margin:0;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px));border:0;outline:none;resize:none;font:17px/1.55 var(--police);color:var(--nuit)}
 
   /* Télécharger le PDF : le panneau devient le corps d'une feuille. */

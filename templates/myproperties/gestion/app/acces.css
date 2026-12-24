@@ -105,7 +105,7 @@
 .ac-bloque .ac-bien-photo{opacity:.45}
 .ac-bloque .ac-bien-t{color:var(--gris-texte)}
 .ac-regle{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:var(--t-13);color:var(--gris-texte);white-space:nowrap}
-.ac-gestes{display:flex;gap:var(--e4);margin-top:var(--e4)}
+.ac-gestes{display:flex;flex-wrap:wrap;gap:0 var(--e4);margin-top:var(--e4)}
 .ac-geste-bas{border:0;background:none;padding:8px 0;font:inherit;font-size:var(--t-15);color:var(--gris-texte)}
 @media (hover:hover) and (pointer:fine){.ac-geste-bas:hover{color:var(--nuit)}.ac-supprimer:hover{color:var(--rouge)}}
 @media (max-width:1099px){.ac-cols{grid-template-columns:minmax(0,1fr);gap:var(--e4)}.ac-p-tete{flex-wrap:wrap}}

@@ -18,6 +18,9 @@ export const TABLES = [
   `CREATE TABLE IF NOT EXISTS acces_compteurs (cle TEXT PRIMARY KEY, debut INTEGER NOT NULL, n INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS acces_connexions (id TEXT NOT NULL, t INTEGER NOT NULL, site TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS acces_connexions_id ON acces_connexions (id, t)`,
+  // Les visites de chaque site (Julien, 21.12.2026) : une ligne par site et par jour (heure de Genève), « vues » les
+  // pages servies ce jour-là (_worker.js, pageVue). Ni cookie, ni adresse, ni identifiant de visiteur.
+  `CREATE TABLE IF NOT EXISTS visites_jour (site TEXT NOT NULL, jour TEXT NOT NULL, vues INTEGER NOT NULL, PRIMARY KEY (site, jour))`,
 ];
 // Un compteur dont la fenêtre est passée repart de 1 ; les lignes passées depuis un jour s'effacent au fil des essais.
 const AJOUTER = `INSERT INTO acces_compteurs (cle, debut, n) VALUES (?1, ?2, 1)
@@ -147,4 +150,78 @@ export async function effacerConnexionsBase(env, id) {
   const db = await base(env);
   const r = await db.prepare("DELETE FROM acces_connexions WHERE id = ?1").bind(id).run();
   return Number(r?.meta?.changes) > 0;
+}
+
+// ─── Les visites des sites ──────────────────────────────────────
+
+// Les vues se cumulent en mémoire, par isolat, et s'écrivent au plus une fois toutes les ECRIRE_VUES_MS par site : une
+// écriture D1 par page vue laisserait un client qui imite un navigateur épuiser le quota de la base, qui porte aussi
+// les essais de mot de passe (acces_compteurs). Le cumul d'un isolat qui s'arrête avant d'écrire est perdu.
+const VUES = `INSERT INTO visites_jour (site, jour, vues) VALUES (?1, ?2, ?3)
+  ON CONFLICT(site, jour) DO UPDATE SET vues = visites_jour.vues + ?3`;
+export const ECRIRE_VUES_MS = 30_000;
+const JOUR_GENEVE = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit" });
+// { <site>: { <jour>: vues } } pas encore écrites ; l'instant de la dernière écriture de chaque site.
+const cumul = new Map();
+const ecrites = new Map();
+
+/** Le jour, à Genève, d'un instant en millisecondes : « 2026-12-21 ». */
+export const jourDe = (ms = Date.now()) => JOUR_GENEVE.format(new Date(ms));
+
+/** Le jour qui précède ou suit « 2026-12-21 » de `n` jours, sur le calendrier (sans heure ni fuseau). */
+const decalerJour = (jour, n) => {
+  const [a, m, j] = String(jour).split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, j + n)).toISOString().slice(0, 10);
+};
+
+/** Une page vue de plus sur ce site, aujourd'hui (heure de Genève), cumulée en mémoire. Rend la promesse de l'écriture
+ *  du cumul de ce site (à passer à ctx.waitUntil) au premier appel de l'isolat, puis au premier appel après
+ *  ECRIRE_VUES_MS ; null sinon. Sans la liaison COMPTEURS, rien. */
+export function noterVue(env, site, ms = Date.now()) {
+  if (!env.COMPTEURS) return null;
+  const s = String(site);
+  const jours = cumul.get(s) || {};
+  const jour = jourDe(ms);
+  jours[jour] = (jours[jour] || 0) + 1;
+  cumul.set(s, jours);
+  if (ms - (ecrites.get(s) ?? -Infinity) < ECRIRE_VUES_MS) return null;
+  ecrites.set(s, ms);
+  return ecrireVues(env, s);
+}
+
+/** Le cumul de ce site, écrit dans D1 en une fois (une ligne par jour). Une erreur est notée dans les journaux, jamais
+ *  rendue : la page est déjà partie ; le cumul revient alors en mémoire, pour l'écriture suivante. */
+async function ecrireVues(env, site) {
+  const jours = cumul.get(site);
+  cumul.delete(site);
+  if (!jours) return;
+  try {
+    const db = await base(env);
+    if (!db) return;
+    await db.batch(Object.entries(jours).map(([jour, n]) => db.prepare(VUES).bind(site, jour, n)));
+  } catch (e) {
+    console.error("visites", e.message);
+    const revenus = cumul.get(site) || {};
+    for (const [jour, n] of Object.entries(jours)) revenus[jour] = (revenus[jour] || 0) + n;
+    cumul.set(site, revenus);
+  }
+}
+
+/** Pour les essais : écrire tout de suite le cumul de chaque site, et oublier les instants d'écriture. */
+export async function viderVues(env) {
+  ecrites.clear();
+  await Promise.all([...cumul.keys()].map((s) => ecrireVues(env, s)));
+}
+
+/** Les vues des `jours` derniers jours, aujourd'hui compris, par site : { <site>: { <jour>: vues } } ; null sans la
+ *  liaison COMPTEURS. Le premier jour se compte sur le calendrier de Genève, pas en heures : un changement d'heure
+ *  dans la période ne le décale pas. */
+export async function visitesBase(env, jours = 30, ms = Date.now()) {
+  const db = await base(env);
+  if (!db) return null;
+  const depuis = decalerJour(jourDe(ms), -(jours - 1));
+  const lignes = (await db.prepare("SELECT site, jour, vues FROM visites_jour WHERE jour >= ?1").bind(depuis).all()).results || [];
+  const toutes = {};
+  for (const r of lignes) (toutes[r.site] || (toutes[r.site] = {}))[r.jour] = Number(r.vues) || 0;
+  return toutes;
 }

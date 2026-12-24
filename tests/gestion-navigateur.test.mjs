@@ -18,6 +18,7 @@ const worker = (await import(pathToFileURL(path.join(SITE, "_worker.js")))).defa
 const { fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { BIEN_ESSAI, fauxD1, fauxGithub, fauxR2, fauxGemini, JPEG, siteDeTest } = await import(pathToFileURL(path.join(ICI, "gestion-faux.mjs")));
 const { prixAffiche } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-actions.mjs")));
+const { ecrireTrace } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-traces.mjs")));
 const { CHEMIN_DONNEES } = await import(pathToFileURL(path.join(SITE, "gestion", "depot.mjs")));
 const { indexAvecModules } = await import(pathToFileURL(path.join(SITE, "gestion", "modules.mjs")));
 const { composer, lireClient } = await import(pathToFileURL(path.join(RACINE, "scripts", "site-config.mjs")));
@@ -47,6 +48,19 @@ const gestesAlix = { actif: false, bien: "", montant: 0, fil: [], n: 0, cle: "x"
 // (POST …/conversation/trace, compte signé) dans le fil qu'elle rend en GET. `journal` et `rappels` : ce que le parcours
 // « À traiter » y met ; les rappels partent à 9 h (heure "09:00" du client).
 const traceAlix = { actif: false, fil: [], n: 0, journal: [], rappels: [] };
+// Les pièces et la fiche (lot 4) : un PDF joint se lit ; « Fais une fiche… » rend 202, puis ses étapes (photos, texte,
+// page) une relecture après l'autre, puis « La voici. » et la fiche ; `sansFin` garde le tour en cours (Arrêter). La
+// porte reçoit les pièces ({cle, nom, type}) ; l'envoi préparé (`envoi`) est la ligne « Envoyer à … ? ».
+// Correctifs du 19.12.2026 : `etatEnvoi` (« echec » garde l'envoi préparé), `pannesTour` (les N relectures suivantes du tour
+// rendent 503), `attentePost` (le POST d'une fiche attend avant son 202), `dejaFini` (Arrêter trouve le tour déjà fini :
+// {arrete: false}).
+const piecesAlix = { actif: false, fil: [], n: 0, recus: [], tours: new Map(), arretes: [], sansFin: false, envoi: null, gestesEnvoi: [], corpsEnvoi: [],
+  etatEnvoi: null, pannesTour: 0, attentePost: 0, dejaFini: false };
+// Ce qu'Alix dit (lot 5) : allumé, la porte simulée rend `liste` (des slugs, comme le socle) pour « Mes maisons à
+// Marbella », « Lequel ? » et la liste `lequel` pour « Envoie la fiche de la maison », puis, le bien reçu (`bien`), la
+// réponse avec sa carte ; « Baisse le prix… » et « oui » passent aux gestes du lot 2. Le fil qu'elle rend en GET garde
+// ces messages ; le parcours y pose aussi ce qu'Alix « envoie d'elle-même » entre deux relectures.
+const listeAlix = { actif: false, fil: [], n: 0, recus: [], liste: [], lequel: [] };
 async function alixEcrit(methode, chemin, tour, corps) {
   const r = await courant.worker.fetch(new Request(HOTE + "/api/gestion" + chemin, {
     method: methode, body: corps ? JSON.stringify(corps) : undefined,
@@ -77,14 +91,53 @@ async function reponseDesGestes(recu) {
   globalThis.fetch = async (url, init) => {
     if (!String(url).startsWith("https://porte.socle.test/")) return vrai(url, init);
     const cheminPorte = new URL(String(url)).pathname;
-    if (traceAlix.actif && cheminPorte.endsWith("/rappels")) return Response.json({ rappels: traceAlix.rappels, heure: "09:00" });
+    if ((traceAlix.actif || piecesAlix.actif) && cheminPorte.endsWith("/rappels")) return Response.json({ rappels: traceAlix.rappels, heure: "09:00" });
+    // Les visiteurs mis en relation sur WhatsApp (lot 5) : aucun ici.
+    if (cheminPorte.endsWith("/appels")) return Response.json({ appels: [] });
     if (cheminPorte.endsWith("/conversation/trace")) {
-      if (!/^v2:[a-z0-9][a-z0-9._-]{0,79}:[0-9]+:[0-9a-f]{64}$/.test(init?.headers?.["x-gestion-compte"] ?? "")) return Response.json({ erreur: "compte refusé" }, { status: 403 });
+      if (!/^v3:[a-z0-9][a-z0-9._-]{0,79}:[0-9]+:[0-9a-f]{64}$/.test(init?.headers?.["x-gestion-compte"] ?? "")) return Response.json({ erreur: "compte refusé" }, { status: 403 });
       const quand = Math.floor(Date.now() / 1000), id = "t" + ++traceAlix.n;
       traceAlix.fil.push({ id, de: "alix", texte: JSON.parse(init.body).texte, quand });
       return Response.json({ id, quand });
     }
+    if ((piecesAlix.actif || traceAlix.actif) && cheminPorte.endsWith("/envoi")) {
+      if ((init?.method || "GET") === "GET") return Response.json({ envoi: piecesAlix.envoi });
+      // Comme le socle (megga-agents#639) : {geste, quand}, rien d'autre ; `quand` comparé à la milliseconde.
+      const corps = JSON.parse(init.body), { geste } = corps;
+      piecesAlix.corpsEnvoi.push(corps);
+      if (Object.keys(corps).sort().join() !== "geste,quand" || typeof corps.quand !== "number") return Response.json({ erreur: "corps refusé" }, { status: 400 });
+      if (!piecesAlix.envoi || Math.round(corps.quand * 1000) !== Math.round(piecesAlix.envoi.quand * 1000)) return Response.json({ etat: "aucun", nom: null, numero: null, slug: null });
+      piecesAlix.gestesEnvoi.push(geste);
+      // Comme le socle (site_envoi_geste) : sans nom, le nom est le numéro, sans « + ».
+      const numero = String(piecesAlix.envoi?.numero || "").replace(/\D/g, "");
+      const nom = piecesAlix.envoi?.nom || numero;
+      const etat = piecesAlix.etatEnvoi || (geste === "envoyer" ? "envoye" : "annule");
+      if (etat !== "echec") piecesAlix.envoi = null;
+      return Response.json({ etat, nom, numero, slug: null });
+    }
+    if (piecesAlix.actif && cheminPorte.endsWith("/conversation/tour")) {
+      const t = piecesAlix.tours.get(new URL(String(url)).searchParams.get("tour"));
+      if (!t || t.arrete) return Response.json({ erreur: "inconnu" }, { status: 404 });
+      if (piecesAlix.pannesTour > 0) { piecesAlix.pannesTour--; return Response.json({ erreur: "endormie" }, { status: 503 }); }
+      t.lu++;
+      const etapes = [{ code: "photos", n: 1 }, { code: "texte", n: 0 }, { code: "page", n: 0 }];
+      if (t.sansFin || t.lu <= 3) return Response.json({ en_cours: true, etapes: etapes.slice(0, Math.min(t.lu, 3)) });
+      const quand = Math.floor(Date.now() / 1000);
+      if (!t.fini) { t.fini = true; piecesAlix.fil.push({ id: t.id, de: "alix", texte: "La voici.", quand }); }
+      return Response.json({ reponse: "La voici.", id: t.id, quand, pieces: [{ n: 1, genre: "document", nom: "fiche-essai.pdf", type: "application/pdf", legende: "Villa d’essai" }] });
+    }
+    if (piecesAlix.actif && cheminPorte.endsWith("/conversation/piece")) return new Response("%PDF-1.7\n%âãÏÓ\n1 0 obj\n" + "%".repeat(2000), { headers: { "content-type": "application/pdf" } });
+    if (piecesAlix.actif && cheminPorte.endsWith("/conversation/arreter")) {
+      const { tour } = JSON.parse(init.body), t = piecesAlix.tours.get(tour);
+      piecesAlix.arretes.push(tour);
+      // Déjà fini au socle : rien à arrêter, la prochaine relecture rend la réponse.
+      if (t && piecesAlix.dejaFini) { t.sansFin = false; t.lu = 99; return Response.json({ arrete: false }); }
+      if (t) t.arrete = true;
+      return Response.json({ arrete: !!t });
+    }
     if (traceAlix.actif && String(url).includes("/journal?")) return Response.json({ periode: "", total: traceAlix.journal.length, personnes: traceAlix.journal });
+    // Le lot 5 : aucun visiteur à ajouter (la ligne passerait le bouton en sable).
+    if (listeAlix.actif && String(url).includes("/journal?")) return Response.json({ periode: "", total: 0, personnes: [] });
     if (String(url).includes("/journal?")) {
       journalAlix.appels++;
       const statut = journalAlix.refus.shift();
@@ -93,16 +146,46 @@ async function reponseDesGestes(recu) {
       return Response.json({ periode: "", total: 1, personnes: [{ personne: "+41790000031", nom: "Marion", role: "visiteur", dernier: 1794860000, messages: 2, extraits: [] }] });
     }
     // Le panneau d'Alix (gestion/alix.mjs, module alix-panneau) : un historique de deux messages, puis une réponse ;
-    // `panne` rend 503 (Alix ne répond pas). Le compte se lit dans l'en-tête signé X-Gestion-Compte (v2:<compte>:…),
+    // `panne` rend 503 (Alix ne répond pas). Le compte se lit dans l'en-tête signé X-Gestion-Compte (v3:<compte>:…),
     // jamais dans l'adresse ni dans le corps ; sans lui, 403 comme le noyau.
     if (new URL(String(url)).pathname.endsWith("/conversation")) {
-      const compte = /^v2:([a-z0-9][a-z0-9._-]{0,79}):[0-9]+:[0-9a-f]{64}$/.exec(init?.headers?.["x-gestion-compte"] ?? "")?.[1];
+      const compte = /^v3:([a-z0-9][a-z0-9._-]{0,79}):[0-9]+:[0-9a-f]{64}$/.exec(init?.headers?.["x-gestion-compte"] ?? "")?.[1];
       if (!compte) return Response.json({ erreur: "compte refusé" }, { status: 403 });
       if ((init?.method || "GET") === "GET") {
         const hier = Math.floor(Date.now() / 1000) - 86400;
-        return Response.json({ messages: [{ id: 1, de: "greg", texte: "Bonjour Alix", quand: hier }, { id: 2, de: "alix", texte: "Bonjour, je suis là.", quand: hier + 60 }, ...(gestesAlix.actif ? gestesAlix.fil : []), ...traceAlix.fil], suite: null });
+        const fil = [...(gestesAlix.actif ? gestesAlix.fil : []), ...traceAlix.fil, ...(piecesAlix.actif ? piecesAlix.fil : []), ...(listeAlix.actif ? listeAlix.fil : [])];
+        // Comme le socle : le fil dans l'ordre du temps (le lot 5 mêle ses messages, les gestes et les traces).
+        if (listeAlix.actif) fil.sort((a, b) => a.quand - b.quand);
+        return Response.json({ messages: [{ id: 1, de: "greg", texte: "Bonjour Alix", quand: hier }, { id: 2, de: "alix", texte: "Bonjour, je suis là.", quand: hier + 60 }, ...fil], suite: null });
       }
       conversationAlix.recus.push({ ...JSON.parse(init.body), compte });
+      if (listeAlix.actif) {
+        const recu = JSON.parse(init.body);
+        listeAlix.recus.push(recu);
+        if (/^Baisse le prix /.test(recu.texte) || recu.texte === "oui") return reponseDesGestes(recu);
+        const n = ++listeAlix.n, quand = Math.floor(Date.now() / 1000);
+        let rendu = { reponse: "Bien." };
+        if (recu.texte === "Mes maisons à Marbella") rendu = { reponse: "En voici six.", liste: listeAlix.liste };
+        else if (recu.texte === "Mes biens mêlés") rendu = { reponse: "Six biens mêlés.", liste: listeAlix.melee };
+        else if (recu.texte === "Envoie la fiche de la maison" && !recu.bien) rendu = { reponse: "Lequel ?", liste: listeAlix.lequel };
+        else if (recu.bien) rendu = { reponse: "Je prépare sa fiche.", cartes: [{ genre: "bien", ref: recu.bien }] };
+        listeAlix.fil.push({ id: "lq" + n, de: "greg", texte: recu.texte, quand: quand - 1 }, { id: "lr" + n, de: "alix", texte: rendu.reponse, quand });
+        return Response.json({ ...rendu, id: "lr" + n, quand });
+      }
+      if (piecesAlix.actif) {
+        const recu = JSON.parse(init.body), n = ++piecesAlix.n, quand = Math.floor(Date.now() / 1000);
+        piecesAlix.recus.push(recu);
+        piecesAlix.fil.push({ id: "pq" + n, de: "greg", texte: recu.texte, quand: quand - 1 });
+        if (/^Fais une fiche/.test(recu.texte)) {
+          piecesAlix.tours.set(recu.tour, { id: "pf" + n, lu: 0, sansFin: piecesAlix.sansFin, arrete: false, fini: false });
+          if (piecesAlix.attentePost) await new Promise((ok) => setTimeout(ok, piecesAlix.attentePost));
+          return Response.json({ en_cours: true }, { status: 202 });
+        }
+        const nom = recu.pieces?.[0]?.nom;
+        const reponse = nom ? `J’ai lu « ${nom} ». Il parle d’un mandat d’essai.` : "Bien.";
+        piecesAlix.fil.push({ id: "pr" + n, de: "alix", texte: reponse, quand });
+        return Response.json({ reponse, id: "pr" + n, quand });
+      }
       if (gestesAlix.actif) return reponseDesGestes(JSON.parse(init.body));
       await new Promise((ok) => setTimeout(ok, conversationAlix.attente));
       if (conversationAlix.panne) return Response.json({ erreur: "endormie" }, { status: 503 });
@@ -738,7 +821,7 @@ try {
   await page.click('[data-a="retour"]');
   cas("en sortant d'un bien, la liste est sur ce bien, pas tout en haut", await page.evaluate((x) => {
     const el = document.querySelector(`#vue [data-a="ouvrir"][data-v="${x}"]`), r = el.getBoundingClientRect();
-    return r.top >= 0 && r.bottom <= innerHeight && (document.querySelector("#plan").scrollTop > 0 || scrollY > 0);
+    return r.top >= 0 && r.bottom <= innerHeight && (document.getElementById("plan").scrollTop > 0 || scrollY > 0);
   }, slug));
   const aArchiver = await page.evaluate((x) => BIENS.find((b) => b.site === "geneve" && b.statut === "enligne" && b.photos.length && b.slug !== x).slug, slug);
   await page.evaluate((x) => A.ouvrir(x), aArchiver);
@@ -757,6 +840,19 @@ try {
     && await page.locator('#nav [data-a="aller-statut"][aria-current]').count() === 0);
   await page.click('#nav [data-a="aller-statut"][data-v="masquee"]');
   cas("l'onglet « Masqués » montre les biens masqués", (await page.textContent("h1.titre-page")).trim() === "Masqués" && await page.evaluate(() => filtrer().every((b) => b.statut === "masquee")));
+  {
+    // Les masqués ne se mêlent plus aux biens visibles (Greg, 21.12.2026) : ni dans un site, ni dans le Portefeuille, ni
+    // dans leurs nombres ; la recherche les trouve encore, comme les archivés.
+    // Un bien en ligne masqué ici, dans la page seulement : rien ne part au serveur.
+    const masque = await page.evaluate(() => { const b = BIENS.find((x) => x.statut === "enligne"); b.statut = "masquee"; return { slug: b.slug, ref: b.ref, titre: b.titre }; });
+    await page.click('#nav [data-a="aller-site"][data-v="tous"]');
+    const p = await page.evaluate(() => ({ masques: filtrer().filter((b) => b.statut === "masquee").length, n: +document.querySelector('#nav [data-a="aller-site"][data-v="tous"] .num').textContent,
+      attendu: BIENS.filter((b) => b.statut !== "masquee" && b.statut !== "archivee").length }));
+    cas("les biens masqués ne sont plus dans le Portefeuille, ni dans son nombre", !!masque && p.masques === 0 && p.n === p.attendu, p);
+    await page.evaluate((x) => { S.q = x; rendre(); }, masque.ref || masque.titre);
+    cas("la recherche trouve encore un bien masqué", await page.evaluate((slug) => filtrer().some((b) => b.slug === slug), masque.slug));
+    await page.evaluate((slug) => { S.q = ""; bienDe(slug).statut = "enligne"; rendre(); }, masque.slug);
+  }
   await page.click('#nav [data-a="aller-site"][data-v="geneve"]');
   await page.evaluate((x) => A.ouvrir(x), slug);
   await page.waitForSelector(".f-titre");
@@ -867,6 +963,108 @@ try {
   // Zéro reste une ligne : « Parkings : 0 », ou le détail intérieur et extérieur s'il fait déjà zéro ; jamais retirée.
   const apresParc = donnees().annonces.find((a) => a.slug === champel);
   cas("zéro place de parc reste un chiffre", apresParc.details.some((d) => /^Parkings/.test(d[0]) && d[1] === "0") && apresParc.cles[3] === "0");
+  // Le bâtiment (Greg, 21.12.2026) : neuf champs de plus dans « Le bien », enregistrés puis relus.
+  console.log("Le bâtiment d'un bien");
+  await page.click('[data-a="modifier"]');
+  await page.click('[data-a="partie-form"][data-v="bien"]');
+  cas("le m² d'un appartement indépendant n'apparaît qu'avec « Oui »", await page.locator("#ch-appartementM2").count() === 0);
+  await page.fill("#ch-annee", "1985"); await page.fill("#ch-renovation", "2023");
+  await page.click("#ch-chauffage");
+  cas("au focus, le chauffage propose sa liste", await page.locator("#ch-chauffage-liste .sugg").count() >= 5 && (await page.getAttribute("#ch-chauffage", "aria-expanded")) === "true");
+  await page.keyboard.type("rad");
+  cas("la liste suit la frappe, le premier choix prêt", (await page.locator("#ch-chauffage-liste .sugg").allTextContents()).every((t) => /radiateurs/i.test(t)) && await page.locator("#ch-chauffage-liste .sugg.actif").count() === 1);
+  await page.keyboard.press("Enter");
+  cas("Entrée choisit « Radiateurs »", (await page.inputValue("#ch-chauffage")) === "Radiateurs" && await page.locator("#ch-chauffage-liste").isHidden());
+  await page.click("#ch-energie");
+  await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowDown");
+  const deuxieme = await page.textContent("#ch-energie-liste .sugg.actif span");
+  await page.keyboard.press("Enter");
+  cas("les flèches descendent dans la liste de l'énergie", deuxieme === "Gaz" && (await page.inputValue("#ch-energie")) === "Gaz");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Escape");
+  cas("Échap ferme la liste, pas la fenêtre", await page.locator("#ch-energie-liste").isHidden() && await page.locator("#voile #form-ok").isVisible());
+  await page.fill("#ch-utile", "320"); await page.fill("#ch-terrasse", "45");
+  await page.click('[data-a="f-oui"][data-k="ascenseur"][data-v="oui"]');
+  await page.click('[data-a="f-oui"][data-k="appartement"][data-v="oui"]');
+  cas("« Oui » montre le m² à côté", await page.locator("#ch-appartementM2").isVisible());
+  await page.fill("#ch-appartementM2", "80");
+  await page.click('[data-a="f-oui"][data-k="dependance"][data-v="non"]');
+  await page.click("#form-ok");
+  await toast("Enregistré");
+  const bati = donnees().annonces.find((a) => a.slug === champel);
+  const lu = (l) => bati.details.find((d) => d[0] === l)?.[1];
+  cas("les neuf champs s'enregistrent", lu("Année de construction") === "1985" && lu("Année de rénovation") === "2023" && lu("Chauffage") === "Radiateurs" && lu("Énergie") === "Gaz"
+    && lu("Surface utile") === "320 m²" && lu("Surface de la terrasse") === "45 m²" && lu("Ascenseur") === "Oui" && lu("Appartement indépendant") === "80 m²" && lu("Dépendance") === "Non");
+  // La grille de la fiche : pas de case vide avant le dernier rang, les valeurs d'un rang au même niveau (relecture du 21.12.2026).
+  await page.locator(".specs .spec-mots").first().waitFor();
+  const grilleSpecs = await page.evaluate(() => {
+    const g = document.querySelector(".specs"), gap = parseFloat(getComputedStyle(g).columnGap), large = g.getBoundingClientRect().width, rangs = new Map();
+    for (const x of g.querySelectorAll(".spec")) { const r = x.getBoundingClientRect(), k = Math.round(r.top); (rangs.get(k) || rangs.set(k, []).get(k)).push({ w: r.width, b: x.querySelector("b").getBoundingClientRect().bottom, l: x.querySelector("span").textContent }); }
+    const l = [...rangs.values()];
+    return { ok: l.slice(0, -1).every((r) => r.reduce((s, x) => s + x.w, 0) + (r.length - 1) * gap >= large - 2) && l.every((r) => r.every((x) => Math.abs(x.b - r[0].b) < 1.5)),
+      detail: JSON.stringify(l.map((r) => r.map((x) => `${x.l}:${Math.round(x.w)}:${Math.round(x.b)}`))) };
+  });
+  cas("la fiche : aucune case vide, les valeurs d’un rang alignées", grilleSpecs.ok);
+  if (!grilleSpecs.ok) console.log("       " + grilleSpecs.detail);
+  if (process.env.CAPTURES) {
+    await page.waitForTimeout(800);
+    await page.evaluate(() => document.querySelector(".specs").scrollIntoView({ block: "center" }));
+    await capture("lot2-fiche-ordinateur-clair");
+    await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+    await page.waitForTimeout(600);
+    await capture("lot2-fiche-ordinateur-sombre");
+    await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+  }
+  await page.click('[data-a="modifier"]');
+  await page.click('[data-a="partie-form"][data-v="bien"]');
+  cas("rouvert, le formulaire les relit", (await page.inputValue("#ch-annee")) === "1985" && (await page.inputValue("#ch-chauffage")) === "Radiateurs" && (await page.inputValue("#ch-terrasse")) === "45"
+    && (await page.getAttribute('[data-a="f-oui"][data-k="ascenseur"][data-v="oui"]', "aria-pressed")) === "true" && (await page.inputValue("#ch-appartementM2")) === "80"
+    && (await page.getAttribute('[data-a="f-oui"][data-k="dependance"][data-v="non"]', "aria-pressed")) === "true");
+  // Ouverte au bas de la fenêtre, la liste du chauffage se montre en entier au-dessus du pied (relecture du 21.12.2026).
+  await page.evaluate(() => { const fen = document.querySelector("#voile .fenetre"), c = document.getElementById("ch-chauffage"), pied = fen.querySelector(".pied");
+    fen.scrollTop += c.getBoundingClientRect().bottom - pied.getBoundingClientRect().top + 8; c.focus({ preventScroll: true }); });
+  await page.waitForTimeout(700);
+  const enEntier = await page.evaluate(() => { const b = document.getElementById("ch-chauffage-liste").getBoundingClientRect(), p = document.querySelector("#voile .pied").getBoundingClientRect(), f = document.querySelector("#voile .fenetre").getBoundingClientRect();
+    return { ok: !document.getElementById("ch-chauffage-liste").hidden && b.bottom <= p.top + 1 && b.top >= f.top - 1, detail: JSON.stringify([b.top, b.bottom, p.top, f.top]) }; });
+  cas("la liste du chauffage se voit en entier au-dessus du pied", enEntier.ok);
+  if (!enEntier.ok) console.log("       " + enEntier.detail);
+  await capture("lot2b-chauffage-ordinateur-clair");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => document.activeElement.blur());
+  if (process.env.CAPTURES) {
+    await page.locator("#ch-annee").scrollIntoViewIfNeeded();
+    await page.click("#ch-chauffage");
+    await page.waitForTimeout(800);
+    await capture("lot2-bien-ordinateur-clair");
+    await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+    await page.waitForTimeout(600);
+    await capture("lot2-bien-ordinateur-sombre");
+    await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+    await page.keyboard.press("Escape");
+  }
+  await page.fill("#ch-renovation", "202");
+  await page.click("#form-ok");
+  cas("une année de 3 chiffres est refusée", /années en 4 chiffres/.test(await page.textContent("#manque")));
+  await page.fill("#ch-renovation", "");
+  // Zéro n'est pas une surface : refusé avant l'envoi.
+  await page.fill("#ch-terrasse", "0");
+  await page.click("#form-ok");
+  cas("0 m² de terrasse est refusé avant l'envoi", /surfaces en nombres entiers positifs/.test(await page.textContent("#manque")));
+  await page.fill("#ch-terrasse", "45");
+  // Un m² devenu caché ne bloque rien : « 8O » sous « Oui », puis « Non ».
+  await page.fill("#ch-appartementM2", "8O");
+  await page.waitForTimeout(1300);
+  await page.click('[data-a="f-oui"][data-k="appartement"][data-v="non"]');
+  await page.click('[data-a="f-oui"][data-k="ascenseur"][data-v="oui"]');
+  // Le brouillon garde le choix d'un oui ou non (il s'écrit une seconde après la dernière saisie).
+  await page.waitForTimeout(1300);
+  const brouillonOui = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("fsp-brouillon:")).map((k) => JSON.parse(localStorage.getItem(k))).some((b) => b?.val?.appartement === "non" && b?.val?.ascenseur === ""));
+  cas("le brouillon garde un oui ou non", brouillonOui);
+  await page.click("#form-ok");
+  await toast("Enregistré");
+  const sans = donnees().annonces.find((a) => a.slug === champel).details;
+  cas("vidé, la ligne part ; un second appui retire le oui", !sans.some((d) => d[0] === "Année de rénovation") && !sans.some((d) => d[0] === "Ascenseur") && sans.some((d) => d[0] === "Chauffage"));
+  cas("un m² caché sous « Non » ne bloque pas, « Non » s'enregistre", sans.find((d) => d[0] === "Appartement indépendant")?.[1] === "Non");
   // Une annonce masquée passe en privée sans être publique entre les deux.
   const cachee = donnees().annonces.find((a) => !a.prive && a.photos.length && a.slug !== champel && a.localite_slug !== "marbella" && a.localite_slug !== "dubai").slug;
   await ouvrirFiche(cachee);
@@ -991,7 +1189,85 @@ try {
   cas("« Plus de critères » montre les autres colonnes", await page.locator("#r-quartiers").isVisible() && !(await page.locator("#r-travaux").isVisible()));
   await page.click('[data-k="reno"][data-v="oui"]');
   cas("prêt à rénover : ses deux budgets apparaissent", await page.locator("#r-travaux").isVisible());
-  await page.fill("#r-prenom", "Jeanne"); await page.fill("#r-nom", "Martin"); await page.fill("#r-communes", "Cologny"); await page.fill("#r-max", "9000000");
+  // « Où » propose les communes (Greg, 21.12.2026) : flèches, Entrée, une puce par commune, retirée une à une.
+  await page.click("#r-communes");
+  cas("au focus, « Où » propose les communes les plus demandées", (await page.locator("#r-communes-liste .sugg span:first-child").allTextContents()).includes("Cologny"));
+  await page.keyboard.type("vand");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("conch");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  const pucesLues = (await page.locator("#r-communes").evaluate((e) => [...e.parentElement.querySelectorAll(".puce-choix > span")].map((x) => x.textContent))).join("|");
+  cas("Entrée et les flèches font une puce par commune", pucesLues === "Vandœuvres|Conches");
+  if (pucesLues !== "Vandœuvres|Conches") console.log("       puces : " + pucesLues);
+  // Deux lieux tiennent sur une ligne ; la croix d'une puce porte seule son cadre, écarté du nom (relecture du 21.12.2026).
+  const hautOu = await page.evaluate(() => document.querySelector(".propose-puces").getBoundingClientRect().height);
+  cas("deux lieux tiennent sur une ligne de « Où »", hautOu <= 46);
+  if (hautOu > 46) console.log("       hauteur : " + hautOu);
+  await page.keyboard.press("Shift+Tab");
+  const cadres = await page.evaluate(() => { const x = document.activeElement, t = x.parentElement.querySelector("span").getBoundingClientRect(), r = x.getBoundingClientRect();
+    return { champ: getComputedStyle(document.querySelector(".propose-puces")).outlineStyle, croix: x.dataset.n, ecart: Math.round(r.left - t.right), anneau: getComputedStyle(x).outlineStyle }; });
+  cas("focus sur la croix : un seul cadre, écarté du nom", cadres.champ === "none" && cadres.croix === "Conches" && cadres.anneau !== "none" && cadres.ecart >= 4);
+  if (!(cadres.champ === "none" && cadres.ecart >= 4)) console.log("       " + JSON.stringify(cadres));
+  if (process.env.CAPTURES) {
+    await page.waitForTimeout(400);
+    await capture("lot2b-ou-croix-ordinateur-clair");
+    await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+    await page.waitForTimeout(600);
+    await capture("lot2b-ou-croix-ordinateur-sombre");
+    await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+  }
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Escape");
+  cas("Échap ferme la liste des communes, pas la fenêtre", await page.locator("#r-communes-liste").isHidden() && await page.locator("#r-nom").isVisible());
+  await page.click('[data-a="propose-retirer"][data-n="Conches"]');
+  await page.keyboard.press("Backspace");
+  cas("une puce se retire, puis l'autre au retour arrière", await page.locator(".propose-puces .puce-choix").count() === 0);
+  // « Corsier » des lieux fréquents est « Corsier (GE) » de la liste officielle : une ligne, avec sa région.
+  const lignesOu = () => page.locator("#r-communes-liste .sugg").evaluateAll((l) => l.map((x) => [...x.querySelectorAll("span")].map((s) => s.textContent).join("|")));
+  await page.keyboard.type("cors");
+  const cors = await lignesOu();
+  cas("« Corsier » une seule fois, écrit comme sur le site, avec sa région", cors.filter((t) => /^Corsier( \(GE\))?\|/.test(t)).length === 1 && cors.includes("Corsier|Genève"));
+  if (!cors.includes("Corsier|Genève")) console.log("       " + cors.join(" ; "));
+  await page.fill("#r-communes", "co");
+  const co = await lignesOu();
+  cas("aucun lieu deux fois dans la liste « co »", new Set(co.map((t) => t.split("|")[0].normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/g, "oe").replace(/ \(.*\)$/, "").toLowerCase())).size === co.length);
+  await page.waitForTimeout(400);
+  await capture("lot2b-liste-co-ordinateur-clair");
+  await page.fill("#r-communes", "");
+  // Les listes suivent le site de la recherche, donné par sa devise : Genève n'a pas de quartiers, Marbella en a.
+  await page.click("#r-quartiers");
+  await page.keyboard.type("ch");
+  cas("une recherche en francs : « Quartiers » sans liste, la saisie reste libre", await page.locator("#r-quartiers-liste").isHidden());
+  await page.fill("#r-quartiers", "");
+  await page.click('[data-a="r-choix"][data-k="devise"][data-v="EUR"]');
+  await page.click("#r-quartiers");
+  const quartiersEur = await page.locator("#r-quartiers-liste .sugg span:first-child").allTextContents();
+  await page.click("#r-communes");
+  const ouEur = await page.locator("#r-communes-liste .sugg span:first-child").allTextContents();
+  cas("une recherche en euros : les quartiers et les lieux de Marbella", quartiersEur.includes("Puerto Banús") && ouEur[0] === "Nueva Andalucía");
+  await page.click('[data-a="r-choix"][data-k="devise"][data-v="CHF"]');
+  await page.click("#r-communes");
+  cas("revenue au franc, « Où » propose Genève", (await page.locator("#r-communes-liste .sugg span:first-child").allTextContents())[0] === "Genève");
+  await page.keyboard.type("Colog");
+  if (process.env.CAPTURES) {
+    await page.fill("#r-communes", "Vand");
+    await page.waitForTimeout(500);
+    await capture("lot2-ou-ordinateur-clair");
+    await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+    await page.waitForTimeout(600);
+    await capture("lot2-ou-ordinateur-sombre");
+    await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+    await page.fill("#r-communes", "Colog");
+  }
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Hameau inconnu,");
+  cas("une commune hors liste reste possible", (await page.locator(".propose-puces .puce-choix > span").allTextContents()).join("|") === "Cologny|Hameau inconnu");
+  await page.click('[data-a="propose-retirer"][data-n="Hameau inconnu"]');
+  await page.keyboard.press("Tab");
+  await page.fill("#r-prenom", "Jeanne"); await page.fill("#r-nom", "Martin"); await page.fill("#r-max", "9000000");
   await page.click('[data-k="types"][data-v="villa"]');
   await page.click('[data-a="recherche-ok"]');
   await page.locator(".cp-crit").waitFor();
@@ -1078,11 +1354,24 @@ try {
   cas("« Flexible » montre la date limite", await page.locator("#r-delai-avant").isVisible() && (await page.getAttribute("#r-delai-avant", "type")) === "date");
   await page.fill("#r-delai-avant", "2027-06-01");
   await page.click('[data-k="piscine"][data-v="piscinable"]');
+  // Les chambres en fourchette (Greg, 21.12.2026 : « 5/6 »).
+  await page.fill("#r-ch", "6/5");
   await page.click('[data-a="recherche-ok"]');
   await page.locator(".cp-crit").waitFor();
+  const zoeCh = await page.evaluate(() => RECHERCHES.find((r) => r.nom === "Zoé Zurcher"));
+  cas("« 6/5 » chambres : de 5 à 6, enregistré", zoeCh.chambres === 5 && zoeCh.chambresMax === 6 && /5 à 6 chambres/.test(await page.textContent(".cp-crit")));
   cas("enregistré, le brouillon s'efface", !(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("fsp-brouillon:")))));
   const tout = await page.textContent(".cp-crit");
   cas("la fiche montre « Délai flexible, avant le 1er juin 2027 » et la piscine", /Délai flexible, avant le 1er\u00a0juin\u00a02027/.test(tout) && /Piscinable/.test(tout));
+  await page.click('.cp-actions [data-a="recherche-form"]');
+  cas("rouverte, la fourchette se relit « 5 à 6 »", (await page.inputValue("#r-ch")) === "5 à 6");
+  if (!(await page.locator("#r-ch").isVisible())) await page.click('[data-a="r-plus"]');
+  await page.fill("#r-ch", "cinq");
+  await page.click('[data-a="recherche-ok"]');
+  await toast("Chambres");
+  await page.fill("#r-ch", "5-6");
+  await page.click('[data-a="recherche-ok"]');
+  await page.locator(".cp-crit").waitFor();
   await page.click('[data-a="c-retour"]');
   await page.locator(".contact").first().waitFor();
   cas("les contacts : le dernier ajouté d'abord", (await page.inputValue("#contacts-tri")) === "recent" && /Zoé Zurcher/.test(await page.textContent(".contact .rech-nom")));
@@ -1225,7 +1514,8 @@ try {
   cas("client : « Notes » sous le nom, le champ « Ajouter une note » relié à son libellé, après sa recherche", (await compose.getAttribute("placeholder")) === "Ajouter une note"
     && (await page.textContent("#nf-panneau label[for=nf-texte]")).trim().startsWith("Notes")
     && await page.evaluate(() => { const n = document.querySelector("#nf-panneau"); const t = document.querySelector("#vue .titre-contact"); const f = document.querySelector("#vue .cp-recherche");
-      return (t.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) > 0 && !!f && (f.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) > 0; }));
+      // Sans critère, pas de bloc « Sa recherche » (lot 5) : les notes suivent alors le nom.
+      return (t.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) > 0 && (!f || (f.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) > 0); }));
   cas("client : plus d'ancien champ de notes dans la fiche", (await page.locator("#vue #notes-fiche").count()) === 0);
   await compose.click(); await page.keyboard.type("De la part de Maître Rochat");
   await page.keyboard.press("Enter");
@@ -1402,14 +1692,14 @@ try {
   await page.waitForTimeout(1200);
   cas("bien : la carte vidée, son brouillon s'efface", await page.evaluate((s) => localStorage.getItem(`fsp-brouillon:${MOI.courtier}:note:bien:${s}`) === null, slugBien));
   // Le retour depuis Notes revient au même endroit de la fiche.
-  await page.evaluate(() => { document.querySelector("#plan").scrollTop = 120; });
+  await page.evaluate(() => { document.getElementById("plan").scrollTop = 120; });
   await carte0.scrollIntoViewIfNeeded();
-  const y0 = await page.evaluate(() => document.querySelector("#plan").scrollTop);
+  const y0 = await page.evaluate(() => document.getElementById("plan").scrollTop);
   await carte0.click();
   await page.waitForSelector(".n-retour-fiche");
   cas("bien : la carte ouvre sa note dans Notes, « ← " + nomBien + " »", (await page.textContent(".n-retour-fiche")) === "← " + nomBien && await page.evaluate((id) => ESPACE_NOTES.choix === id, nb0.id));
   await page.click(".n-retour-fiche"); await page.waitForSelector("#nf-panneau");
-  cas("bien : le retour rouvre la fiche, au même endroit", await page.evaluate((s) => S.vue === "fiche" && S.bien === s, slugBien) && Math.abs((await page.evaluate(() => document.querySelector("#plan").scrollTop)) - y0) < 2);
+  cas("bien : le retour rouvre la fiche, au même endroit", await page.evaluate((s) => S.vue === "fiche" && S.bien === s, slugBien) && Math.abs((await page.evaluate(() => document.getElementById("plan").scrollTop)) - y0) < 2);
   cas("bien et client : aucune erreur dans la page", !erreurs.length || (console.log(erreurs), false));
 
   console.log("Les partenaires (Greg, 09.12.2026)");
@@ -1575,6 +1865,56 @@ try {
   await page.evaluate(() => A.aller("acces"));
   await page.waitForSelector('.contacts-tete [data-a="acces-form"]');
   cas("Accès : la recherche des biens se retire, comme sur les Contacts", await page.locator(".barre").isHidden());
+  // Les visites de chaque site (Julien, 21.12.2026) : trois cartes, les chiffres et une barre par jour sur 30 jours.
+  {
+    const jourG = (j) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date(Date.now() - j * 86400000));
+    D1.sqlite.exec("CREATE TABLE IF NOT EXISTS visites_jour (site TEXT NOT NULL, jour TEXT NOT NULL, vues INTEGER NOT NULL, PRIMARY KEY (site, jour))");
+    D1.sqlite.exec("DELETE FROM visites_jour");
+    const poser = D1.sqlite.prepare("INSERT INTO visites_jour (site, jour, vues) VALUES (?, ?, ?)");
+    for (let j = 0; j < 30; j++) poser.run("geneve", jourG(j), 10 + ((j * 7) % 23));
+    for (const j of [0, 3, 12]) poser.run("marbella", jourG(j), 4 + j);
+    poser.run("dubai", jourG(45), 99);
+    await page.evaluate(() => A.aller("acces"));
+    await page.waitForSelector(".visites .visite");
+    const vis = await page.evaluate(() => {
+      const cartes = [...document.querySelectorAll(".visites .visite")];
+      const chiffres = (c) => [...c.querySelectorAll(".visite-n")].map((n) => Number(n.textContent));
+      const sec = [...document.querySelectorAll("#vue .section")].find((s) => s.textContent === "Visites");
+      const r = cartes.map((c) => c.getBoundingClientRect());
+      const barres = cartes[0].querySelectorAll(".v-jour");
+      const hauteurs = [...barres].map((b) => b.querySelector("i").style.height);
+      return { noms: cartes.map((c) => c.querySelector(".visite-site").textContent), chiffres: cartes.map(chiffres),
+        libelles: [...cartes[0].querySelectorAll(".visite-chiffres .sous")].map((s) => s.textContent), barres: cartes.map((c) => c.querySelectorAll(".v-jour").length),
+        max: hauteurs.filter((h) => h === "100%").length,
+        ecartSection: sec ? r[0].top - sec.getBoundingClientRect().bottom : -1,
+        ecartCartes: r.length > 1 && Math.abs(r[0].top - r[1].top) < 1 ? r[1].left - r[0].right : r.length > 1 ? r[1].top - r[0].bottom : -1,
+        bordure: getComputedStyle(cartes[0]).borderTopWidth, texte: document.querySelector(".visites").innerText,
+        tableau: cartes[0].querySelectorAll("table.lecteur-seul tbody tr").length };
+    });
+    const somme = (n) => Array.from({ length: n }, (_, j) => 10 + ((j * 7) % 23)).reduce((a, b) => a + b, 0);
+    cas("Visites : une carte par site, dans l'ordre des sites", vis.noms.join(",") === "Genève,Dubaï,Marbella");
+    cas("Visites : aujourd'hui, 7 jours, 30 jours", vis.libelles.join(",") === "Aujourd’hui,7 jours,30 jours"
+      && vis.chiffres[0].join(",") === [somme(1), somme(7), somme(30)].join(",") && vis.chiffres[2].join(",") === "4,11,27");
+    cas("Visites : un jour d'il y a 45 jours ne compte pas", vis.chiffres[1].join(",") === "0,0,0");
+    cas("Visites : 30 barres par site, la plus haute à 100 %", vis.barres.every((n) => n === 30) && vis.max >= 1);
+    cas("Visites : un tableau pour les lecteurs d'écran", vis.tableau === 30);
+    cas("Visites : 16 px au moins entre le titre et les cartes, et entre les cartes", vis.ecartSection >= 16 && vis.ecartCartes >= 16);
+    cas("Visites : aucun cadre, aucun « · »", vis.bordure === "0px" && !vis.texte.includes("·"));
+    await page.hover(".visite:first-child .v-jour:last-child");
+    const bulle = await page.evaluate(() => getComputedStyle(document.querySelector(".visite:first-child .v-jour:last-child"), "::after").content);
+    cas("Visites : au survol, le jour et ses vues", bulle.includes(`, ${somme(1)} vues`) && /\d{2}\.\d{2}/.test(bulle));
+    if (process.env.CAPTURES) {
+      await page.evaluate(() => document.querySelector(".visites").scrollIntoView({ block: "center" }));
+      await page.waitForTimeout(400);
+      await capture("lot3-visites-ordinateur-clair");
+      await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+      await page.waitForTimeout(600);
+      await capture("lot3-visites-ordinateur-sombre");
+      await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+    }
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => document.querySelector("#plan, #vue")?.scrollTo?.(0, 0));
+  }
   await page.click('.contacts-tete [data-a="acces-form"]');
   await page.fill("#p-nom", "");
   await page.click('#voile [data-a="acces-ok"]');
@@ -1629,6 +1969,62 @@ try {
   await toast("Accès enregistré");
   cas("l'identifiant corrigé est gardé, et la carte ne l'affiche pas", await page.evaluate(() => ACCES.donnees.personnes.find((p) => p.nom === "Mélanie Tappin").identifiant) === "melanie.t"
     && !(await page.textContent(".ac-carte:has-text('Mélanie Tappin')")).includes("melanie"));
+  // « Fermer les sessions » (Julien, 21.12.2026) : sur un accès actif, confirmé comme « Révoquer », puis un toast.
+  {
+    // Dans le menu « … » de la carte, avec Révoquer (page Accès en cartes, V2.19.0).
+    const ligne = page.locator(".ac-carte", { hasText: "Mélanie Tappin" });
+    const ouvrirMenu = async () => { await ligne.hover(); await ligne.locator(".ac-plus").click(); await page.waitForSelector(".ac-menu"); };
+    await ouvrirMenu();
+    const bouton = page.locator('.ac-menu [data-a="acces-fermer-sessions"]');
+    cas("Accès : « Fermer les sessions » sur un accès actif", await bouton.count() === 1 && (await bouton.textContent()).trim() === "Fermer les sessions"
+      && await page.$$eval(".ac-menu .ac-menu-groupe:last-child [role=menuitem]", (l) => l.map((x) => x.textContent.trim()).join("|")) === "Fermer les sessions|Révoquer|Supprimer");
+    // Caché pour un accès révoqué ou expiré : la même ligne, dessinée dans ces deux états.
+    const caches = await page.evaluate(() => {
+      const p = accesDe(ACCES.donnees.personnes.find((x) => x.nom === "Mélanie Tappin").id), ouvert = ACCES.ouvert, liste = ACCES.donnees.personnes;
+      try {
+        return ["revoquee", "expiree"].map((etat) => { ACCES.donnees.personnes = [{ ...p, etat }]; ACCES.ouvert = p.id; return vueAcces().includes("acces-fermer-sessions"); });
+      } finally { ACCES.donnees.personnes = liste; ACCES.ouvert = ouvert; }
+    });
+    cas("Accès : pas de « Fermer les sessions » pour un accès révoqué ou expiré", caches.join() === "false,false");
+    if (process.env.CAPTURES) {
+      await page.waitForSelector(".toast", { state: "hidden", timeout: 10000 }).catch(() => {});
+      await ligne.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      await capture("lot3b-fiche-acces-ordinateur-clair");
+      await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+      await page.waitForTimeout(600);
+      await capture("lot3b-fiche-acces-ordinateur-sombre");
+      await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+    }
+    const fermetures = [];
+    const noter = (r) => { if (/\/api\/gestion\/personnes\/[0-9a-f]{12}\/fermer-sessions$/.test(r.url())) fermetures.push({ methode: r.method(), corps: r.postDataJSON() }); };
+    page.on("request", noter);
+    await bouton.click();
+    const pied = page.locator('#voile [data-a="acces-fermer-sessions-ok"]');
+    cas("« Fermer les sessions » demande une confirmation, comme « Révoquer »", (await page.textContent("#f-titre")) === "Fermer les sessions ?"
+      && (await page.textContent("#voile")).includes("Mélanie Tappin") && (await pied.textContent()) === "Fermer les sessions"
+      && await pied.evaluate((b) => b.classList.contains("btn-rouge")) && await page.locator('#voile [data-a="annuler-fen"]').count() === 1);
+    if (process.env.CAPTURES) {
+      await page.waitForTimeout(300);
+      await capture("lot3b-confirmation-ordinateur-clair");
+      await page.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+      await page.waitForTimeout(600);
+      await capture("lot3b-confirmation-ordinateur-sombre");
+      await page.evaluate(() => { delete document.documentElement.dataset.mode; });
+    }
+    await page.click('#voile [data-a="annuler-fen"]');
+    await calme();
+    cas("Annuler ne ferme rien", fermetures.length === 0 && await page.locator("#voile .fenetre").count() === 0);
+    await ouvrirMenu();
+    await bouton.click();
+    await pied.click();
+    await toast("Sessions fermées.");
+    page.off("request", noter);
+    const apres = await page.evaluate(() => API.personnes().then((r) => r.personnes.find((p) => p.nom === "Mélanie Tappin")));
+    cas("Fermer les sessions : un seul envoi, le toast, l'accès reste actif avec le même identifiant", fermetures.length === 1 && fermetures[0].methode === "POST"
+      && JSON.stringify(fermetures[0].corps) === "{}" && await page.locator("#voile .fenetre").count() === 0
+      && apres.etat === "active" && apres.identifiant === "melanie.t");
+  }
   // Le tri des accès (Greg, vocal du 10.12.2026), comme les clients : « Dernière connexion » d'abord (maquette du
   // 19.12.2026), le dernier accès donné, ou l'alphabet.
   const nomsAcces = () => page.$$eval("#ac-liste > .ac-cartes:first-child .ac-nom", (l) => l.map((x) => x.textContent));
@@ -2347,7 +2743,8 @@ try {
     await page4.waitForFunction(([t, n]) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent === t).length > n
       && !document.querySelector(".ax-fil-in[aria-busy]") && !document.querySelector(".ax-ecrit"), [attendue, avant], { timeout: 15000 });
   };
-  const auBout = (sel) => page4.locator(`.ax-msg.alix:last-of-type ${sel}`);
+  // La dernière réponse « C'est fait. » : depuis le lot 5, la phrase d'une annulation entre au fil après elle.
+  const auBout = (sel) => page4.locator(".ax-msg.alix", { has: page4.locator(".ax-bulle", { hasText: /^C'est fait\.$/ }) }).last().locator(sel);
   const lignesSuivi = () => page4.evaluate(() => [...document.querySelectorAll("#vue > .ax-suivi .ax-trace")].map((t) => ({
     t: t.querySelector(".ax-trace-t").textContent.replace(/\u00a0/g, " "), q: t.querySelector(".ax-trace-q").textContent, alix: t.querySelector(".ax-trace-alix").getAttribute("aria-label") })));
   try {
@@ -2395,7 +2792,10 @@ try {
     cas("1440×900 : le Suivi entre les chiffres et la Présentation", await page4.evaluate(() => { const b = document.querySelector("#vue > .ax-suivi"); return (b.previousElementSibling.matches(".specs, .f-tete")) && b.nextElementSibling.matches(".f-corps"); }));
 
     // « Annuler » : désactivé pendant l'envoi (un seul appel au double clic), puis « Annulé », le prix remis.
-    const envoi = await page4.evaluate(() => { const b = document.querySelector(".ax-msg.alix:last-of-type .ax-annuler"); b.click(); const d = document.querySelector(".ax-msg.alix:last-of-type .ax-annuler"); const desactive = !!d && d.disabled; d?.click(); return desactive; });
+    const envoi = await page4.evaluate(() => {
+      const fait = () => [...document.querySelectorAll(".ax-msg.alix")].filter((m) => m.querySelector(".ax-bulle")?.textContent === "C'est fait.").at(-1);
+      fait().querySelector(".ax-annuler").click(); const d = fait().querySelector(".ax-annuler"); const desactive = !!d && d.disabled; d?.click(); return desactive;
+    });
     await auBout(".ax-annule").waitFor({ timeout: 5000 });
     cas("1440×900 : « Annuler » désactivé pendant l'envoi, un seul appel", envoi && annulations === 1);
     cas("1440×900 : « Annuler » remet le prix, « Annulé » s'affiche", prixDe() === prixDepart && (await auBout(".ax-annule").textContent()) === "Annulé"
@@ -2423,8 +2823,13 @@ try {
     await page4.waitForTimeout(300);
     await etoile.click();
     await page4.waitForFunction(() => document.querySelectorAll(".ax-fil-in .ax-msg").length >= 6 && !document.querySelector(".ax-fil-in[aria-busy]"), null, { timeout: 5000 });
-    cas("390×844 : l'historique rattache la carte et « Annulé » à l'ancienne réponse", await page4.locator(".ax-msg.alix .ax-carte").count() === 1
-      && (await page4.locator(".ax-msg.alix .ax-annule").textContent()) === "Annulé" && await page4.locator(".ax-annuler").count() === 0);
+    // Depuis le lot 5, la phrase de l'annulation garde aussi sa carte au rechargement.
+    const avecAnnule = page4.locator(".ax-msg.alix", { has: page4.locator(".ax-annule") });
+    const phraseRelue = page4.locator(".ax-msg.alix", { has: page4.locator(".ax-bulle", { hasText: "est de nouveau" }) });
+    cas("390×844 : l'historique rattache la carte et « Annulé » à l'ancienne réponse, et la carte à la phrase de l'annulation",
+      await avecAnnule.count() === 1 && await avecAnnule.locator(".ax-carte").count() === 1 && await phraseRelue.locator(".ax-carte").count() === 1
+      && await page4.locator(".ax-msg.alix .ax-carte").count() === 2
+      && (await avecAnnule.locator(".ax-annule").textContent()) === "Annulé" && await page4.locator(".ax-annuler").count() === 0);
     await page4.click("#ax-champ");
     await ecrire("Baisse le prix de la villa d'essai à 2 400 000", "Je passe le prix à CHF 2400000 ? Répondez oui pour confirmer.");
     await ecrire("oui", "C'est fait.");
@@ -2479,7 +2884,7 @@ try {
     // 409 : le prix changé à la main entre-temps ; le refus prend la place d'« Annuler ».
     await page4.setViewportSize({ width: 1440, height: 900 });
     await etoile.click();
-    await page4.waitForFunction(() => !document.querySelector(".ax-fil-in[aria-busy]") && document.querySelectorAll(".ax-msg.alix .ax-carte").length === 2, null, { timeout: 5000 });
+    await page4.waitForFunction(() => !document.querySelector(".ax-fil-in[aria-busy]") && document.querySelectorAll(".ax-msg.alix .ax-carte").length >= 2, null, { timeout: 5000 });
     await ecrire("Baisse le prix de la villa d'essai à 2 300 000", "Je passe le prix à CHF 2300000 ? Répondez oui pour confirmer.");
     await ecrire("oui", "C'est fait.");
     const main = await page4.evaluate(async (slug) => { await API.donnees(); return (await API.enregistrer(slug, { prix: { montant: 2200000, devise: "CHF" } })) && true; }, villa.slug);
@@ -2495,7 +2900,7 @@ try {
     await auBout(".ax-annule").waitFor({ timeout: 5000 });
     cas("409 : le prix changé à la main, le refus s'affiche à la place d'« Annuler »", main && prixDe() === "CHF 2’200’000"
       && (await auBout(".ax-annule").textContent()) === "Le prix a changé depuis. Rien n'est annulé." && await page4.locator(".ax-annuler").count() === 0);
-    const prixRelu = await page4.waitForFunction(() => document.querySelector(".ax-msg.alix:last-of-type .ax-carte-prix > span")?.textContent === "CHF 2’200’000", null, { timeout: 5000 }).then(() => true, () => false);
+    const prixRelu = await page4.waitForFunction(() => [...document.querySelectorAll(".ax-msg.alix")].filter((m) => m.querySelector(".ax-bulle")?.textContent === "C'est fait.").at(-1)?.querySelector(".ax-carte-prix > span")?.textContent === "CHF 2’200’000", null, { timeout: 5000 }).then(() => true, () => false);
     cas("409 : la carte relit le bien : le prix courant, sans ancien barré", prixRelu && (await auBout(".ax-carte-prix > span").textContent()) === "CHF 2’200’000"
       && await page4.locator(".ax-carte-prix s").count() === 0
       && await page4.evaluate(() => [...document.querySelectorAll(".ax-carte-prix > span")].every((s) => s.textContent === "CHF 2’200’000")));
@@ -2806,6 +3211,598 @@ try {
     gh.poser(CHEMIN_DONNEES, donneesAvant);
     await page5.setViewportSize({ width: 1440, height: 900 });
     await page5.close();
+  }
+
+  // Alix en panneau, lot 4 (plan du 18.12.2026, tâche 5) : les pièces et la fiche, à 1440×900 puis 390×844. Le plus et
+  // son menu ; un PDF joint part tout de suite, sa puce au-dessus du champ ; un type refusé s'écrit sous le champ ; le
+  // message part avec la pièce et la réponse dit son contenu ; la pièce reste sous la bulle de Greg. « Fais une fiche
+  // anonyme… » avec une photo : 202, la carte entre dans le fil et ses trois étapes passent dans l'ordre, puis « La
+  // voici. » et la carte finie ; l'aperçu s'ouvre au clic, Échap le ferme et rend le focus. « Arrêter » retire la carte
+  // d'un tour en cours. La ligne « Envoyer à … ? » : « Envoyer », la phrase arrive dans le fil. Un compte hors liste n'a
+  // ni plus ni aperçu. Données d'essai seulement.
+  console.log("Alix en panneau : les documents");
+  await R2.put(LISTE_PANNEAU, JSON.stringify({ comptes: ["gregory-lyonnet"] }));
+  Object.assign(piecesAlix, { actif: true, fil: [], n: 0, recus: [], arretes: [], sansFin: false, envoi: null, gestesEnvoi: [], corpsEnvoi: [],
+    etatEnvoi: null, pannesTour: 0, attentePost: 0, dejaFini: false });
+  piecesAlix.tours.clear();
+  const page6 = await navigateur.newPage({ viewport: { width: 1440, height: 900 } });
+  const erreurs6 = [];
+  page6.on("pageerror", (e) => erreurs6.push(e.message));
+  // Les dépôts : leur adresse, leur en-tête X-Nom-Fichier, combien partent en même temps.
+  const depots6 = { liste: [], enVol: 0, max: 0 };
+  const estDepot = (r) => r.method() === "POST" && /\/api\/gestion\/alix\/pieces(\?|$)/.test(r.url());
+  page6.on("request", (r) => { if (!estDepot(r)) return; depots6.liste.push({ url: r.url(), nom: r.headers()["x-nom-fichier"] }); depots6.max = Math.max(depots6.max, ++depots6.enVol); });
+  for (const ev of ["requestfinished", "requestfailed"]) page6.on(ev, (r) => { if (estDepot(r)) depots6.enVol--; });
+  // Les adresses blob: créées et rendues par le panneau.
+  await page6.addInitScript(() => {
+    window.__blobs = { crees: [], rendus: [] };
+    const creer = URL.createObjectURL.bind(URL), rendre = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = (o) => { const u = creer(o); window.__blobs.crees.push({ u, type: o?.type || "" }); return u; };
+    URL.revokeObjectURL = (u) => { window.__blobs.rendus.push(u); return rendre(u); };
+  });
+  const CAPT6 = process.env.CAPTURES;
+  const PDF_ESSAI = Buffer.from("%PDF-1.7\n%âãÏÓ\n1 0 obj\n" + "%".repeat(2000));
+  const bouton6 = page6.locator("#ax-bouton");
+  const vraiSi = (p) => p.then(() => true, () => false);
+  // Une bulle d'Alix de ce texte de plus qu'avant (« La voici. » revient à chaque taille).
+  const combien = (t) => page6.evaluate((x) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent.replace(/\u00a0/g, " ") === x).length, t);
+  const bulleAlix = async (t, timeout = 8000, avant = 0) => vraiSi(page6.waitForFunction(([x, n]) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent.replace(/\u00a0/g, " ") === x).length > n, [t, avant], { timeout }));
+  const capture6 = (nom, largeur) => CAPT6 ? page6.screenshot({ path: path.join(CAPT6, `alix-lot4-${nom}-${largeur}.png`) }) : null;
+  try {
+    await page6.goto(ADRESSE + "/gestion/connexion");
+    await page6.fill('input[name="email"]', EMAIL);
+    await page6.fill('input[name="pass"]', MDP);
+    await Promise.all([page6.waitForURL(/\/gestion\/$/), page6.locator('#formulaire [type="submit"]').click()]);
+    await page6.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await bouton6.waitFor({ timeout: 5000 });
+    // Les étapes écrites sous la carte, dans l'ordre où elles passent.
+    await page6.evaluate(() => {
+      window.__etapes = [];
+      new MutationObserver(() => {
+        const t = document.querySelector(".ax-compose .ax-etape")?.textContent || "";
+        if (t && window.__etapes.at(-1) !== t) window.__etapes.push(t);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+
+    for (const [taille, largeur, hauteur] of [["1440×900", 1440, 900], ["390×844", 390, 844]]) {
+      await page6.setViewportSize({ width: largeur, height: hauteur });
+      if (await bouton6.getAttribute("aria-expanded") !== "true") await bouton6.click();
+      const plus = page6.locator("#ax-plus");
+      await plus.waitFor({ timeout: 5000 });
+      cas(`${taille} : le plus « Ajouter », à gauche du champ`, await plus.getAttribute("aria-label") === "Ajouter"
+        && await page6.evaluate(() => { const l = document.querySelector(".ax-ligne"); return l.firstElementChild.id === "ax-menu-plus" && l.children[1].id === "ax-plus"; }));
+      await plus.click();
+      await page6.waitForTimeout(250);
+      await capture6("menu-plus", largeur);
+      const items = await page6.locator("#ax-menu-plus [role=menuitem]").allTextContents();
+      cas(`${taille} : son menu : « Prendre une photo », « Joindre un document », le focus sur le premier`, JSON.stringify(items) === JSON.stringify(["Prendre une photo", "Joindre un document"])
+        && await page6.evaluate(() => document.activeElement === document.querySelector("#ax-menu-plus [role=menuitem]")));
+      await page6.keyboard.press("Escape");
+      cas(`${taille} : Échap ferme le menu, le focus revient au plus, le panneau reste ouvert`, await page6.locator("#ax-menu-plus").isHidden()
+        && await page6.evaluate(() => document.activeElement?.id === "ax-plus") && await bouton6.getAttribute("aria-expanded") === "true");
+      cas(`${taille} : les deux choix du menu : appareil photo et PDF, JPEG, PNG, WebP`, await page6.evaluate(() => {
+        const p = document.querySelector('[data-ax-fichier="photo"]'), d = document.querySelector('[data-ax-fichier="document"]');
+        return p.accept === "image/*" && p.getAttribute("capture") === "environment" && d.accept === "application/pdf,image/jpeg,image/png,image/webp";
+      }));
+
+      // Un type refusé : l'erreur du serveur sous le champ, sans puce.
+      await page6.setInputFiles('[data-ax-fichier="document"]', { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("bonjour") });
+      const refus = await vraiSi(page6.waitForFunction(() => { const e = document.querySelector(".ax-depot-err"); return e && !e.hidden && e.textContent === "Ce type de fichier n'est pas accepté."; }, null, { timeout: 5000 }));
+      cas(`${taille} : un .txt refusé : « Ce type de fichier n'est pas accepté. » sous le champ, sans puce`, refus && await page6.locator(".ax-jointe").count() === 0);
+      cas(`${taille} : aucune adresse blob: pour un fichier d'un type non accepté`, await page6.evaluate(() => !window.__blobs.crees.some((c) => !/^image\/(jpeg|png|webp)$/.test(c.type))));
+
+      // Un PDF : sa puce porte son nom ; envoyé avec le texte, la réponse dit son contenu.
+      await page6.setInputFiles('[data-ax-fichier="document"]', { name: "mandat-essai.pdf", mimeType: "application/pdf", buffer: PDF_ESSAI });
+      const pret = await vraiSi(page6.waitForFunction(() => { const j = document.querySelector(".ax-jointe"); return j && !j.classList.contains("ax-en-depot"); }, null, { timeout: 5000 }));
+      cas(`${taille} : le PDF déposé : sa puce « mandat-essai.pdf » et « Retirer », l'erreur effacée`, pret
+        && await page6.locator(".ax-jointe .ax-piece-voir").textContent() === "mandat-essai.pdf"
+        && await page6.locator(".ax-jointe .ax-piece-x").getAttribute("aria-label") === "Retirer" && await page6.locator(".ax-depot-err").isHidden()
+        && await page6.locator(".ax-jointe .ax-piece-voir").getAttribute("aria-label") === "mandat-essai.pdf, PDF");
+      cas(`${taille} : sans texte, « Envoyer » reste éteint`, await page6.locator(".ax-envoyer").isDisabled());
+      const dep = depots6.liste.at(-1);
+      cas(`${taille} : le nom part dans l'en-tête X-Nom-Fichier, jamais dans l'adresse`, !!dep && !dep.url.includes("?") && dep.nom === encodeURIComponent("mandat-essai.pdf"), JSON.stringify(dep));
+      await page6.fill("#ax-champ", "Que dit ce document ?");
+      await page6.keyboard.press("Enter");
+      const lu = await bulleAlix("J’ai lu « mandat-essai.pdf ». Il parle d’un mandat d’essai.");
+      const recu = piecesAlix.recus.at(-1);
+      cas(`${taille} : envoyé avec sa pièce, la réponse dit son contenu`, lu && recu?.pieces?.length === 1 && recu.pieces[0].nom === "mandat-essai.pdf");
+      cas(`${taille} : la pièce sous la bulle de Greg (nom, « PDF »), plus de puce`, await page6.evaluate(() => {
+        const c = [...document.querySelectorAll(".ax-msg.greg .ax-carte-doc")].at(-1);
+        return !!c && c.querySelector(".ax-carte-t").textContent === "mandat-essai.pdf" && c.querySelector(".ax-carte-s").textContent === "PDF";
+      }) && await page6.locator(".ax-jointe").count() === 0);
+
+      // Cinq PDF d'un coup : quatre partent, « Quatre pièces au plus. » sous le champ, une seule fois ; retirer une pièce
+      // l'efface.
+      await page6.setInputFiles('[data-ax-fichier="document"]', [1, 2, 3, 4, 5].map((i) => ({ name: `piece-${i}.pdf`, mimeType: "application/pdf", buffer: PDF_ESSAI })));
+      depots6.max = 0;
+      const quatre = await vraiSi(page6.waitForFunction(() => document.querySelectorAll(".ax-jointe").length === 4 && !document.querySelector(".ax-en-depot"), null, { timeout: 8000 }));
+      cas(`${taille} : les quatre dépôts partent un par un`, quatre && depots6.max === 1, `${depots6.max} en même temps`);
+      const err = page6.locator(".ax-depot-err");
+      cas(`${taille} : cinq PDF : quatre puces, « Quatre pièces au plus. » sous le champ, lu une fois (role=alert), le plus éteint`, quatre
+        && await err.isVisible() && await err.textContent() === "Quatre pièces au plus." && await err.getAttribute("role") === "alert"
+        && JSON.stringify(await page6.locator(".ax-jointe .ax-piece-voir").allTextContents()) === JSON.stringify(["piece-1.pdf", "piece-2.pdf", "piece-3.pdf", "piece-4.pdf"])
+        && await page6.locator("#ax-plus").isDisabled());
+      await page6.locator(".ax-jointe .ax-piece-x").first().click();
+      cas(`${taille} : une pièce retirée : le message part, le plus revient`, await err.isHidden() && await page6.locator(".ax-jointe").count() === 3 && await page6.locator("#ax-plus").isEnabled());
+      while (await page6.locator(".ax-jointe").count()) await page6.locator(".ax-jointe .ax-piece-x").first().click();
+
+      // Une photo, puis la fiche : 202, la carte et ses étapes, puis « La voici. » et la carte finie. Le dépôt est ralenti :
+      // tant que l'id n'est pas revenu, la puce n'ouvre pas d'aperçu.
+      const lent = async (route) => { await new Promise((ok) => setTimeout(ok, 1500)); await route.continue(); };
+      await page6.route("**/api/gestion/alix/pieces", lent);
+      await page6.setInputFiles('[data-ax-fichier="photo"]', { name: "IMG_0001.jpg", mimeType: "image/jpeg", buffer: Buffer.from(JPEG) });
+      // Un clic sur la puce pendant le dépôt (le clic de Playwright attendrait qu'elle s'allume).
+      await page6.waitForSelector(".ax-jointe.ax-en-depot .ax-piece-voir", { timeout: 3000 });
+      await page6.evaluate(() => document.querySelector(".ax-jointe.ax-en-depot .ax-piece-voir").click());
+      await page6.waitForTimeout(300);
+      const tropTot = await page6.locator(".ax-apercu").count();
+      const photoPrete = await vraiSi(page6.waitForFunction(() => { const j = document.querySelector(".ax-jointe"); return j && !j.classList.contains("ax-en-depot"); }, null, { timeout: 5000 }));
+      await page6.unroute("**/api/gestion/alix/pieces", lent);
+      await page6.locator(".ax-jointe .ax-piece-voir").click();
+      const apercuJointe = await vraiSi(page6.locator(".ax-apercu img.ax-ap-photo").waitFor({ state: "attached", timeout: 3000 }));
+      const srcJointe = apercuJointe ? await page6.locator(".ax-apercu img.ax-ap-photo").getAttribute("src") : "";
+      await page6.keyboard.press("Escape");
+      cas(`${taille} : la puce d'un dépôt en cours n'ouvre pas d'aperçu ; revenue, elle l'ouvre sur la route de la pièce, jamais sur le blob`,
+        tropTot === 0 && apercuJointe && /^\/api\/gestion\/alix\/pieces\/p[0-9a-f]{24}$/.test(srcJointe || ""), `${tropTot} ${apercuJointe} ${srcJointe}`);
+      // Deux relectures du tour en panne (503) : le panneau réessaie, la fiche arrive sans « Pas de réponse ».
+      piecesAlix.pannesTour = 2;
+      cas(`${taille} : la photo jointe : sa puce « Photo », lue « IMG_0001.jpg, photo »`, photoPrete && await page6.locator(".ax-jointe .ax-piece-voir").textContent() === "Photo"
+        && await page6.locator(".ax-jointe .ax-piece-voir").getAttribute("aria-label") === "IMG_0001.jpg, photo");
+      await page6.evaluate(() => { window.__etapes = []; });
+      const voiciAvant = await combien("La voici.");
+      await page6.fill("#ax-champ", "Fais une fiche anonyme de cette villa");
+      await page6.keyboard.press("Enter");
+      const enCours = await vraiSi(page6.waitForFunction(() => document.querySelector(".ax-compose .ax-etape")?.textContent === "J’écris le texte", null, { timeout: 10000 }));
+      cas(`${taille} : la carte en cours, lue « Fiche PDF en cours, J’écris le texte »`, enCours && await page6.locator(".ax-compose").getAttribute("aria-label") === "Fiche PDF en cours, J’écris le texte");
+      cas(`${taille} : pendant le tour, « Arrêter » à la place d'« Envoyer »`, await page6.locator(".ax-envoyer").getAttribute("aria-label") === "Arrêter" && await page6.locator(".ax-envoyer").isEnabled());
+      await capture6("fiche-en-cours", largeur);
+      const finie = await bulleAlix("La voici.", 15000, voiciAvant);
+      const etapes = await page6.evaluate(() => window.__etapes);
+      cas(`${taille} : la carte de la fiche, ses trois étapes dans l'ordre`, enCours && JSON.stringify(etapes) === JSON.stringify(["Je regarde la photo", "J’écris le texte", "Je mets en page"]));
+      await page6.waitForTimeout(400);
+      const carte = page6.locator(".ax-msg.alix .ax-carte-doc:not(.ax-compose)").last();
+      cas(`${taille} : « La voici. » et la carte finie : « Villa d’essai », « PDF », l'heure dessous`, finie && await page6.locator(".ax-compose").count() === 0
+        && await carte.locator(".ax-carte-t").textContent() === "Villa d’essai" && await carte.locator(".ax-carte-s").textContent() === "PDF"
+        && await page6.evaluate(() => /\d/.test([...document.querySelectorAll(".ax-msg.alix")].at(-1).querySelector(".ax-meta")?.textContent || "")));
+      cas(`${taille} : la photo sous la bulle de Greg, « Voir la photo »`, await page6.evaluate(() => {
+        const g = [...document.querySelectorAll(".ax-msg.greg")].at(-1);
+        return g.querySelector(".ax-photo-btn")?.getAttribute("aria-label") === "Voir la photo" && !!g.querySelector(".ax-photo-msg");
+      }));
+      cas(`${taille} : « Envoyer » revient`, await page6.locator(".ax-envoyer").getAttribute("aria-label") === "Envoyer");
+      cas(`${taille} : deux relectures en panne, réessayées : pas de « Pas de réponse »`, piecesAlix.pannesTour === 0
+        && await page6.evaluate(() => ![...document.querySelectorAll(".ax-msg.greg")].at(-1).querySelector(".ax-echec")));
+      cas(`${taille} : la photo envoyée : la bulle lit la route de la pièce ; chaque adresse blob: est rendue`, await page6.evaluate(() => {
+        const img = [...document.querySelectorAll(".ax-msg.greg .ax-photo-msg")].at(-1);
+        return /^\/api\/gestion\/alix\/pieces\/p[0-9a-f]{24}$/.test(img?.getAttribute("src") || "") && window.__blobs.crees.length > 0
+          && window.__blobs.crees.every((c) => window.__blobs.rendus.includes(c.u));
+      }));
+      await capture6("fiche-finie", largeur);
+      // Le même écran en Graphite (app/apparence.css), pour les captures seulement.
+      if (CAPT6) {
+        await page6.evaluate(() => { document.documentElement.dataset.mode = "sombre"; });
+        await page6.waitForTimeout(500);
+        await capture6("fiche-finie-sombre", largeur);
+        await page6.evaluate(() => { delete document.documentElement.dataset.mode; });
+      }
+
+      // L'aperçu : la carte l'ouvre, la gestion inerte derrière ; Échap le ferme et rend le focus à la carte.
+      await carte.click();
+      const ap = page6.locator(".ax-apercu");
+      await ap.waitFor({ timeout: 5000 });
+      cas(`${taille} : l'aperçu par-dessus la gestion : titre, « PDF », « Télécharger », « Fermer », pas de « Modifier »`,
+        await ap.getAttribute("role") === "dialog" && await ap.locator(".ax-ap-t").textContent() === "Villa d’essai" && await ap.locator(".ax-ap-s").textContent() === "PDF"
+        && /\/api\/gestion\/alix\/pieces\/[^/?]+\?telecharger=1$/.test(await ap.locator(".ax-ap-tele").getAttribute("href") || "")
+        && await ap.locator(".ax-ap-tele").getAttribute("aria-label") === "Télécharger" && await ap.locator(".ax-ap-x").getAttribute("aria-label") === "Fermer"
+        && /\/api\/gestion\/alix\/pieces\/[^/?]+$/.test(await ap.locator("iframe.ax-ap-pdf").getAttribute("src") || "")
+        && !(await ap.textContent()).includes("Modifier"));
+      cas(`${taille} : derrière l'aperçu, la gestion et le panneau sont inertes, le focus est dans l'aperçu`, await page6.evaluate(() =>
+        document.getElementById("ax-panneau")?.closest("[inert]") !== null && document.getElementById("plan")?.closest("[inert]") !== null && document.querySelector(".ax-apercu").contains(document.activeElement)));
+      const octets = await page6.evaluate(async () => { const r = await fetch(document.querySelector(".ax-ap-tele").href); return [r.status, (await r.text()).slice(0, 5)]; });
+      cas(`${taille} : « Télécharger » rend le PDF de la fiche`, octets[0] === 200 && octets[1] === "%PDF-");
+      await page6.waitForTimeout(350);
+      await capture6("apercu", largeur);
+      await page6.keyboard.press("Escape");
+      cas(`${taille} : Échap ferme l'aperçu, le focus revient à la carte, le panneau reste ouvert`, await ap.count() === 0
+        && await page6.evaluate(() => document.activeElement === [...document.querySelectorAll(".ax-msg.alix .ax-carte-doc")].at(-1))
+        && await bouton6.getAttribute("aria-expanded") === "true" && await page6.evaluate(() => !document.getElementById("plan").closest("[inert]") || matchMedia("(max-width:767px)").matches));
+      // La photo en grand ; la croix ferme et rend le focus à la vignette.
+      await page6.locator(".ax-msg.greg .ax-photo-btn").last().click();
+      await ap.waitFor({ timeout: 5000 });
+      const grand = await ap.locator("img.ax-ap-photo").count() === 1 && await ap.locator(".ax-ap-t").textContent() === "Photo";
+      await ap.locator(".ax-ap-x").click();
+      cas(`${taille} : « Voir la photo » : la photo en grand, « Fermer » rend le focus à la vignette`, grand && await ap.count() === 0
+        && await page6.evaluate(() => document.activeElement === [...document.querySelectorAll(".ax-msg.greg .ax-photo-btn")].at(-1)));
+
+      // Arrêter : un tour qui ne finit pas ; la carte part, l'attente cesse, sans « Pas de réponse ».
+      piecesAlix.sansFin = true;
+      await page6.fill("#ax-champ", "Fais une fiche anonyme de la seconde villa");
+      await page6.keyboard.press("Enter");
+      const compose = await vraiSi(page6.waitForSelector(".ax-compose", { timeout: 8000 }));
+      await page6.locator(".ax-envoyer").click();
+      const tourArrete = [...piecesAlix.tours.entries()].find(([, t]) => t.sansFin)?.[0];
+      await page6.waitForTimeout(2000);
+      cas(`${taille} : « Arrêter » retire la carte, l'attente cesse, le tour est arrêté au socle`, compose && await page6.locator(".ax-compose, .ax-ecrit").count() === 0
+        && piecesAlix.arretes.includes(tourArrete) && await page6.locator(".ax-envoyer").getAttribute("aria-label") === "Envoyer"
+        && await page6.locator(".ax-echec").count() === 0);
+      piecesAlix.sansFin = false;
+      for (const t of piecesAlix.tours.values()) t.sansFin = false;
+
+      // Trois relectures de suite en panne : « Pas de réponse » sous le message.
+      piecesAlix.pannesTour = 3;
+      await page6.fill("#ax-champ", "Fais une fiche anonyme de la troisième villa");
+      await page6.keyboard.press("Enter");
+      const troisPannes = await vraiSi(page6.waitForFunction(() => [...document.querySelectorAll(".ax-msg.greg")].at(-1)?.querySelector(".ax-echec")?.textContent === "Pas de réponse", null, { timeout: 15000 }));
+      cas(`${taille} : trois relectures de suite en panne : « Pas de réponse » sous le message`, troisPannes && piecesAlix.pannesTour === 0
+        && await page6.locator(".ax-compose, .ax-ecrit").count() === 0 && await page6.locator(".ax-envoyer").getAttribute("aria-label") === "Envoyer");
+      piecesAlix.pannesTour = 0;
+
+      // Arrêter avant le 202 : le bouton reste « Arrêter », éteint, jusqu'à la réponse de l'arrêt.
+      piecesAlix.attentePost = 2500;
+      const arretesAvant = piecesAlix.arretes.length;
+      await page6.fill("#ax-champ", "Fais une fiche anonyme de la quatrième villa");
+      await page6.keyboard.press("Enter");
+      await page6.waitForSelector(".ax-ecrit", { timeout: 3000 });
+      await page6.locator(".ax-envoyer").click();
+      const pendant = { label: await page6.locator(".ax-envoyer").getAttribute("aria-label"), eteint: await page6.locator(".ax-envoyer").isDisabled() };
+      const revenu = await vraiSi(page6.waitForFunction(() => document.querySelector(".ax-envoyer")?.getAttribute("aria-label") === "Envoyer", null, { timeout: 8000 }));
+      cas(`${taille} : Arrêter avant le 202 : « Arrêter » éteint jusqu'à la réponse de l'arrêt, puis « Envoyer » ; le tour arrêté au socle`,
+        pendant.label === "Arrêter" && pendant.eteint && revenu && piecesAlix.arretes.length === arretesAvant + 1 && await page6.locator(".ax-ecrit, .ax-compose").count() === 0,
+        JSON.stringify(pendant));
+      piecesAlix.attentePost = 0;
+
+      // Arrêter un tour que le socle a déjà fini ({arrete: false}) : relu une fois, la fiche s'affiche.
+      piecesAlix.sansFin = true;
+      piecesAlix.dejaFini = true;
+      const voiciAvant2 = await combien("La voici.");
+      await page6.fill("#ax-champ", "Fais une fiche anonyme de la cinquième villa");
+      await page6.keyboard.press("Enter");
+      await vraiSi(page6.waitForSelector(".ax-compose", { timeout: 8000 }));
+      await page6.locator(".ax-envoyer").click();
+      const montree = await bulleAlix("La voici.", 8000, voiciAvant2);
+      cas(`${taille} : Arrêter un tour déjà fini : relu une fois, « La voici. » et sa fiche s'affichent`, montree
+        && await page6.evaluate(() => !![...document.querySelectorAll(".ax-msg.alix")].at(-1)?.querySelector(".ax-carte-doc:not(.ax-compose)")));
+      piecesAlix.sansFin = false;
+      piecesAlix.dejaFini = false;
+      for (const t of piecesAlix.tours.values()) t.sansFin = false;
+
+      // Un message avec le mot de passe, sans bien : « avec le mot de passe » ne se dit pas seul, rien dessous.
+      piecesAlix.envoi = { nom: "Léa Essai", numero: "+41790000063", sujet: "message", document: null, titre: null, mot_de_passe: true, slug: null, quand: Date.now() / 1000 };
+      await bouton6.click();
+      await bouton6.click();
+      const ligneMdp = page6.locator(".ax-taches .ax-tache", { has: page6.locator(".ax-tache-nom", { hasText: "Envoyer à" }) });
+      cas(`${taille} : mot de passe sans titre de bien : rien sous le nom`, await vraiSi(ligneMdp.waitFor({ timeout: 8000 })) && await ligneMdp.locator(".ax-tache-quoi").textContent() === "");
+
+      // La ligne « Envoyer à … ? » : le document dessous ; « Envoyer » : la phrase arrive dans le fil.
+      // À 1440, une fiche ; à 390, un message seul, à un numéro sans nom.
+      const fiche = largeur === 1440;
+      // À 390, un message avec le mot de passe du bien : « Villa d’essai, avec le mot de passe » sous le nom.
+      piecesAlix.envoi = fiche ? { nom: "Léa Essai", numero: "+41790000061", sujet: "fiche", document: "Villa d’essai", titre: "Villa d’essai", mot_de_passe: false, slug: null, quand: Date.now() / 1000 }
+        : { nom: "", numero: "+41790000062", sujet: "message", document: null, titre: "Villa d’essai", mot_de_passe: true, slug: null, quand: Date.now() / 1000 };
+      await bouton6.click();
+      await bouton6.click();
+      const qui = piecesAlix.envoi.nom || piecesAlix.envoi.numero;
+      const ligne = page6.locator(".ax-taches .ax-tache", { has: page6.locator(".ax-tache-nom", { hasText: "Envoyer à" }) });
+      const vue = await vraiSi(ligne.waitFor({ timeout: 8000 }));
+      cas(`${taille} : la ligne « Envoyer à ${qui} ? », ${fiche ? "le document dessous" : "« Villa d’essai, avec le mot de passe » dessous"}, « Envoyer » et « Annuler »`, vue
+        && (await ligne.locator(".ax-tache-nom").textContent()) === `Envoyer à ${qui}\u00a0?` && await ligne.locator(".ax-tache-quoi").textContent() === (fiche ? "Villa d’essai" : "Villa d’essai, avec le mot de passe")
+        && JSON.stringify(await ligne.locator(".ax-tache-gestes button").allTextContents()) === JSON.stringify(["Envoyer", "Annuler"]));
+      cas(`${taille} : lus « ${fiche ? "Envoyer la fiche" : "Envoyer le message"} à ${qui} » et « Annuler l’envoi à ${qui} »`,
+        await ligne.locator('[data-ax-geste="envoyer"]').getAttribute("aria-label") === `${fiche ? "Envoyer la fiche" : "Envoyer le message"} à ${qui}`
+        && await ligne.locator('[data-ax-geste="annuler"]').getAttribute("aria-label") === `Annuler l’envoi à ${qui}`);
+      await capture6("envoyer-a", largeur);
+      // Un échec au socle : la ligne reste avec « Envoyer » et « Annuler », « Pas fait. Réessaie. » dessous.
+      piecesAlix.etatEnvoi = "echec";
+      await ligne.locator('[data-ax-geste="envoyer"]').click();
+      const pasFait = await vraiSi(ligne.locator(".ax-tache-err", { hasText: "Pas fait. Réessaie." }).waitFor({ timeout: 8000 }));
+      const sous = pasFait && await page6.evaluate(() => {
+        const l = [...document.querySelectorAll(".ax-taches .ax-tache")].find((x) => x.querySelector(".ax-tache-err"));
+        return l.querySelector(".ax-tache-err").getBoundingClientRect().top >= l.querySelector(".ax-tache-gestes").getBoundingClientRect().bottom;
+      });
+      const envoye = piecesAlix.corpsEnvoi.at(-1);
+      cas(`${taille} : un échec : la ligne reste, « Envoyer » et « Annuler » actifs, « Pas fait. Réessaie. » sous la ligne`, pasFait && sous
+        && JSON.stringify(await ligne.locator(".ax-tache-gestes button:not([disabled])").allTextContents()) === JSON.stringify(["Envoyer", "Annuler"]));
+      cas(`${taille} : le geste part avec le quand exact de l'envoi préparé`, Object.keys(envoye || {}).sort().join() === "geste,quand" && envoye.quand === piecesAlix.envoi?.quand,
+        JSON.stringify(envoye));
+      await capture6("envoyer-echec", largeur);
+      piecesAlix.etatEnvoi = null;
+      await ligne.locator('[data-ax-geste="envoyer"]').click();
+      // Sans nom, la phrase au fil garde le « + » du numéro, comme la ligne et les boutons.
+      const trace = await bulleAlix(`J’ai envoyé ${fiche ? "la fiche" : "le message"} à ${qui} sur WhatsApp.`);
+      cas(`${taille} : « Envoyer » : la ligne part, la phrase arrive dans le fil`, trace && piecesAlix.gestesEnvoi.at(-1) === "envoyer" && await ligne.count() === 0);
+
+      // Rechargée, la page garde les pièces : le PDF sous la bulle de Greg, la fiche sous « La voici. ».
+      await page6.reload();
+      await page6.waitForFunction(() => typeof S !== "undefined" && S.pret);
+      await bouton6.click();
+      const garde = await vraiSi(page6.waitForFunction(() => [...document.querySelectorAll(".ax-msg.greg .ax-carte-doc .ax-carte-t")].some((t) => t.textContent === "mandat-essai.pdf")
+        && [...document.querySelectorAll(".ax-msg.alix .ax-carte-doc .ax-carte-t")].some((t) => t.textContent === "Villa d’essai"), null, { timeout: 8000 }));
+      cas(`${taille} : rechargé, le PDF reste sous la bulle de Greg et la fiche sous « La voici. »`, garde);
+      await page6.evaluate(() => {
+        window.__etapes = [];
+        new MutationObserver(() => {
+          const t = document.querySelector(".ax-compose .ax-etape")?.textContent || "";
+          if (t && window.__etapes.at(-1) !== t) window.__etapes.push(t);
+        }).observe(document.body, { subtree: true, childList: true, characterData: true });
+      });
+    }
+    cas("documents : sans erreur dans la console", !erreurs6.length || (console.log(erreurs6.join("\n")), false));
+
+    // Un compte hors liste : ni plus ni aperçu.
+    await R2.put(LISTE_PANNEAU, JSON.stringify({ comptes: [] }));
+    await page6.reload();
+    await page6.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await page6.waitForTimeout(600);
+    cas("hors liste : ni plus ni aperçu", await page6.locator("#ax-plus, .ax-apercu, .ax-menu-plus").count() === 0);
+  } finally {
+    R2.objets.delete(LISTE_PANNEAU);
+    Object.assign(piecesAlix, { actif: false, envoi: null });
+    await page6.close();
+  }
+
+  // Alix en panneau, lot 5 (plan du 18.12.2026, tâche 7) : ce qu'Alix dit, à 1440×900 puis 390×844. Une liste de six
+  // maisons : quatre cartes, le prix seul, « Voir les 6 » ouvre le portefeuille sur le type et la commune. « Lequel ? » :
+  // un toucher renvoie le message d'avant avec le bien, la bulle de Greg porte sa puce. « Annuler » : la phrase d'Alix
+  // entre au fil avec la carte. Un message posé au fil entre deux relectures : panneau fermé, le bouton passe en sable ;
+  // jamais deux bulles pour un même id. « Dans les notes ? » Oui : la note part dans Notes sous « Ajoutées par Alix ».
+  // La fiche d'un client montre le Suivi de ses traces. Un compte hors liste n'a rien de tout cela. Données d'essai.
+  console.log("Alix en panneau : ce qu'Alix dit");
+  await R2.put(LISTE_PANNEAU, JSON.stringify({ comptes: ["gregory-lyonnet"] }));
+  const maisons = donnees().annonces.filter((a) => a.categorie === "Maison" && a.localite === "Marbella" && !a.archivee);
+  const essai5 = donnees().annonces.find((a) => a.slug === BIEN_ESSAI.slug);
+  Object.assign(listeAlix, { actif: true, fil: [], n: 0, recus: [], liste: maisons.slice(0, 6).map((a) => a.slug), lequel: maisons.slice(0, 2).map((a) => a.slug),
+    melee: [...maisons.slice(0, 3), ...donnees().annonces.filter((a) => a.localite !== "Marbella" && !a.archivee).slice(0, 3)].map((a) => a.slug) });
+  Object.assign(gestesAlix, { actif: true, bien: essai5.slug, montant: 0, fil: [], n: 0 });
+  // La baisse puis l'annulation passent par les gestes du lot 2 : Alix écrit avec sa clé.
+  Object.assign(env, { GESTION_ALIX_CLE: gestesAlix.cle, GESTION_ALIX_COMPTES: EMAIL });
+  const page7 = await navigateur.newPage({ viewport: { width: 1440, height: 900 } });
+  const erreurs7 = [];
+  page7.on("pageerror", (e) => erreurs7.push(e.message));
+  const CAPT7 = process.env.CAPTURES;
+  // Chaque capture du lot 5 se fait en clair puis en sombre (Graphite), le mode remis comme il était.
+  const capture7 = async (nom, largeur) => {
+    if (!CAPT7) return;
+    await page7.screenshot({ path: path.join(CAPT7, `alix-lot5-${nom}-${largeur}.png`) });
+    const avant = await page7.evaluate(() => { const m = document.documentElement.dataset.mode; document.documentElement.dataset.mode = "sombre"; return m ?? null; });
+    await page7.waitForTimeout(150);
+    await page7.screenshot({ path: path.join(CAPT7, `sombre-alix-lot5-${nom}-${largeur}.png`) });
+    await page7.evaluate((m) => { if (m === null) delete document.documentElement.dataset.mode; else document.documentElement.dataset.mode = m; }, avant);
+  };
+  const bouton7 = page7.locator("#ax-bouton");
+  const vrai7 = (p) => p.then(() => true, () => false);
+  const nb7 = (t) => page7.evaluate((x) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent.replace(/\u00a0/g, " ") === x).length, t);
+  const ecrire7 = async (texte, attendue) => {
+    const avant = await nb7(attendue);
+    await page7.fill("#ax-champ", texte);
+    await page7.keyboard.press("Enter");
+    return vrai7(page7.waitForFunction(([t, n]) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].filter((b) => b.textContent.replace(/\u00a0/g, " ") === t).length > n
+      && !document.querySelector(".ax-fil-in[aria-busy]") && !document.querySelector(".ax-ecrit"), [attendue, avant], { timeout: 15000 }));
+  };
+  // La dernière réponse d'Alix de ce texte.
+  const reponse7 = (t) => page7.locator(".ax-msg.alix", { has: page7.locator(".ax-bulle", { hasText: t }) }).last();
+  const ouvrir7 = async () => { if (await bouton7.getAttribute("aria-expanded") !== "true") await bouton7.click(); await page7.locator("#ax-champ").waitFor({ timeout: 5000 }); };
+  const fermer7 = async () => { if (await bouton7.getAttribute("aria-expanded") === "true") await bouton7.click(); };
+  // Revenir sur la page : la relecture part tout de suite (comme toutes les 30 s).
+  const revenir7 = () => page7.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  let clientEssai = "";
+  try {
+    await page7.goto(ADRESSE + "/gestion/connexion");
+    await page7.fill('input[name="email"]', EMAIL);
+    await page7.fill('input[name="pass"]', MDP);
+    await Promise.all([page7.waitForURL(/\/gestion\/$/), page7.locator('#formulaire [type="submit"]').click()]);
+    await page7.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await bouton7.waitFor({ timeout: 5000 });
+    // Un client d'essai, sa recherche et deux traces d'Alix (relance, report), comme « À traiter » les écrit.
+    clientEssai = await page7.evaluate(async () => {
+      const r = await fetch("/api/gestion/clients/recherches", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ client: { prenom: "Lina", nom: "Essai", telephone: "+41790001111", direct: true }, criteres: { transaction: "vente", types: ["villa"], communes: ["Cologny"] }, suivi: { statut: "active" } }) }).then((x) => x.json());
+      RECHERCHES.push(rechercheDepuis(r.recherche));
+      return r.recherche.id;
+    });
+    await ecrireTrace(env, "gregory-lyonnet", clientEssai, "report", "Relance reportée au 20.12.");
+    await ecrireTrace(env, "gregory-lyonnet", clientEssai, "relance", "Relancé le 19.12.");
+
+    for (const [taille, largeur, hauteur] of [["1440×900", 1440, 900], ["390×844", 390, 844]]) {
+      await page7.setViewportSize({ width: largeur, height: hauteur });
+      await page7.evaluate(() => A.aller("portefeuille"));
+      await ouvrir7();
+
+      // La liste : quatre cartes, le prix seul, puis « Voir les 6 ».
+      const vue = await ecrire7("Mes maisons à Marbella", "En voici six.");
+      const rep = reponse7("En voici six.");
+      const cartes = rep.locator(".ax-liste .ax-carte");
+      cas(`${taille} : six maisons : quatre cartes, puis « Voir les 6 »`, vue && await cartes.count() === 4 && (await rep.locator(".ax-liste .ax-voir").textContent()) === "Voir les\u00a06");
+      const premiere = maisons[0];
+      cas(`${taille} : chaque carte : la photo, le titre, le prix seul`, (await cartes.first().locator(".ax-carte-t").textContent()) === premiere.titre
+        && (await cartes.first().locator(".ax-carte-prix > span").textContent()) === prixAffiche(premiere.prix)
+        && JSON.stringify(await cartes.first().locator(".ax-carte-s > span").allTextContents()) === JSON.stringify([premiere.localite, premiere.reference].filter(Boolean))
+        && await cartes.first().locator(".ax-carte-photo").count() === 1, JSON.stringify(await cartes.first().locator(".ax-carte-s > span").allTextContents()));
+      await cartes.first().focus();
+      cas(`${taille} : une carte de la liste au focus clavier : un seul trait bleu, sans contour`, await cartes.first().evaluate((c) => {
+        const st = getComputedStyle(c);
+        return c.matches(":focus-visible") && st.outlineStyle === "none" && st.borderTopColor !== "rgba(0, 0, 0, 0)";
+      }));
+      cas(`${taille} : « Voir les 6 » sous la dernière carte, à gauche`, await page7.evaluate(() => {
+        const z = [...document.querySelectorAll(".ax-liste")].at(-1), v = z.querySelector(".ax-voir"), c = [...z.querySelectorAll(".ax-carte")].at(-1);
+        return v.getBoundingClientRect().top >= c.getBoundingClientRect().bottom && Math.abs(v.getBoundingClientRect().left - c.getBoundingClientRect().left) <= 12;
+      }));
+      await capture7("liste", largeur);
+      await rep.locator(".ax-voir").click();
+      const filtre = await vrai7(page7.waitForFunction((slug) => { const b = bienDe(slug); return S.vue === "portefeuille" && S.site === b.site && S.groupe === (GROUPES[b.type] || "Tous") && S.lieu === (lieu(b) === b.commune ? b.commune : ""); }, premiere.slug, { timeout: 5000 }));
+      cas(`${taille} : « Voir les 6 » ouvre le portefeuille de Marbella sur le groupe des maisons, sans quartier`, filtre
+        && await page7.evaluate((slug) => filtrer().some((b) => b.slug === slug), premiere.slug));
+      cas(`${taille} : ${largeur < 768 ? "sur le téléphone, le panneau se rabat" : "le panneau reste ouvert"}`, (await bouton7.getAttribute("aria-expanded")) === (largeur < 768 ? "false" : "true"));
+      await capture7("voir-les", largeur);
+      await ouvrir7();
+
+      // Une liste mêlée (communes diverses) : « Voir les 6 » l'ouvre en entier, sur place.
+      const meles = await ecrire7("Mes biens mêlés", "Six biens mêlés.");
+      const repM = reponse7("Six biens mêlés.");
+      const avantM = await repM.locator(".ax-liste .ax-carte").count();
+      await repM.locator(".ax-liste .ax-voir").click();
+      cas(`${taille} : liste mêlée : quatre cartes, « Voir les 6 » les montre toutes sur place, le bouton part`, meles && avantM === 4
+        && await repM.locator(".ax-liste .ax-carte").count() === 6 && await repM.locator(".ax-liste .ax-voir").count() === 0
+        && (await bouton7.getAttribute("aria-expanded")) === "true");
+
+      // « Lequel ? » : deux cartes à choisir ; un toucher renvoie le message d'avant avec le bien.
+      const question = await ecrire7("Envoie la fiche de la maison", "Lequel ?");
+      const lequel = reponse7("Lequel ?");
+      const choix = lequel.locator(".ax-liste [data-ax-choix]");
+      cas(`${taille} : « Lequel ? » : deux cartes à choisir, aucune choisie, sans « Voir les »`, question && await choix.count() === 2
+        && await lequel.locator('.ax-carte[aria-current="true"], .ax-voir').count() === 0);
+      await capture7("lequel", largeur);
+      const avant = listeAlix.recus.length;
+      await choix.nth(1).click();
+      const repondu = await vrai7(page7.waitForFunction(() => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === "Je prépare sa fiche.")
+        && !document.querySelector(".ax-ecrit"), null, { timeout: 15000 }));
+      const recu = listeAlix.recus.at(-1);
+      cas(`${taille} : le toucher renvoie « Envoie la fiche de la maison » avec le bien choisi`, repondu && listeAlix.recus.length === avant + 1
+        && recu.texte === "Envoie la fiche de la maison" && recu.bien === maisons[1].slug, JSON.stringify(recu));
+      cas(`${taille} : la carte choisie reste marquée, les cartes ouvrent ensuite la fiche`, await lequel.locator('.ax-carte[aria-current="true"]').count() === 1
+        && (await lequel.locator('.ax-carte[aria-current="true"] .ax-carte-t').textContent()) === maisons[1].titre
+        && await lequel.locator("[data-ax-choix]").count() === 0 && await lequel.locator("[data-ax-bien]").count() === 2);
+      cas(`${taille} : le trait de la carte choisie est bleu, un seul`, await page7.evaluate(() => {
+        const c = [...document.querySelectorAll('.ax-msg.alix .ax-carte[aria-current="true"]')].at(-1);
+        return getComputedStyle(c).borderTopColor === getComputedStyle(document.documentElement).getPropertyValue("--accent").trim().replace(/^#(..)(..)(..)$/, (_, r, g, b) => `rgb(${parseInt(r, 16)}, ${parseInt(g, 16)}, ${parseInt(b, 16)})`);
+      }));
+      const puce = page7.locator(".ax-msg.greg .ax-puce-bien").last();
+      cas(`${taille} : la bulle de Greg porte la puce du bien, « Bien à l’écran : » pour le lecteur d'écran`, await puce.count() === 1
+        && (await puce.locator(".ax-contexte-t").textContent()) === "Bien à l’écran\u00a0: " + maisons[1].titre
+        && (await puce.locator(".ax-cache").textContent()) === "Bien à l’écran\u00a0: " && await puce.locator(".ax-contexte-img img").count() === 1
+        && await page7.evaluate(() => { const c = [...document.querySelectorAll(".ax-msg.greg .ax-puce-bien .ax-cache")].at(-1).getBoundingClientRect(); return c.width <= 1 && c.height <= 1; }));
+      await capture7("lequel-choisi", largeur);
+
+      // L'annulation : la phrase d'Alix entre au fil, avec la carte du bien, une seule fois.
+      const demande = await ecrire7("Baisse le prix de la villa d'essai à 2 400 000", "Je passe le prix à CHF 2400000 ? Répondez oui pour confirmer.");
+      const faite = await ecrire7("oui", "C'est fait.");
+      cas(`${taille} : la baisse demandée, puis faite, « Annuler » dessous`, demande && faite && await reponse7("C'est fait.").locator(".ax-annuler").count() === 1);
+      const phrase = `Le prix de la villa d’essai est de nouveau ${prixAffiche(essai5.prix)}.`;
+      await reponse7("C'est fait.").locator(".ax-annuler").click({ timeout: 5000 });
+      const entree = await vrai7(page7.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent.replace(/\u00a0/g, " ").startsWith("Le prix ") && b.textContent.includes("est de nouveau")), phrase, { timeout: 8000 }));
+      const msgAnn = page7.locator(".ax-msg.alix", { has: page7.locator(".ax-bulle", { hasText: "est de nouveau" }) }).last();
+      cas(`${taille} : « Annuler » : la phrase d'Alix entre au fil, avec la carte du bien`, entree && await msgAnn.locator(`.ax-carte[data-ax-bien="${essai5.slug}"]`).count() === 1
+        && await page7.locator(".ax-msg.alix .ax-annule").count() >= 1, await msgAnn.locator(".ax-bulle").textContent().catch(() => ""));
+      const texteAnn = (await msgAnn.locator(".ax-bulle").textContent()).replace(/\u00a0/g, " ");
+      const avantRelu = await nb7(texteAnn);
+      await revenir7();
+      await page7.waitForTimeout(800);
+      cas(`${taille} : relu, la phrase ne fait pas une bulle de plus`, await nb7(texteAnn) === avantRelu);
+      cas(`${taille} : « Annulé » une seule fois par message`, await page7.evaluate(() => [...document.querySelectorAll(".ax-gestes")]
+        .every((g) => [...g.querySelectorAll(".ax-annule")].filter((s) => s.textContent === "Annulé").length <= 1)));
+      await capture7("annulation", largeur);
+
+      // Un message d'Alix posé au fil entre deux relectures : panneau ouvert, il entre une fois.
+      const q0 = Math.floor(Date.now() / 1000);
+      listeAlix.fil.push({ id: "lx" + largeur + "a", de: "alix", texte: `Une visite est demandée (${largeur}).`, quand: q0 });
+      await revenir7();
+      const neufOuvert = await vrai7(page7.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === t), `Une visite est demandée (${largeur}).`, { timeout: 5000 }));
+      await revenir7();
+      await page7.waitForTimeout(800);
+      cas(`${taille} : panneau ouvert, le message relu entre une seule fois`, neufOuvert && await nb7(`Une visite est demandée (${largeur}).`) === 1);
+
+      // Panneau fermé : pas de relecture toutes les 30 s (le socle peut dormir) ; le retour sur la page relit une fois et
+      // passe le bouton en sable. À 1440, on attend d'abord plus de 30 s pour vérifier qu'aucune relecture ne part.
+      await fermer7();
+      const enSable = (await bouton7.getAttribute("class")).includes("ax-nonlu");
+      if (enSable) console.log("  lignes en attente : " + JSON.stringify(await page7.locator(".ax-taches .ax-tache-nom").allTextContents()));
+      cas(`${taille} : fermé, rien de neuf : le bouton n'est pas en sable`, !enSable);
+      listeAlix.fil.push({ id: "lx" + largeur + "b", de: "alix", texte: `Le mandat est signé (${largeur}).`, quand: q0 + 1 });
+      if (largeur >= 768) {
+        const relectures = [];
+        const compter = (req) => { if (req.url().includes("relire=1")) relectures.push(req.url()); };
+        page7.on("request", compter);
+        await page7.waitForTimeout(33000);
+        page7.off("request", compter);
+        cas(`${taille} : panneau fermé, aucune relecture en 33 s, le bouton reste tel quel`, relectures.length === 0
+          && !(await bouton7.getAttribute("class")).includes("ax-nonlu"), `${relectures.length} relecture(s)`);
+      }
+      await revenir7();
+      const sable = await vrai7(page7.waitForFunction(() => document.getElementById("ax-bouton").classList.contains("ax-nonlu"), null, { timeout: 5000 }));
+      cas(`${taille} : panneau fermé, au retour sur la page, le bouton passe en sable`, sable && (await bouton7.getAttribute("aria-label")) === "Alix, nouveau message");
+      await capture7("sable", largeur);
+      await ouvrir7();
+      await page7.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === t), `Le mandat est signé (${largeur}).`, { timeout: 5000 }).catch(() => {});
+      cas(`${taille} : rouvert, le message est là une fois, le bouton n'est plus en sable`, await nb7(`Le mandat est signé (${largeur}).`) === 1 && !(await bouton7.getAttribute("class")).includes("ax-nonlu"));
+
+      // « Dans les notes ? » : la question d'Alix dans « À traiter » ; Oui : la phrase au fil, la note dans Notes.
+      const noteTexte = `Visite chez Lina Essai jeudi à 10 h (${largeur})`;
+      listeAlix.fil.push({ id: "ln" + largeur + "g", de: "greg", texte: noteTexte, quand: q0 + 2 }, { id: "ln" + largeur + "a", de: "alix", texte: "Je le mets dans les notes ?", quand: q0 + 3 });
+      await revenir7();
+      const tache = page7.locator(".ax-taches .ax-tache-note");
+      const vueTache = await vrai7(tache.waitFor({ state: "attached", timeout: 8000 }));
+      if (vueTache && await page7.locator('.ax-taches-t[aria-expanded="false"]').count()) await page7.locator(".ax-taches-t").click();
+      cas(`${taille} : « Dans les notes ? » dans « À traiter », le texte dessous, Oui et Non à droite`, vueTache
+        && (await tache.locator(".ax-tache-nom").textContent()) === "Dans les notes\u00a0?" && (await tache.locator(".ax-tache-quoi").textContent()) === noteTexte
+        && JSON.stringify(await tache.locator(".ax-oui-non button").allTextContents()) === JSON.stringify(["Oui", "Non"])
+        && await tache.locator('[data-ax-geste="oui"]').getAttribute("aria-label") === "Oui, dans les notes"
+        && await tache.locator('[data-ax-geste="non"]').getAttribute("aria-label") === "Non, ne rien noter");
+      cas(`${taille} : Oui et Non sur la ligne, à droite du texte`, await page7.evaluate(() => {
+        const t = document.querySelector(".ax-taches .ax-tache-note"), l = t.querySelector(".ax-tache-l").getBoundingClientRect(), o = t.querySelector(".ax-oui-non").getBoundingClientRect();
+        return o.left >= l.right - 1 && Math.abs((o.top + o.bottom) / 2 - (l.top + l.bottom) / 2) <= 4;
+      }));
+      await capture7("dans-les-notes", largeur);
+      await tache.locator('[data-ax-geste="oui"]').click();
+      const noteFaite = await vrai7(page7.waitForFunction((t) => [...document.querySelectorAll(".ax-msg.alix .ax-bulle")].some((b) => b.textContent === `Je l’ai mis dans les notes\u00a0: «\u00a0${t}\u00a0»`), noteTexte, { timeout: 8000 }));
+      cas(`${taille} : Oui : la ligne part, « Je l’ai mis dans les notes : « … » » arrive dans le fil`, noteFaite && await tache.count() === 0);
+
+      // Notes : « Ajoutées par Alix » au-dessus des notes d'Alix, dans la colonne de la liste.
+      if (largeur < 768) await fermer7();
+      await page7.evaluate(() => A.aller("notes"));
+      if (largeur < 768) await page7.locator('.n-tel-dos [data-a="n-dossier"][data-v="tout"]').click();
+      const groupe = page7.locator(".ax-n-alix").first();
+      // Notes relit ses changements chaque seconde : la note d'Alix y arrive.
+      const titre = await vrai7(page7.waitForFunction((t) => [...document.querySelectorAll(".ax-n-alix .n-ln-nom")].some((n) => n.textContent === t), noteTexte, { timeout: 8000 }));
+      const nomsAlix = titre ? await groupe.locator(".n-ln .n-ln-nom").allTextContents() : [];
+      if (!titre || !nomsAlix.includes(noteTexte) || nomsAlix.length !== (largeur < 768 ? 2 : 1)) console.log("  notes d'Alix vues : " + JSON.stringify(nomsAlix));
+      cas(`${taille} : Notes : « Ajoutées par Alix » au-dessus des notes d'Alix`, titre && (await groupe.locator(".n-sec-t").textContent()) === "Ajoutées par Alix"
+        && nomsAlix.includes(noteTexte) && nomsAlix.length === (largeur < 768 ? 2 : 1), JSON.stringify(nomsAlix));
+      cas(`${taille} : chaque note d'Alix porte l'étoile « Par Alix »`, await groupe.locator(".n-ln").count() >= 1
+        && await groupe.locator(".n-ln").evaluateAll((ls) => ls.every((l) => l.querySelectorAll(".n-ln-t .ax-trace-alix[aria-label='Par Alix']").length === 1)));
+      cas(`${taille} : les autres notes restent rangées par date`, await page7.evaluate(() => [...document.querySelectorAll("#n-liste > .n-sec:not(.ax-n-alix) .n-sec-t, #n-sections > .n-sec:not(.ax-n-alix) .n-sec-t")].every((t) => t.textContent !== "Ajoutées par Alix")));
+      await capture7("notes", largeur);
+
+      // Contacts : la fiche du client, « Suivi » et ses traces, l'étoile et « Par Alix ».
+      await page7.evaluate((id) => A["voir-recherche"](id), clientEssai);
+      const suivi = page7.locator(".cp-cols > .ax-c-suivi");
+      const vuSuivi = await vrai7(suivi.waitFor({ timeout: 8000 }));
+      const traces = vuSuivi ? await page7.evaluate(() => [...document.querySelectorAll(".ax-c-suivi .ax-trace")].map((t) => ({ t: t.querySelector(".ax-trace-t").textContent, alix: t.querySelector(".ax-trace-alix").getAttribute("aria-label") }))) : [];
+      cas(`${taille} : Contacts : « Suivi » et les deux traces, la plus récente d'abord, l'étoile « Par Alix »`, vuSuivi && (await suivi.locator("h2").textContent()) === "Suivi"
+        && JSON.stringify(traces.map((x) => x.t)) === JSON.stringify(["Relancé le 19.12.", "Relance reportée au 20.12."]) && traces.every((x) => x.alix === "Par Alix"), JSON.stringify(traces));
+      const heures = await page7.evaluate(() => [...document.querySelectorAll(".ax-c-suivi .ax-trace-q")].map((q) => q.textContent.replace(/\u00a0/g, " ")));
+      cas(`${taille} : une trace qui porte sa date : l'heure seule dans la colonne`, heures.length === 2 && heures.every((h) => /^\d\d h \d\d$/.test(h)), JSON.stringify(heures));
+      cas(`${taille} : le Suivi sous « Sa recherche », à l'écart des blocs voisins`, await page7.evaluate(() => {
+        const s = document.querySelector(".ax-c-suivi").getBoundingClientRect(), r = document.querySelector(".cp-recherche").getBoundingClientRect();
+        const b = document.querySelector(".cp-biens-bloc")?.getBoundingClientRect();
+        return s.top - r.bottom >= 16 && (!b || b.top - s.bottom >= 16 || b.top < r.top);
+      }));
+      await page7.waitForTimeout(500);
+      await capture7("contacts", largeur);
+      await page7.evaluate(() => A.aller("portefeuille"));
+    }
+    cas("ce qu'Alix dit : sans erreur dans la console", !erreurs7.length || (console.log(erreurs7.join("\n")), false));
+
+    // Un compte hors liste : Contacts et Notes comme aujourd'hui, ni Suivi ni « Ajoutées par Alix ».
+    await R2.put(LISTE_PANNEAU, JSON.stringify({ comptes: [] }));
+    await page7.setViewportSize({ width: 1440, height: 900 });
+    await page7.reload();
+    await page7.waitForFunction(() => typeof S !== "undefined" && S.pret);
+    await page7.waitForTimeout(600);
+    await page7.evaluate((id) => A["voir-recherche"](id), clientEssai);
+    await page7.locator(".cp-cols").waitFor({ timeout: 5000 });
+    await page7.waitForTimeout(600);
+    const sansSuivi = await page7.locator(".ax-c-suivi").count() === 0;
+    await page7.evaluate(() => A.aller("notes"));
+    await page7.locator("#n-liste .n-ln").first().waitFor({ timeout: 8000 }).catch(() => {});
+    await page7.waitForTimeout(600);
+    cas("hors liste : ni bouton, ni Suivi dans Contacts, ni « Ajoutées par Alix » dans Notes", sansSuivi && await page7.locator("#ax-bouton, .ax-n-alix").count() === 0
+      && await page7.evaluate(() => typeof window.AlixPanneau === "undefined"));
+  } finally {
+    R2.objets.delete(LISTE_PANNEAU);
+    Object.assign(listeAlix, { actif: false });
+    Object.assign(gestesAlix, { actif: false });
+    delete env.GESTION_ALIX_CLE;
+    delete env.GESTION_ALIX_COMPTES;
+    if (clientEssai) await page7.evaluate((id) => fetch("/api/gestion/clients/recherches/" + id, { method: "DELETE", credentials: "same-origin" }), clientEssai).catch(() => {});
+    await page7.close();
   }
 } catch (e) {
   echecs.push("parcours interrompu : " + e.message.split("\n")[0]);

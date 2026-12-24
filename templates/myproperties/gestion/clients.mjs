@@ -20,9 +20,21 @@
 //   PUT    /api/gestion/clients/recherches/<id>          les champs donnés remplacent les anciens ; notes : voir plus bas
 //   DELETE /api/gestion/clients/recherches/<id>          (et ses envois ; les liens des notes se détachent)
 //   GET    /api/gestion/clients/recherches/<id>/biens    les biens qui lui correspondent
-//   POST   /api/gestion/clients/recherches/<id>/envois   {reference | slug, date?, retour?} un bien envoyé au client
-//   PUT    /api/gestion/clients/recherches/<id>/envois/<n>  {retour} le retour du client sur ce bien
+//   POST   /api/gestion/clients/recherches/<id>/envois   {reference | slug, date?, retour?, repondu?, rappel?, origine?}
+//                                                       un bien envoyé au client : slug, un bien de la gestion ; reference,
+//                                                       160 signes ; date, jamais dans le futur ; 200 envois au plus par
+//                                                       client. origine : « match » ou « alix » (un envoi remis après
+//                                                       « Annuler »), sinon « gestion » ; Alix : toujours « alix ». Avec
+//                                                       le module envois, un envoi sans réponse porte sa relance jusqu'à
+//                                                       WhatsApp (gestion/envois.mjs) ; sans lui, rappel est ignoré
+//   PUT    /api/gestion/clients/recherches/<id>/envois/<n>  {retour?, repondu?, rappel?} ; repondu : true (aujourd'hui) ou
+//                                                       false, le client a répondu même sans texte ; rappel : le jour de
+//                                                       relance choisi (AAAA-MM-JJ), null pour revenir aux quatre jours
 //   DELETE /api/gestion/clients/recherches/<id>/envois/<n>  l'envoi retiré (« Valider » annulé, dans Match)
+//   POST   /api/gestion/clients/envois                 module envois : {recherche | client: {prenom, nom}, reference | slug,
+//                                                       date?, rappel?} un envoi saisi à la main ; un nouveau nom devient
+//                                                       une recherche sans critère (origine « envois »), qui ne répond à
+//                                                       aucun bien tant que Greg ne lui en donne pas. → 201 {recherche, envoi}
 //   GET    /api/gestion/clients/correspondances          Match : chaque paire recherche et bien qui se correspondent,
 //                                                       {recherche, slug, apparue, vue, ecartee}, la plus récente d'abord
 //   PUT    /api/gestion/clients/correspondances          {paires: [[recherche, slug]], vue?: true, ecartee?: true|false}
@@ -53,19 +65,25 @@
 // même famille de type, au moins les chambres demandées et 85 % de la surface.
 // Les communes ou zones se lisent dans la commune et le quartier du bien.
 // Les chambres sans marge (Greg, 18.12.2026 : deux demandées, une ne va pas) ;
-// la vitrine publique garde sa marge d'une chambre.
+// la vitrine publique garde sa marge d'une chambre. Une fourchette de chambres
+// (chambres à chambresMax, Greg, 21.12.2026) écarte aussi les biens au-dessus.
 
 import { CHEMIN_DONNEES, lire } from "./depot.mjs";
 import { json, peutModifier } from "./serveur.mjs";
+import { socle, versSocle } from "./socle.mjs";
 import { coffre } from "./coffre.mjs";
 import { RENOMMES, reprendreAnciens } from "./renommes.mjs";
 import { TYPES_DOCUMENT } from "./annonces.mjs";
 import { FAMILLES, chiffresPrix, detailNombre, ecartBien, plat } from "./vitrine.mjs";
-import { base, compter, creer, etatCorrespondances, lireUne, lister, marquerCorrespondances, noterEnvoi, noterRetour, remplacer, retirerEnvoi, supprimer } from "./recherches-d1.mjs";
+import { base, compter, creer, ecartees, compterEnvois, envoisDeLaRecherche, etatCorrespondances, lireEnvoi, lireUne, lister, marquerCorrespondances, noterEnvoi, noterRetour, reglerRappelEnvoi, remplacer, retirerEnvoi, supprimer } from "./recherches-d1.mjs";
+import { annulerRelances, rattraper, synchroniser } from "./envois.mjs";
 import { MAX_TEXTE, baseNotes, corbeille as corbeilleNote, creer as creerNote, detacher, ecrireFiche, nouvelId as nouvelIdNote } from "./notes-d1.mjs";
 
 export const CLE_CLIENTS = "acces/clients.json";
 const MAX_RECHERCHES = 500; // par courtier
+const MAX_ENVOIS = 200; // par recherche
+const TROP_D_ENVOIS = `${MAX_ENVOIS} envois au plus pour ce client : retirez-en.`;
+const MAX_REFERENCE = 160;
 const COURTIER_PAR_DEFAUT = "gregory-lyonnet"; // une recherche reprise sans courtier revient à Greg
 const MAX_BIENS = 20;
 // Match ne montre que les recherches en cours : un contact conclu ou suspendu ne cherche plus.
@@ -211,6 +229,8 @@ export function criteresDe(brut, avant = null) {
     surface: entier(o.surface),
     terrain: entier(o.terrain),
     chambres: entier(o.chambres),
+    // Le maximum, s'il y en a un (Greg, 21.12.2026 : « 5/6 ») ; `chambres` reste le minimum, ce qu'Alix lit.
+    chambresMax: entier(o.chambresMax),
     sdb: entier(o.sdb),
     budgetMin: entier(o.budgetMin),
     budgetIdeal: entier(o.budgetIdeal),
@@ -241,7 +261,8 @@ export function criteresDe(brut, avant = null) {
   if (c.budgetMin && c.budgetMax && c.budgetMin > c.budgetMax) erreurs.push("Le budget minimum dépasse le maximum.");
   if (c.budgetIdeal && c.budgetMax && c.budgetIdeal > c.budgetMax) erreurs.push("Le budget idéal dépasse le maximum.");
   for (const k of ["budgetMin", "budgetIdeal", "budgetMax", "budgetHorsRenovation", "budgetRenovation"]) if (c[k] && c[k] > 1e10) erreurs.push("Le budget est invalide.");
-  if (c.chambres && c.chambres > 50) erreurs.push("Le nombre de chambres est invalide.");
+  if ((c.chambres && c.chambres > 50) || (c.chambresMax && c.chambresMax > 50)) erreurs.push("Le nombre de chambres est invalide.");
+  else if (c.chambres && c.chambresMax && c.chambresMax < c.chambres) erreurs.push("Le maximum de chambres est sous le minimum.");
   if (c.surface && c.surface > 100000) erreurs.push("La surface est invalide.");
   if (c.sdb && c.sdb > 50) erreurs.push("Le nombre de salles de bains est invalide.");
   if (c.terrain && c.terrain > 10000000) erreurs.push("La surface du terrain est invalide.");
@@ -275,7 +296,11 @@ export function recherche(avant, corps, session) {
     erreurs.push(...e);
   }
   if (!avant || "criteres" in corps) {
-    const { c, erreurs: e } = criteresDe({ ...(avant?.criteres || {}), ...(corps.criteres || {}) }, avant?.criteres);
+    const nouveaux = corps.criteres && typeof corps.criteres === "object" ? corps.criteres : {};
+    const fusion = { ...(avant?.criteres || {}), ...nouveaux };
+    // Un minimum changé seul (Alix ne connaît que `chambres`) au-dessus de l'ancien maximum : le maximum s'efface.
+    if ("chambres" in nouveaux && !("chambresMax" in nouveaux) && fusion.chambresMax && Number(fusion.chambres) > fusion.chambresMax) fusion.chambresMax = null;
+    const { c, erreurs: e } = criteresDe(fusion, avant?.criteres);
     r.criteres = c;
     erreurs.push(...e);
   }
@@ -338,6 +363,12 @@ export function reprise(r) {
 
 // La date du jour à Genève (AAAA-MM-JJ), pas en UTC : un envoi après minuit est du jour même.
 const aujourdhui = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date());
+// Le jour de relance reçu : une date après aujourd'hui, null (pas de rappel choisi : les quatre jours), ou false (refusé).
+function rappelDe(corps) {
+  if (corps.rappel == null || corps.rappel === "") return null;
+  const d = date(corps.rappel);
+  return d && d > aujourdhui() ? d : false;
+}
 
 const nouvelId = () => "r" + Array.from(crypto.getRandomValues(new Uint8Array(5)), (o) => o.toString(16).padStart(2, "0")).join("");
 
@@ -359,6 +390,8 @@ export function biensPour(donnees, criteres) {
     // Pas une chambre de moins (Greg, 18.12.2026) : ecartBien en tolère une, pour la vitrine.
     const chambres = detailNombre(a, "Chambres");
     if (criteres.chambres && chambres != null && chambres < criteres.chambres) continue;
+    // Ni une de plus que le maximum (Greg, 21.12.2026 : « 5/6 »).
+    if (criteres.chambresMax && chambres != null && chambres > criteres.chambresMax) continue;
     const e = ecartBien(a, regle);
     if (e != null) trouves.push({ a, e });
   }
@@ -376,6 +409,13 @@ export function bienTrouve(a) {
 }
 
 const visible = (session, r) => session.role === "admin" || r.courtier === session.courtier;
+// Les critères qui choisissent des biens (le reste se lit dans leurs listes).
+// La vente ou la location seule ne choisit rien : « Modifier le contact » la pose d'office.
+const CHOISISSENT = ["types", "communes", "quartiers", "surface", "terrain", "chambres", "chambresMax", "sdb", "budgetMin", "budgetIdeal", "budgetMax", "indispensables", "redhibitoires"];
+const sansCritere = (c = {}) => CHOISISSENT.every((k) => c[k] == null || c[k] === "" || (Array.isArray(c[k]) && !c[k].length));
+/** Un client entré dans les Envois sans recherche (origine « envois ») ne répond à aucun bien tant qu'il n'a aucun
+ *  critère : ni dans Match, ni dans sa fiche, ni dans celle d'un bien. Les autres recherches, comme avant. */
+export const repond = (r) => !(r.origine === "envois" && sansCritere(r.criteres));
 const resume = (r) => ({ id: r.id, client: { nom: r.client?.nom || "" } });
 
 /** La base des recherches (D1), prête ; les recherches encore dans R2 y passent une fois, puis R2 n'en garde plus.
@@ -405,16 +445,30 @@ export function relevantDesClients(route) {
   return route === "/clients" || route.startsWith("/clients/") || /^\/annonces\/[a-z0-9-]+\/prive$/.test(route);
 }
 
-export async function clientsRoute(request, env, route, config, session, github) {
+/** Une recherche nouvelle signalée au socle, après la réponse. Ne lève jamais : un socle non réglé ou en panne laisse
+ *  une ligne au journal, et Alix la rattrape à son passage de 8 h ou 18 h. */
+export async function signalerRecherche(env, id) {
+  if (!socle(env)) return false;
   try {
-    return await routes(request, env, route, config, session, github);
+    const r = await versSocle(env, "recherche", { recherche: id });
+    if (r.ok) return true;
+    console.error("recherche non signalée au socle", r.status);
+  } catch (e) {
+    console.error("recherche non signalée au socle", e.message);
+  }
+  return false;
+}
+
+export async function clientsRoute(request, env, route, config, session, github, attendre = () => {}) {
+  try {
+    return await routes(request, env, route, config, session, github, attendre);
   } catch (e) {
     if (e.statut) return json({ erreur: e.message }, e.statut);
     throw e;
   }
 }
 
-async function routes(request, env, route, config, session, github) {
+async function routes(request, env, route, config, session, github, attendre = () => {}) {
   const methode = request.method;
   // Les notes d'un contact et les recherches d'un bien : seulement si leur module est allumé (gestion/modules.mjs,
   // décisions 11b.6 et T4).
@@ -424,7 +478,24 @@ async function routes(request, env, route, config, session, github) {
 
   const db = () => baseDesRecherches(env);
   const lesMiennes = () => recherchesVisibles(env, session);
-  const avecBiens = (r, donnees) => ({ ...r, biens: biensPour(donnees, r.criteres).slice(0, MAX_BIENS).map((a) => a.slug) });
+  // Les biens d'une recherche, sans ceux que Greg a écartés pour elle dans Match (Greg, 21.12.2026). `ecartes` : déjà lus.
+  const avecBiens = async (r, donnees, ecartes) => {
+    const e = ecartes || await ecartees(await db(), [r.id]);
+    return { ...r, biens: repond(r) ? biensPour(donnees, r.criteres).filter((a) => !e.has(r.id + " " + a.slug)).slice(0, MAX_BIENS).map((a) => a.slug) : [] };
+  };
+  // Les envois (module envois) : leurs relances suivent chaque écriture (gestion/envois.mjs). Sans le module, un
+  // rappel reçu est ignoré, et une relance déjà posée peut seulement partir.
+  const avecEnvois = config.modules.has("envois");
+  const connus = (donnees) => new Map([...donnees.annonces, ...(donnees.masquees || [])].map((a) => [a.slug, a]));
+  const relancer = (base, id, donnees) => synchroniser(env, config, base, id, { titreDe: (s) => connus(donnees).get(s)?.titre || "", attendre });
+  // Le bien d'un envoi : un bien de la gestion (slug, une chaîne), ou une référence tapée (160 signes).
+  const bienEnvoye = (corps, donnees) => {
+    if (corps.slug != null && corps.slug !== "" && typeof corps.slug !== "string") return { erreur: "Le bien est illisible." };
+    const slug = corps.slug || "", reference = texte(corps.reference, MAX_REFERENCE);
+    if (slug && !connus(donnees).has(slug)) return { erreur: "Ce bien n’est pas dans la gestion." };
+    if (!reference && !slug) return { erreur: "Il faut le bien envoyé." };
+    return { slug, reference };
+  };
   const corpsJson = async () => {
     const corps = await request.json().catch(() => null);
     if (!corps || typeof corps !== "object") throw Object.assign(new Error("Requête illisible."), { statut: 400 });
@@ -434,8 +505,12 @@ async function routes(request, env, route, config, session, github) {
   if (route === "/clients" && methode === "GET") {
     const [prive, donnees, recherches] = await Promise.all([lireClients(env), donneesSite(), lesMiennes()]);
     const miens = new Set([...donnees.annonces, ...(donnees.masquees || [])].filter((a) => peutModifier(session, a)).map((a) => a.slug));
+    const ecartes = await ecartees(await db(), recherches.map((r) => r.id));
+    // Une relance perdue (une panne, le module allumé après coup) se rattrape ici, après la réponse.
+    if (avecEnvois) attendre(db().then((base) => rattraper(env, config, base, session.role === "admin" ? null : session.courtier,
+      { titreDe: (s) => connus(donnees).get(s)?.titre || "", attendre })));
     return json({
-      recherches: recherches.map((r) => avecBiens(r, donnees)),
+      recherches: await Promise.all(recherches.map((r) => avecBiens(r, donnees, ecartes))),
       // Sans les pièces internes : elles se lisent par le bien (…/prive), et Alix ne les voit pas.
       biens: Object.fromEntries(Object.entries(prive.biens).filter(([slug]) => miens.has(slug)).map(([slug, { pieces, ...b }]) => [slug, b])),
     });
@@ -449,13 +524,16 @@ async function routes(request, env, route, config, session, github) {
     if (await compter(base, session.courtier) >= MAX_RECHERCHES) return json({ erreur: `${MAX_RECHERCHES} recherches au plus : supprimez-en.` }, 400);
     await creer(base, r);
     if (avecNotes) await ecrireNotes(env, r, notes, session, auteur);
-    return json({ recherche: avecBiens(pret(await lireUne(base, r.id)), await donneesSite()) }, 201);
+    // Une recherche saisie dans la gestion : Alix l'annonce à son courtier (socle, /site/<client>/recherche). Celles
+    // d'Alix (WhatsApp, panneau) ne se signalent pas : elle les connaît déjà.
+    if (session.via !== "alix") attendre(signalerRecherche(env, r.id));
+    return json({ recherche: await avecBiens(pret(await lireUne(base, r.id)), await donneesSite()) }, 201);
   }
 
   // Match : les paires des recherches en cours, sur tous les biens qui leur répondent (pas seulement les vingt premiers).
   if (route === "/clients/correspondances" && methode === "GET") {
     const [donnees, recherches] = await Promise.all([donneesSite(), lesMiennes()]);
-    const paires = recherches.filter((r) => CHERCHE_ENCORE.has(r.suivi?.statut || "active"))
+    const paires = recherches.filter((r) => CHERCHE_ENCORE.has(r.suivi?.statut || "active") && repond(r))
       .flatMap((r) => biensPour(donnees, r.criteres).slice(0, MAX_PAR_RECHERCHE).map((a) => [r.id, a.slug])).slice(0, MAX_MATCH);
     const etats = await etatCorrespondances(await db(), paires);
     return json({ correspondances: etats.sort((a, b) => b.apparue.localeCompare(a.apparue)) });
@@ -478,6 +556,37 @@ async function routes(request, env, route, config, session, github) {
     return json({ changees });
   }
 
+  // Un envoi saisi à la main dans la vue Envois (module envois) : à un client connu, ou à un nouveau nom, qui devient
+  // une recherche sans critère, sans annonce à Alix (elle n'est pas une recherche de biens).
+  if (route === "/clients/envois" && methode === "POST") {
+    if (session.via === "alix") return json({ erreur: "Réservé à la gestion." }, 403);
+    const corps = await corpsJson();
+    const donnees = await donneesSite();
+    const { slug, reference, erreur } = bienEnvoye(corps, donnees);
+    if (erreur) return json({ erreur }, 400);
+    const rappel = rappelDe(corps);
+    if (rappel === false) return json({ erreur: "Le rappel doit tomber après aujourd’hui." }, 400);
+    const envoye = date(corps.date) || aujourdhui();
+    if (envoye > aujourdhui()) return json({ erreur: "L’envoi ne peut pas être dans le futur." }, 400);
+    const base = await db();
+    let r;
+    if (typeof corps.recherche === "string" && corps.recherche) {
+      r = await lireUne(base, corps.recherche);
+      if (!r || !visible(session, r)) return json({ erreur: "Client introuvable." }, 404);
+      if (await compterEnvois(base, r.id) >= MAX_ENVOIS) return json({ erreur: TROP_D_ENVOIS }, 400);
+    } else {
+      const c = corps.client && typeof corps.client === "object" ? corps.client : {};
+      const { r: neuve, erreurs } = recherche(null, { client: { prenom: c.prenom, nom: c.nom } }, session);
+      if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
+      if (await compter(base, session.courtier) >= MAX_RECHERCHES) return json({ erreur: `${MAX_RECHERCHES} recherches au plus : supprimez-en.` }, 400);
+      await creer(base, { ...neuve, origine: "envois" });
+      r = await lireUne(base, neuve.id);
+    }
+    const n = await noterEnvoi(base, r.id, { reference, slug, envoye, retour: "", origine: "gestion", rappel });
+    await relancer(base, r.id, donnees);
+    return json({ recherche: await avecBiens(pret(await lireUne(base, r.id)), donnees), envoi: n }, 201);
+  }
+
   const parId = /^\/clients\/recherches\/(r[0-9a-f]{10})(\/biens|\/envois(?:\/(\d{1,9}))?)?$/.exec(route);
   if (parId) {
     const [, id, suite, envoi] = parId;
@@ -486,27 +595,56 @@ async function routes(request, env, route, config, session, github) {
     if (!lue || !visible(session, lue)) return json({ erreur: "Recherche introuvable." }, 404);
     const avant = pret(lue);
     if (suite === "/biens" && methode === "GET") {
-      const trouves = biensPour(await donneesSite(), avant.criteres);
+      const e = await ecartees(base, [id]);
+      const trouves = repond(avant) ? biensPour(await donneesSite(), avant.criteres).filter((a) => !e.has(id + " " + a.slug)) : [];
       return json({ recherche: avant, total: trouves.length, biens: trouves.slice(0, MAX_BIENS).map(bienTrouve) });
     }
     // Un bien envoyé au client (Alix le note quand Greg l'envoie), puis le retour du client sur ce bien.
     if (suite === "/envois" && methode === "POST") {
       const corps = await corpsJson();
-      const reference = texte(corps.reference, 40), slug = /^[a-z0-9-]{1,120}$/.test(corps.slug || "") ? corps.slug : "";
-      if (!reference && !slug) return json({ erreur: "Il faut la référence du bien envoyé." }, 400);
+      const donnees = await donneesSite();
+      const { slug, reference, erreur } = bienEnvoye(corps, donnees);
+      if (erreur) return json({ erreur }, 400);
       const envoye = date(corps.date) || aujourdhui();
-      await noterEnvoi(base, id, { reference, slug, envoye, retour: String(corps.retour ?? "").trim().slice(0, 1000) });
-      return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) }, 201);
+      if (envoye > aujourdhui()) return json({ erreur: "L’envoi ne peut pas être dans le futur." }, 400);
+      const rappel = avecEnvois ? rappelDe(corps) : null;
+      if (rappel === false) return json({ erreur: "Le rappel doit tomber après aujourd’hui." }, 400);
+      if (await compterEnvois(base, id) >= MAX_ENVOIS) return json({ erreur: TROP_D_ENVOIS }, 400);
+      // Alix : toujours « alix » ; la gestion : « match » (Valider), ou l'origine d'un envoi remis après « Annuler ».
+      const origine = session.via === "alix" ? "alix" : ["match", "alix"].includes(corps.origine) ? corps.origine : "gestion";
+      const retour = String(corps.retour ?? "").trim().slice(0, 1000);
+      const repondu = date(corps.repondu) || (corps.repondu === true || retour ? aujourdhui() : null);
+      const n = await noterEnvoi(base, id, { reference, slug, envoye, retour, origine, rappel, repondu });
+      await relancer(base, id, donnees);
+      return json({ recherche: await avecBiens(pret(await lireUne(base, id)), donnees), envoi: n }, 201);
     }
     if (suite?.startsWith("/envois/") && methode === "DELETE") {
       if (session.via === "alix") return json({ erreur: "Réservé à la gestion." }, 403);
-      if (!(await retirerEnvoi(base, id, Number(envoi)))) return json({ erreur: "Envoi introuvable." }, 404);
-      return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) });
+      const ancien = await lireEnvoi(base, id, Number(envoi));
+      if (!ancien || !(await retirerEnvoi(base, id, Number(envoi)))) return json({ erreur: "Envoi introuvable." }, 404);
+      const donnees = await donneesSite();
+      await annulerRelances(env, config, lue.courtier, [ancien], attendre);
+      // Un envoi plus ancien du même bien peut reprendre la relance.
+      await relancer(base, id, donnees);
+      return json({ recherche: await avecBiens(pret(await lireUne(base, id)), donnees) });
     }
     if (suite?.startsWith("/envois/") && methode === "PUT") {
       const corps = await corpsJson();
-      if (!(await noterRetour(base, id, Number(envoi), String(corps.retour ?? "").trim().slice(0, 1000)))) return json({ erreur: "Envoi introuvable." }, 404);
-      return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) });
+      const changeRappel = avecEnvois && "rappel" in corps;
+      if (!("retour" in corps) && !("repondu" in corps) && !changeRappel) return json({ erreur: "Requête illisible." }, 400);
+      const rappel = changeRappel ? rappelDe(corps) : null;
+      if (rappel === false) return json({ erreur: "Le rappel doit tomber après aujourd’hui." }, 400);
+      const e = await lireEnvoi(base, id, Number(envoi));
+      if (!e) return json({ erreur: "Envoi introuvable." }, 404);
+      if ("retour" in corps || "repondu" in corps) {
+        const retour = "retour" in corps ? String(corps.retour ?? "").trim().slice(0, 1000) : e.retour;
+        const repondu = !("repondu" in corps) ? undefined : corps.repondu === true ? aujourdhui() : date(corps.repondu) || null;
+        await noterRetour(base, id, Number(envoi), retour, repondu);
+      }
+      if (changeRappel) await reglerRappelEnvoi(base, id, Number(envoi), rappel);
+      const donnees = await donneesSite();
+      await relancer(base, id, donnees);
+      return json({ recherche: await avecBiens(pret(await lireUne(base, id)), donnees) });
     }
     if (!suite && methode === "PUT") {
       // Depuis la recherche lue, sans les champs que la correspondance en déduit : sinon une piscine, une vue ou un
@@ -515,10 +653,16 @@ async function routes(request, env, route, config, session, github) {
       if (erreurs.length) return json({ erreur: erreurs.join(" ") }, 400);
       await remplacer(base, r);
       if (avecNotes) await ecrireNotes(env, r, notes, session, auteur);
-      return json({ recherche: avecBiens(pret(await lireUne(base, id)), await donneesSite()) });
+      const donnees = await donneesSite();
+      // Conclu ou suspendu : ses relances partent ; de nouveau actif : elles reviennent, si leur heure est à venir.
+      if ((lue.suivi?.statut || "active") !== (r.suivi?.statut || "active")) await relancer(base, id, donnees);
+      return json({ recherche: await avecBiens(pret(await lireUne(base, id)), donnees) });
     }
     if (!suite && methode === "DELETE") {
+      // Les relances de ses envois s'arrêtent avec elle : Alix ne relance pas un client effacé.
+      const envois = await envoisDeLaRecherche(base, id);
       await supprimer(base, id);
+      await annulerRelances(env, config, avant.courtier, envois, attendre);
       // Les notes qui la nomment gardent le lien, détaché sous le nom du client (gestion/notes-d1.mjs). Sans le module
       // notes, rien : sa base ne se crée pas (décision 11b.6).
       if (avecNotes) await detacher(env, "client", id, `${avant.client?.prenom || ""} ${avant.client?.nom || ""}`.trim(), avant.courtier)
@@ -543,7 +687,10 @@ async function routes(request, env, route, config, session, github) {
     // Sans la base, les recherches restent dans R2 : on les réécrit telles quelles, jamais vidées (relecture du 22.11.2026).
     let avecBase = avecContacts;
     const [prive, toutes] = await Promise.all([lireClients(env), (avecContacts ? lesMiennes() : Promise.resolve([])).catch((e) => { if (e.statut === 503) { avecBase = false; return []; } throw e; })]);
-    const recherches = () => toutes.filter((r) => biensPour({ annonces: [annonce] }, r.criteres).length).map(resume);
+    // Celles qui veulent ce bien, sans celles pour qui Greg l'a écarté dans Match.
+    const voulu = toutes.filter((r) => repond(r) && biensPour({ annonces: [annonce] }, r.criteres).length);
+    const ecartes = avecBase && voulu.length ? await ecartees(await db(), voulu.map((r) => r.id)) : new Set();
+    const recherches = () => voulu.filter((r) => !ecartes.has(r.id + " " + slug)).map(resume);
 
     // Les pièces internes, pour la gestion seulement : Alix ne les voit pas.
     const avecPieces = (b) => (session.via === "alix" ? {} : { pieces: piecesVues(b) });

@@ -47,7 +47,8 @@ const ROUTES = {
   "fiche-pdf": ["/fiches", "/annonces/villa-x/fiche", "/annonces/villa-x/fiche/apercu", "/annonces/villa-x/fiche/traduire",
     "/annonces/villa-x/fiche/remettre", "/annonces/villa-x/pdf"],
   alix: ["/alix/journal", "/alix/reglages", "/resume", "/vitrine", "/vitrine/correspondances"],
-  "alix-panneau": ["/alix/conversation", "/alix/actions", "/alix/actions/a1/annuler", "/alix/a-traiter", "/alix/a-traiter/t1"],
+  "alix-panneau": ["/alix/conversation", "/alix/actions", "/alix/actions/a1/annuler", "/alix/a-traiter", "/alix/a-traiter/t1", "/alix/pieces",
+    "/alix/pieces/p0123456789abcdef01234567", "/alix/conversation/tour", "/alix/conversation/arreter"],
 };
 const routesDeLApi = () => Object.values(ROUTES).flat();
 const proprietaires = (r) => [...(SOCLE.routes.some((x) => x.test(r)) ? ["socle"] : []), ...Object.keys(MODULES).filter((m) => MODULES[m].routes.some((x) => x.test(r)))];
@@ -64,7 +65,8 @@ cas("GESTION_JETON : un secret du socle, jamais du worker public", SOCLE.secrets
 cas("GESTION_PANNEAU_CLE : au module alix-panneau seul, jamais au socle ni au worker public",
   MODULES["alix-panneau"].secrets.includes("GESTION_PANNEAU_CLE") && !PUBLIC.secrets.includes("GESTION_PANNEAU_CLE") && !SOCLE.secrets.includes("GESTION_PANNEAU_CLE")
   && Object.entries(MODULES).every(([m, d]) => m === "alix-panneau" || !d.secrets.includes("GESTION_PANNEAU_CLE")));
-cas("les dix modules du design", Object.keys(MODULES).sort().join() === ["alix", "alix-panneau", "apparence", "biens", "contacts", "dictee", "fiche-pdf", "match", "notes", "sites"].join());
+// Les envois (lot 5, 21.12.2026) : un onzième module, coupé chez Four Seasons tant que le lot n'est pas fini.
+cas("les onze modules du design", Object.keys(MODULES).sort().join() === ["alix", "alix-panneau", "apparence", "biens", "contacts", "dictee", "envois", "fiche-pdf", "match", "notes", "sites"].join());
 const routes = routesDeLApi();
 cas("chaque route a un propriétaire, un seul", routes.every((r) => proprietaires(r).length === 1));
 for (const r of routes.filter((x) => proprietaires(x).length !== 1)) console.log(`    ${r} : ${proprietaires(r).join(", ") || "aucun"}`);
@@ -102,7 +104,10 @@ cas("chaque module déclare ses secrets et ses liaisons (13.2)", [SOCLE, ...Obje
 
 // ── Les dépendances ─────────────────────────────────────────────
 
-cas("Four Seasons allume tout, l'Apparence comprise (V2.15.0)", allumes(lireClient("fourseasons")).size === Object.keys(MODULES).length && allumes(lireClient("fourseasons")).has("apparence"));
+cas("Four Seasons allume tout sauf les envois, l'Apparence comprise (V2.15.0)", allumes(lireClient("fourseasons")).size === Object.keys(MODULES).length - 1 && allumes(lireClient("fourseasons")).has("apparence") && !allumes(lireClient("fourseasons")).has("envois"));
+cas("envois demande contacts et notes", validerModules(["biens", "envois"]).some((e) => e.includes("contacts")) && validerModules(["biens", "contacts", "envois"]).some((e) => e.includes("notes")));
+cas("envois éteint : index.html sans app/envois.js ni app/envois.css", !indexGenere(lireClient("fourseasons")).includes("app/envois.js") && !indexGenere(lireClient("fourseasons")).includes("app/envois.css"));
+cas("envois allumé : ses deux lignes restent", ["app/envois.js", "app/envois.css"].every((l) => indexGenere({ modules: [...lireClient("fourseasons").modules, "envois"] }).includes(l)));
 cas("Four Seasons : sa liste est valide", validerModules(lireClient("fourseasons").modules).length === 0);
 cas("match sans biens est refusé", validerModules(["match"]).some((e) => e.includes("biens")));
 cas("un module inconnu est refusé", validerModules(["biens", "inconnu"]).length === 1);
@@ -121,10 +126,12 @@ const sansNotes = { modules: ["biens", "contacts"] };
 cas("ses scripts ne sont pas envoyés", !indexGenere(sansNotes).includes("app/notes.js") && indexGenere(sansNotes).includes("app/vues.js"));
 cas("…ni ceux de match, d'Alix, des sites, de la fiche PDF, de la dictée",
   ["app/match.js", "app/parametres.js", "app/acces.js", "app/fiches.js", "app/dictee.js", "app/notes-fiches.js"].every((s) => !indexGenere(sansNotes).includes(s)));
+// Four Seasons n'a pas les envois (lot 5) : leurs deux lignes partent de index.html.
+const sansEnvois = (t) => t.replace('<link rel="stylesheet" href="app/envois.css">\n', "").replace('<script src="app/envois.js"></script>\n', "");
 const sansPanneau = { modules: lireClient("fourseasons").modules.filter((m) => m !== "alix-panneau") };
 cas("alix-panneau éteint : index.html sans app/alix.js, le reste tel quel",
   !indexGenere(sansPanneau).includes("app/alix.js")
-  && indexGenere(sansPanneau) === fs.readFileSync(INDEX, "utf8").replace('<script src="app/alix.js"></script>\n', ""));
+  && indexGenere(sansPanneau) === sansEnvois(fs.readFileSync(INDEX, "utf8")).replace('<script src="app/alix.js"></script>\n', ""));
 cas("…et ceux du socle restent dans l'ordre", indexGenere(sansNotes).split("\n").filter((l) => l.startsWith("<script src=")).join("\n")
   === fs.readFileSync(INDEX, "utf8").split("\n").filter((l) => l.startsWith("<script src=") && SOCLE.scripts.some((s) => l.includes(`"${s}"`))).join("\n"));
 // L'Apparence allumée chez Four Seasons (V2.15.0, Julien, 19.12.2026) : index.html garde ses trois lignes.
@@ -132,7 +139,7 @@ cas("Four Seasons : index.html garde les trois lignes de l'Apparence",
   lireClient("fourseasons").modules.includes("apparence")
   && LIGNES_APPARENCE.every((l) => indexGenere(lireClient("fourseasons")).includes(l)));
 cas("apparence coupée : index.html sans ses trois lignes, le reste inchangé",
-  indexGenere({ modules: lireClient("fourseasons").modules.filter((m) => m !== "apparence") }) === LIGNES_APPARENCE.reduce((t, l) => t.replace(l, ""), fs.readFileSync(INDEX, "utf8")));
+  indexGenere({ modules: lireClient("fourseasons").modules.filter((m) => m !== "apparence") }) === LIGNES_APPARENCE.reduce((t, l) => t.replace(l, ""), sansEnvois(fs.readFileSync(INDEX, "utf8"))));
 cas("apparence allumée : sa feuille et ses deux scripts restent", LIGNES_APPARENCE.every((l) => indexGenere({ modules: [...lireClient("fourseasons").modules, "apparence"] }).includes(l)));
 
 // ── Le serveur ──────────────────────────────────────────────────

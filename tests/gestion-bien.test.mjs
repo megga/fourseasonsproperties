@@ -132,5 +132,75 @@ const DUBAI = gh.donnees().annonces.find((x) => x.localite_slug === "dubai").slu
 r = await modifier(DUBAI, { surface: 70 });
 cas("à Dubaï, la surface garde ses pieds carrés", r.status === 200 && ligne(annonce(DUBAI), "Surface habitable")?.[0] === "70 m² (753 pi²)" && ligne(annonce(DUBAI), "Surface habitable")?.[1] === "70 m² (753 sq ft)");
 
+console.log("Le bâtiment (Greg, 21.12.2026)");
+{
+  const { ficheDe } = await import(pathToFileURL(path.join(SITE, "gestion", "fiche.mjs")));
+  const { corps } = await import(pathToFileURL(path.join(SITE, "rendu", "fiche.mjs")));
+  const TOUT = { annee: 1985, renovation: 2023, chauffage: "Au sol", energie: "pompe à chaleur", utile: 320, terrasse: 45, ascenseur: "oui", appartement: 80, dependance: "non" };
+  r = await modifier(COLOGNY, TOUT);
+  a = annonce(COLOGNY);
+  cas("les neuf champs s'enregistrent", r.status === 200 && ligne(a, "Année de construction")?.[0] === "1985" && ligne(a, "Année de rénovation")?.[0] === "2023"
+    && ligne(a, "Chauffage")?.[0] === "Au sol" && ligne(a, "Énergie")?.[0] === "pompe à chaleur" && ligne(a, "Surface utile")?.[0] === "320 m²"
+    && ligne(a, "Surface de la terrasse")?.[0] === "45 m²" && ligne(a, "Ascenseur")?.[0] === "Oui" && ligne(a, "Appartement indépendant")?.[0] === "80 m²" && ligne(a, "Dépendance")?.[0] === "Non");
+  cas("leur anglais, à la même place", ligne(a, "Chauffage")?.[1] === "Underfloor" && ligne(a, "Énergie")?.[1] === "Heat pump" && ligne(a, "Ascenseur")?.[1] === "Yes"
+    && ligne(a, "Dépendance")?.[1] === "No" && ligne(a, "Surface utile")?.[1] === "320 m²" && aligne(a));
+  const libelles = a.details.map((d) => d[0]);
+  cas("chaque ligne n'est là qu'une fois", libelles.length === new Set(libelles).size);
+  // Une annonce qui ne les a pas : chaque ligne se range à sa place (bien.mjs, ORDRE).
+  await modifier(MARBELLA, { chauffage: "Gaz", annee: 2000, utile: 100, terrasse: 30 });
+  const lm = annonce(MARBELLA).details.map((d) => d[0]);
+  cas("une ligne nouvelle se range à sa place", lm.indexOf("Surface habitable") < lm.indexOf("Surface utile") && lm.indexOf("Surface utile") < lm.indexOf("Surface de la terrasse")
+    && lm.indexOf("Année de construction") === lm.indexOf("Chauffage") - 1 && aligne(annonce(MARBELLA)));
+  r = await modifier(COLOGNY, { annee: null, chauffage: "", appartement: "oui" });
+  a = annonce(COLOGNY);
+  cas("vide, la ligne part ; « oui » sans surface", r.status === 200 && !ligne(a, "Année de construction") && !ligne(a, "Chauffage") && ligne(a, "Appartement indépendant")?.join() === "Oui,Yes" && aligne(a));
+  cas("une année de 3 chiffres est refusée", (await modifier(COLOGNY, { renovation: 202 })).status === 400);
+  cas("une surface qui n'est pas un nombre est refusée", (await modifier(COLOGNY, { terrasse: "45 m²" })).status === 400);
+  // Zéro n'est pas une surface : le message nomme le champ du formulaire et dit la règle.
+  r = await modifier(COLOGNY, { terrasse: 0 });
+  cas("une terrasse de 0 m² est refusée, sous le nom du champ", r.status === 400 && r.corps?.erreur === "« Terrasse (m²) » : un nombre entier positif, ou vide.");
+  if (r.corps?.erreur !== "« Terrasse (m²) » : un nombre entier positif, ou vide.") console.log("       " + JSON.stringify(r.corps));
+  r = await modifier(COLOGNY, { utile: 0, dependance: 0 });
+  cas("0 m² utiles ou de dépendance : refusés aussi", r.status === 400 && /« Surface utile \(m²\) » : un nombre entier positif, ou vide\./.test(r.corps?.erreur) && /« Dépendance » : oui ou non, ou une surface en nombre entier positif\./.test(r.corps?.erreur));
+  cas("un oui ou non illisible est refusé", (await modifier(COLOGNY, { ascenseur: "peut-être" })).status === 400);
+  // Une annonce reprise qui porte « Type de chauffage » : la ligne « Chauffage » la remplace.
+  annonce(COLOGNY).details.push(["Type de chauffage", "Radiateur"]); annonce(COLOGNY).en.details.push(null);
+  r = await modifier(COLOGNY, { chauffage: "Radiateurs" });
+  a = annonce(COLOGNY);
+  cas("« Type de chauffage » laisse la place à « Chauffage »", r.status === 200 && !ligne(a, "Type de chauffage") && ligne(a, "Chauffage")?.join() === "Radiateurs,Radiators" && aligne(a));
+  r = await modifier(DUBAI, { terrasse: 20, dependance: 15 });
+  cas("à Dubaï, la terrasse et la dépendance gardent leurs pieds carrés", r.status === 200 && ligne(annonce(DUBAI), "Surface de la terrasse")?.[1] === "20 m² (215 sq ft)" && ligne(annonce(DUBAI), "Dépendance")?.[0] === "15 m² (161 pi²)");
+
+  // Les propositions du formulaire (app/fenetres.js) ont toutes leur anglais, à l'écriture et sur le site.
+  const fs = await import("node:fs");
+  const { CHAUFFAGES_EN, ENERGIES_EN } = await import(pathToFileURL(path.join(SITE, "gestion", "bien.mjs")));
+  const front = fs.readFileSync(path.join(SITE, "gestion", "app", "fenetres.js"), "utf8");
+  const liste = (nom) => JSON.parse(new RegExp(`const ${nom} = (\\[[^\\]]*\\])`).exec(front)[1]);
+  const rendu = fs.readFileSync(path.join(SITE, "rendu", "fiche.mjs"), "utf8");
+  cas("chaque chauffage proposé a son anglais", liste("CHAUFFAGES").every((x) => CHAUFFAGES_EN[x] && (rendu.includes(`"${x}": "${CHAUFFAGES_EN[x]}"`) || rendu.includes(`${x}: "${CHAUFFAGES_EN[x]}"`))));
+  cas("chaque énergie proposée a son anglais", liste("ENERGIES").every((x) => ENERGIES_EN[x] && (rendu.includes(`"${x}": "${ENERGIES_EN[x]}"`) || rendu.includes(`${x}: "${ENERGIES_EN[x]}"`))));
+  // Le site : la fiche, en français et en anglais.
+  await modifier(COLOGNY, { annee: 1985, energie: "Gaz", ascenseur: "oui", dependance: "non" });
+  a = annonce(COLOGNY);
+  const site = (langue) => corps(a, langue, { logo: "/l.svg", autreLangue: "", domaine: "x", accroche: true, lieu: null, quartiers: {}, mapbox: null });
+  const fr = site("fr"), en = site("en");
+  cas("le site FR montre les champs", fr.includes("<b>2023</b><small>Rénovation</small>") && fr.includes("<b>Radiateurs</b><small>Chauffage</small>") && fr.includes("<b>Gaz</b><small>Énergie</small>")
+    && fr.includes("<b>320</b><small>m² utiles</small>") && fr.includes("<b>45</b><small>m² terrasse</small>") && fr.includes("<b>Oui</b><small>Ascenseur</small>") && fr.includes("<small>Appartement indépendant</small>"));
+  cas("le site EN les traduit", en.includes("<b>Radiators</b><small>Heating</small>") && en.includes("<b>Gas</b><small>Energy</small>") && en.includes("<b>Yes</b><small>Lift</small>")
+    && en.includes("<small>m² usable</small>") && en.includes("<small>Self-contained apartment</small>") && en.includes("<b>1985</b><small>Built</small>"));
+  cas("un « non » ne s'affiche pas sur le site", !fr.includes("Dépendance</small>") && !en.includes("Outbuilding"));
+  // Une annonce reprise, sans anglais : un chauffage connu se traduit, un inconnu reste sur la page française seule.
+  const reprise = { ...a, details: [["Chambres", "4"], ["Type de chauffage", "Pompe à chaleur"], ["Énergie", "Bois de pays"]], en: { ...a.en, details: [null, null, null] } };
+  const repFr = corps(reprise, "fr", { logo: "/l.svg", autreLangue: "", domaine: "x", accroche: true, lieu: null, quartiers: {}, mapbox: null });
+  const repEn = corps(reprise, "en", { logo: "/l.svg", autreLangue: "", domaine: "x", accroche: true, lieu: null, quartiers: {}, mapbox: null });
+  cas("une annonce reprise : « Type de chauffage » se lit, traduit en anglais", repFr.includes("<b>Pompe à chaleur</b><small>Chauffage</small>") && repEn.includes("<b>Heat pump</b><small>Heating</small>"));
+  cas("un texte sans anglais connu ne s'affiche pas en français sur la page anglaise", repFr.includes("<b>Bois de pays</b>") && !repEn.includes("Bois de pays"));
+  // La fiche PDF reprend les détails, libellés traduits même sans le châssis.
+  const pdfFr = ficheDe(a, { langue: "fr" }), pdfEn = ficheDe(a, { langue: "en" });
+  const vu = (f, l, v) => f.details.some(([x, y]) => x === l && y === v);
+  cas("la fiche PDF FR les reprend", vu(pdfFr, "Année de rénovation", "2023") && vu(pdfFr, "Énergie", "Gaz") && vu(pdfFr, "Dépendance", "Non") && vu(pdfFr, "Surface de la terrasse", "45 m²"));
+  cas("la fiche PDF EN les traduit", vu(pdfEn, "Year renovated", "2023") && vu(pdfEn, "Energy source", "Gas") && vu(pdfEn, "Outbuilding", "No") && vu(pdfEn, "Self-contained apartment", "Yes"));
+}
+
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);
 if (echecs.length) process.exit(1);

@@ -61,7 +61,7 @@
     const [genre, cible] = [P.genre, P.cible];
     return API.notesDe(genre, cible).then((r) => {
       if (P.cle !== cle || P.demande !== demande) return;
-      P.notes = (r.notes || []).filter((n) => !n.supprimee_le);
+      P.notes = (r.notes || []).filter((n) => !n.supprimee_le && n.auteur !== "envois");
       // Une écriture partie de l'espace Notes juste avant cette lecture y est déjà : elle ne recule pas.
       fusionnerEspace(new Set(P.notes.map((n) => n.id)));
       P.charge = true; P.erreur = "";
@@ -70,7 +70,7 @@
   }
   // Une note arrivée (relecture, ou une écriture d'ici) : gardée si elle est liée à la fiche, retirée sinon.
   function recevoir(n) {
-    if (!n || !n.id) return false;
+    if (!n || !n.id || n.auteur === "envois") return false;
     const i = P.notes.findIndex((x) => x.id === n.id);
     if (i >= 0 && (P.notes[i].rev || 0) >= (n.rev || 0)) return false;
     if (i >= 0) P.notes.splice(i, 1);

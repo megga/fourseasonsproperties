@@ -8,11 +8,12 @@ const API = (() => {
   // garder : la requête survit à la fermeture de l'onglet (keepalive), pour l'envoi d'une note.
   // lecture : une lecture qui porte un sha (la fiche, GET …/fiche) ne remplace pas celui des annonces : les biens de
   // l'écran n'ont pas été relus avec elle.
-  async function appeler(methode, chemin, corps, type, garder, lecture) {
+  // entetes : en plus du type (le nom d'un fichier déposé pour Alix, X-Nom-Fichier).
+  async function appeler(methode, chemin, corps, type, garder, lecture, entetes) {
     const brut = corps == null || corps instanceof FormData || type;
     const r = await fetch("/api/gestion" + chemin, {
       method: methode,
-      headers: type ? { "Content-Type": type } : brut ? {} : { "Content-Type": "application/json" },
+      headers: { ...(type ? { "Content-Type": type } : brut ? {} : { "Content-Type": "application/json" }), ...(entetes || {}) },
       credentials: "same-origin",
       body: brut ? corps : JSON.stringify(corps),
       keepalive: garder === true,
@@ -146,8 +147,12 @@ const API = (() => {
     // Match (gestion/clients.mjs) : les paires recherche et bien, leur état ; Valider note un envoi, Annuler le retire.
     correspondances: () => appeler("GET", "/clients/correspondances"),
     marquerCorrespondances: (paires, geste) => appeler("PUT", "/clients/correspondances", { paires, ...geste }),
-    noterEnvoi: (id, slug, reference) => appeler("POST", "/clients/recherches/" + encodeURIComponent(id) + "/envois", { slug, reference: reference || "" }),
+    noterEnvoi: (id, slug, reference) => appeler("POST", "/clients/recherches/" + encodeURIComponent(id) + "/envois", { slug, reference: reference || "", origine: "match" }),
+    // Les envois (module envois, app/envois.js) : un envoi saisi à la main, le retour du client, le jour de relance.
+    saisirEnvoi: (corps) => appeler("POST", "/clients/envois", corps),
+    changerEnvoi: (id, envoi, champs) => appeler("PUT", "/clients/recherches/" + encodeURIComponent(id) + "/envois/" + envoi, champs),
     retirerEnvoi: (id, envoi) => appeler("DELETE", "/clients/recherches/" + encodeURIComponent(id) + "/envois/" + envoi),
+    remettreEnvoi: (id, envoi) => appeler("POST", "/clients/recherches/" + encodeURIComponent(id) + "/envois", envoi),
     // Les partenaires de Greg, à part des clients (gestion/partenaires.mjs).
     partenaires: () => appeler("GET", "/partenaires"),
     enregistrerPartenaire: async (id, corps) => (await appeler(id ? "PUT" : "POST", "/partenaires" + (id ? "/" + encodeURIComponent(id) : ""), corps)).partenaire,
@@ -162,18 +167,31 @@ const API = (() => {
     // Le panneau d'Alix (module alix-panneau, app/alix.js) : le fil, page par page en remontant, et un message à Alix.
     // Un message ne repart jamais tout seul : le tour a pu passer, un second ferait un message en double.
     conversationAlix: (avant) => appeler("GET", "/alix/conversation" + (avant != null ? "?avant=" + encodeURIComponent(avant) : ""), null, null, false, true),
-    ecrireAlix: (texte) => appeler("POST", "/alix/conversation", { texte }, null, false, true),
+    // Lot 5 : la relecture du fil toutes les 30 s, qui ne prolonge pas la session (gestion/alix-panneau.mjs).
+    relireAlix: () => appeler("GET", "/alix/conversation?relire=1", null, null, false, true),
+    // Lot 4 : les pièces déposées partent avec le message ; un tour long rend 202 {en_cours, tour}, relu par tourAlix.
+    // Lot 5 : `bien`, le slug choisi sous « Lequel ? ».
+    ecrireAlix: (texte, pieces, bien) => appeler("POST", "/alix/conversation", { texte, ...(pieces && pieces.length ? { pieces } : {}), ...(bien ? { bien } : {}) }, null, false, true),
+    tourAlix: (tour) => appeler("GET", "/alix/conversation/tour?tour=" + encodeURIComponent(tour), null, null, false, true),
+    arreterAlix: (tour) => appeler("POST", "/alix/conversation/arreter", { tour }, null, false, true),
+    // Un PDF ou une photo pour Alix (gestion/alix-pieces.mjs) : les octets du fichier, le type reconnu par le serveur ; le
+    // nom d'origine dans l'en-tête X-Nom-Fichier, encodé (un en-tête ne porte que de l'ASCII), jamais dans l'adresse.
+    deposerAlix: (fichier) => appeler("POST", "/alix/pieces", fichier, fichier.type || "application/octet-stream", false, true, { "X-Nom-Fichier": encodeURIComponent(fichier.name || "") }),
+    pieceAlix: (id, telecharger) => "/api/gestion/alix/pieces/" + encodeURIComponent(id) + (telecharger ? "?telecharger=1" : ""),
     // Les gestes d'Alix sur un bien (lot 2) : le Suivi de sa fiche, et « Annuler » sous sa réponse (409 : refusé, l'erreur dit pourquoi).
     suiviAlix: (slug) => appeler("GET", "/alix/actions?bien=" + encodeURIComponent(slug), null, null, false, true),
     annulerAlix: (id) => appeler("POST", "/alix/actions/" + encodeURIComponent(id) + "/annuler", {}, null, false, true),
     // « À traiter » au-dessus du fil (lot 3, gestion/alix-traiter.mjs) : les lignes, et le geste qui en ferme une.
     aTraiterAlix: () => appeler("GET", "/alix/a-traiter", null, null, false, true),
     traiterAlix: (id, corps) => appeler("POST", "/alix/a-traiter/" + encodeURIComponent(id), corps, null, false, true),
+    // Les traces d'Alix sur un client, posées dans sa fiche de Contacts (lot 5, gestion/alix-traces.mjs).
+    tracesAlix: (cible) => appeler("GET", "/alix/traces?cible=" + encodeURIComponent(cible), null, null, false, true),
     // Les accès nominatifs aux sites (gestion/personnes.mjs).
     personnes: () => appeler("GET", "/personnes"),
     creerPersonne: (corps) => appeler("POST", "/personnes", corps),
     modifierPersonne: (id, corps) => appeler("PUT", "/personnes/" + encodeURIComponent(id), corps),
     motDePassePersonne: (id) => appeler("GET", "/personnes/" + encodeURIComponent(id) + "/mot-de-passe"),
+    fermerSessionsPersonne: (id) => appeler("POST", "/personnes/" + encodeURIComponent(id) + "/fermer-sessions", {}),
     effacerPersonne: (id) => appeler("DELETE", "/personnes/" + encodeURIComponent(id)),
     communSite: (site, actif) => appeler("PUT", "/personnes/commun/" + encodeURIComponent(site), { actif }),
     // Les biens qu'un accès ouvre (Greg, 09.12.2026) : la liste entière, un seul bien, et les vignettes floues des cartes.

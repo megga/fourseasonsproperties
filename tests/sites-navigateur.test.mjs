@@ -124,6 +124,8 @@ const PAGES = {
 const serveur = http.createServer((req, res) => {
   const chemin = decodeURIComponent(new URL(req.url, "http://x").pathname);
   if (PAGES[chemin]) { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return res.end(PAGES[chemin]); }
+  // La fiche d'un bien ouverte depuis une grille réelle (le retour sur la carte vue) : une page vide suffit.
+  if (/^\/reel\/[a-z]+\/[a-z]+\/property\//.test(chemin)) { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return res.end("<!doctype html><title>Bien</title>"); }
   if (chemin === "/__session") { res.writeHead(200, { "content-type": "application/json" }); return res.end('{"connecte":true}'); }
   const f = path.join(SITE, chemin);
   const existe = f.startsWith(SITE) && fs.existsSync(f) && fs.statSync(f).isFile();
@@ -677,6 +679,29 @@ try {
       carte: getComputedStyle(document.querySelector(".mb-carte")).display, barre: getComputedStyle(document.querySelector(".mb-barre")).paddingTop,
       prix: getComputedStyle(document.querySelector(".mb-prix")).fontSize }));
     cas(`412 x 330 tactile : pas de grille couchée (${o.colonnes} colonne, carte en ${o.carte}, barre ${o.barre}, prix ${o.prix})`, o.colonnes === 1 && o.carte === "flex" && o.barre !== "14px" && o.prix !== "12.5px", o);
+    await contexte.close();
+  }
+
+  // Sur iPad (Greg, 21.12.2026) : un bien ouvert depuis l'accueil, puis le logo, et l'accueil revient sur sa carte, sans
+  // défilement animé ; ouvert dans un nouvel onglet, il reste en haut. Pour les trois sites, qui partagent la grille.
+  for (const d of ["geneve", "marbella", "dubai"]) {
+    const contexte = await navigateur.newContext({ viewport: { width: 820, height: 1180 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const page = await contexte.newPage();
+    const accueil = `/reel/${d}/fr/`;
+    await ouvrirPage(page, accueil);
+    const cible = page.locator(".mb-carte:not([hidden])").nth(5);
+    await cible.scrollIntoViewIfNeeded();
+    const href = await cible.getAttribute("href");
+    await cible.tap();
+    await page.waitForURL((u) => !u.pathname.endsWith(accueil));
+    await ouvrirPage(page, accueil);
+    const r = await page.evaluate((h) => { const c = document.querySelector(`.mb-carte[href="${h}"]`).getBoundingClientRect(); return { haut: Math.round(c.top), bas: Math.round(c.bottom), defile: Math.round(scrollY), h: innerHeight }; }, href);
+    cas(`${d}, iPad : revenu par le logo, l'accueil est sur la carte du bien vu`, r.defile > 0 && r.haut >= 0 && r.bas <= r.h, r);
+    await ouvrirPage(page, accueil);
+    cas(`${d}, iPad : l'accueil rouvert ensuite repart en haut`, await page.evaluate(() => scrollY === 0));
+    const autre = await contexte.newPage();
+    await ouvrirPage(autre, accueil);
+    cas(`${d}, iPad : dans un nouvel onglet, l'accueil est en haut`, await autre.evaluate(() => scrollY === 0));
     await contexte.close();
   }
 } catch (e) {

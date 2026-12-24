@@ -122,6 +122,17 @@ export function estUneRelecture(request, route) {
   return request.method === "GET" && route === "/notes" && new URL(request.url).searchParams.has("depuis");
 }
 
+/** Une note écrite au nom du compte par la gestion pour Alix (« Dans les notes ? » de « À traiter », lot 5 du panneau,
+ *  gestion/alix-traiter.mjs) : auteur « alix », origine « gestion », sans lien ni rappel. `cle` la rend unique pour ce
+ *  compte : la même clé rejouée n'écrit rien de plus. Rend {id, neuve} ; lève sur un texte vide ou trop long. */
+export async function ecrireNoteDAlix(env, courtier, texte, cle) {
+  const db = await baseNotes(env);
+  return creer(db, {
+    id: nouvelId(), courtier, texte: texteDe(texte), liens: [], place: null, epinglee: false, origine: "gestion", auteur: "alix",
+    rappel: null, cle: `${courtier}:${cle}`, maintenant: new Date().toISOString(),
+  });
+}
+
 export async function notesRoute(request, env, route, config, session, github, attendre = () => {}) {
   try {
     return await routes(request, env, route, config, session, github, attendre);
@@ -387,6 +398,12 @@ async function routes(request, env, route, config, session, github, attendre) {
   if (suite === "/ajouts" && methode === "POST" && !alix) return json({ erreur: "Réservé à Alix." }, 403);
   const avant = await lireLigne(db, id);
   if (!avant || avant.courtier !== courtier) return introuvable();
+  // La relance d'un bien envoyé (auteur « envois », gestion/envois.mjs) suit l'envoi : son jour vit dans envois.rappel.
+  // Ni la gestion ni Alix ne la changent par ici (texte, ajout, rappel, corbeille, groupe) ; Alix garde la réservation
+  // et l'état du rappel, ses gestes à l'envoi.
+  const suitUnEnvoi = avant.auteur === "envois";
+  const relanceFermee = () => json({ erreur: "Cette relance se règle dans les Envois." }, 403);
+  if (suitUnEnvoi && methode !== "GET" && suite !== "/rappel") return relanceFermee();
   const rendre = async (statut = 200) => json({ note: await uneNote(id) }, statut);
   const conflit = async () => json({ erreur: "La note a changé entre-temps.", note: await uneNote(id) }, 409);
 
@@ -529,6 +546,7 @@ async function routes(request, env, route, config, session, github, attendre) {
       }
       return rendre();
     }
+    if (suitUnEnvoi) return relanceFermee();
     const quand = methode === "PUT" ? minuteDe(corps.quand) : null;
     const avecSi = methode === "PUT" && "si" in corps;
     const si = avecSi && corps.si !== null ? minuteDe(corps.si) : null;

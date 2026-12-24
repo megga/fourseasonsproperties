@@ -75,8 +75,10 @@ import { CHEMIN_CADENAS, DOSSIER_CARTES, cadenasSite, ficheDe, lireCaches, sansB
 import { RENOMMES } from "./gestion/renommes.mjs";
 // Les essais de mot de passe sur la fiche d'un bien, comptés (gestion/essais.mjs).
 import { noterEchec, tropDEssais } from "./gestion/essais.mjs";
+// Les visites de chaque site, par jour (Julien, 21.12.2026).
+import { noterVue } from "./gestion/compteurs.mjs";
 // Les accès nominatifs aux trois sites, un identifiant et un mot de passe par personne (Greg, 06.12.2026).
-import { COOKIE_PERSONNE, ECHECS_AVIS, accesNominatifs, connecterPersonne, jetonCarte, libererEssaiPersonne, lireFlous, lirePersonnes, motCommunActif, noterConnexion, noterEchecPersonne, ouvreParMotDePasse, personneDuJeton, personnesDuSite, sansDeconnexion, DUREE_SANS_FIN, prevenir, prevenirConnexion, regleDuBien, reserverEssaiPersonne, veillerEcheances } from "./gestion/personnes.mjs";
+import { COOKIE_PERSONNE, ECHECS_AVIS, accesNominatifs, connecterPersonne, jetonCarte, libererEssaiPersonne, lireFlous, lirePersonnes, motCommunActif, noterConnexion, noterEchecPersonne, ouvreParMotDePasse, sessionDuJeton, personnesDuSite, sansDeconnexion, DUREE_SANS_FIN, prevenir, prevenirConnexion, regleDuBien, reserverEssaiPersonne, veillerEcheances } from "./gestion/personnes.mjs";
 // Les photos de biens montrées hors des cartes (l'affiche de l'accueil de Marbella, le fond de la porte de Dubaï).
 import { FICHIERS_DES_SITES } from "./gestion/actions.mjs";
 // Les pages fabriquées depuis D1 (rendu/servir.mjs), derrière les mêmes portes, avec RENDU=d1. Des fonctions pures :
@@ -121,8 +123,8 @@ const COOKIE_ACCES = "mp_acces";
 // /__session tant que la page sert (js/myproperties-session.js), repoussent l'échéance ; /__sortie ferme tout
 // de suite. Elle était de 30 jours.
 const DUREE_ACCES = 5 * 60;
-// Sauf l'accès de Greg (gestion/personnes.mjs, sansDeconnexion ; Julien, 14.12.2026) : 30 jours, sans échéance
-// d'inactivité ; « Déconnexion » le ferme.
+// Sauf l'accès de Greg (gestion/personnes.mjs, sansDeconnexion ; Julien, 14.12.2026) : un an, repoussé à chaque page
+// (21.12.2026), sans échéance d'inactivité ; « Déconnexion » le ferme.
 const dureeAcces = (session) => session?.duree || DUREE_ACCES;
 const CHEMIN_SESSION = "/__session";
 const CHEMIN_SORTIE = "/__sortie";
@@ -210,9 +212,42 @@ export default {
     const mesures = {};
     chronos.set(request, mesures);
     const reponse = await site.fetch(request, env, ctx);
+    if (pageVue(request, reponse)) {
+      const ecrire = noterVue(env, SITE_VERROU);
+      if (ecrire) ctx?.waitUntil?.(ecrire);
+    }
     return minute(relevantDeLaGestion(new URL(request.url).pathname) ? reponse : sansMicro(reponse), mesures);
   },
 };
+
+// ─── Les visites (Julien, 21.12.2026) ─────────────────────────────
+//
+// Une page HTML servie avec succès (200, GET) compte une vue pour le site de ce worker, dans D1 (gestion/compteurs.mjs,
+// noterVue : une ligne par site et par jour), cumulée en mémoire et écrite au plus toutes les 30 secondes, après la
+// réponse (ctx.waitUntil). Ni cookie, ni identifiant de visiteur, ni adresse. Ne comptent pas : HEAD et les autres
+// méthodes, tout ce qui n'est pas une page HTML (photos, vidéos, feuilles, scripts, JSON de /__session), les
+// redirections, les 401 de la page du mot de passe et les 404 (même demandés en direct, /401.html, /404.html), la
+// gestion (son adresse et /gestion/, /api/gestion/), les chemins techniques (/__…), les préchargements (Purpose ou
+// Sec-Purpose : prefetch), les robots vérifiés par Cloudflare et ceux qui se nomment. Les navigateurs intégrés des
+// applications (Telegram, Pinterest, Discord) et les téléphones CUBOT comptent : seuls leurs robots d'aperçu
+// (TelegramBot, Pinterestbot, Discordbot) se nomment « bot ».
+const ROBOTS = /(?<!cu)bot\b|crawl|spider|slurp|scrap|preview|facebookexternalhit|meta-externalagent|whatsapp|skype|embedly|quora|vkshare|w3c_validator|lighthouse|pagespeed|headless|phantom|puppeteer|playwright|selenium|curl\/|wget|python|httpx|axios|node-fetch|undici|go-http|java\/|okhttp|libwww|feed|monitor|uptime|pingdom|check/i;
+// Les pages d'erreur, servies en direct (l'une ou l'autre langue, avec ou sans .html).
+const PAGES_ERREUR = /^(?:\/en)?\/(?:401|404)(?:\.html)?$/;
+
+/** Cette réponse compte-t-elle une vue ? */
+function pageVue(request, reponse) {
+  if (request.method !== "GET" || reponse.status !== 200) return false;
+  if (!(reponse.headers.get("Content-Type") || "").includes("text/html")) return false;
+  const url = new URL(request.url);
+  if (url.hostname === HOTE_GESTION || relevantDeLaGestion(url.pathname) || url.pathname.startsWith("/__") || PAGES_ERREUR.test(url.pathname)) return false;
+  const but = `${request.headers.get("Purpose") || ""} ${request.headers.get("Sec-Purpose") || ""}`;
+  if (/prefetch|prerender/i.test(but)) return false;
+  const cf = request.cf || {};
+  if (cf.botManagement?.verifiedBot || cf.verifiedBotCategory) return false;
+  const agent = request.headers.get("User-Agent") || "";
+  return !!agent && !ROBOTS.test(agent);
+}
 
 // ─── Le minutage des pages du rendu (Server-Timing) ──────────────
 //
@@ -551,16 +586,21 @@ async function sessionSite(request, env) {
 /** La session d'une personne sur ce site : son cookie, s'il ouvre encore. */
 async function sessionPersonne(request, env) {
   const valeur = valeurCookie(request, COOKIE_PERSONNE);
-  const id = valeur && await personneDuJeton(env, SITE_VERROU, valeur);
-  if (!id) return null;
-  return sansDeconnexion(id) ? { nom: COOKIE_PERSONNE, valeur, duree: DUREE_SANS_FIN } : { nom: COOKIE_PERSONNE, valeur };
+  const s = valeur && await sessionDuJeton(env, SITE_VERROU, valeur);
+  if (!s) return null;
+  if (!sansDeconnexion(s.id)) return { nom: COOKIE_PERSONNE, valeur };
+  // L'accès de Greg : un cookie neuf, sa fin repoussée d'un an, à chaque page (gestion/personnes.mjs, sessionDuJeton).
+  return { nom: COOKIE_PERSONNE, valeur: s.jeton || valeur, duree: DUREE_SANS_FIN };
 }
 
-/** La réponse, avec le cookie de la session repoussé de DUREE_ACCES (30 jours pour Greg). */
+/** La réponse, avec le cookie de la session repoussé de DUREE_ACCES (un an pour Greg, avec un jeton neuf). Une réponse
+ *  qui porte ce cookie ne se garde dans aucun cache partagé : « private, no-store », sauf si elle était déjà privée
+ *  (les photos de Genève, une heure dans le navigateur : photoEnCache) ou hors de tout cache (no-store). */
 function prolonger(reponse, session) {
   if (!session) return reponse;
   const entetes = new Headers(reponse.headers);
   entetes.append("Set-Cookie", `${session.nom}=${session.valeur}; Path=/; Max-Age=${dureeAcces(session)}; HttpOnly; Secure; SameSite=Lax`);
+  if (!/\b(?:private|no-store)\b/i.test(entetes.get("Cache-Control") || "")) entetes.set("Cache-Control", "private, no-store");
   return new Response(reponse.body, { status: reponse.status, statusText: reponse.statusText, headers: entetes });
 }
 

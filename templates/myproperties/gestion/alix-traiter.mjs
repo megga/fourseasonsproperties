@@ -12,11 +12,15 @@
 // GESTION_SECRET, 16 hexadécimaux), jamais le numéro, ni la clé R2 d'une demande.
 //   relance   r-<recherche>   une recherche visible (GET /clients) dont la relance est passée ou du jour à Genève, ni
 //                             conclue ni suspendue. « Relancé ? » : oui (dernier contact au jour, relance vidée), plus-tard
-//                             (relance au lendemain), écrits par PUT /clients/recherches/<id>. `ref` : la recherche.
+//                             (relance au lendemain), écrits par PUT /clients/recherches/<id>, et leur trace de Contacts
+//                             (gestion/alix-traces.mjs, lot 5). `ref` : la recherche. Plus bas, « La relance du matin ».
 //   appel     d-<empreinte>   une demande du site (R2, demandes/<jour>/…) des 14 derniers jours. « Visite fixée ? » : oui
 //                             (fermée), plus-tard (gardée avec `reportee: true`, `rappel: "9 h"` et `jour` (« demain », ou « aujourdhui »
 //                             une fois minuit passé) jusqu'au lendemain à
 //                             l'heure des rappels du client, puis ligne ordinaire).
+//             w-<empreinte>   (lot 5) un visiteur mis en relation par Alix sur WhatsApp (GET /site/appels, compte signé),
+//                             mêmes gestes et même état ; plus bas, « Les visiteurs mis en relation sur WhatsApp ».
+//   note      q-<message>     (lot 5) « Dans les notes ? » : oui (la note écrite, auteur « alix »), non ; `texte`. Plus bas.
 //   visiteur  v-<empreinte>   une personne du journal d'Alix (7 jours), rôle visiteur, dont le numéro n'est dans aucune
 //                             recherche ni aucun partenaire visibles. ajoute {nom} : une recherche {client: {nom,
 //                             telephone}} sans critères, par POST /clients/recherches, puis la ligne fermée. `messages`.
@@ -26,6 +30,25 @@
 //                             terminee (fermée).
 //   rappel    p-<id>          un rappel du socle (GET /site/rappels, compte signé), envoyé ou différé. fait (fermé).
 //                             `texte`.
+//   envoi     e-<quand>       (lot 4) l'envoi préparé par Alix (envoyer_a_un_contact), lu à chaque GET par GET /site/envoi
+//                             (compte signé) ; en tête. L'identifiant : l'instant de la préparation au socle, en secondes
+//                             arrondies ; `quand` : ce même instant tel que le socle l'a rendu, sans arrondi. « Envoyer à
+//                             … ? » (le nom, sinon le numéro), `document` : le nom de la fiche, ou null pour un message ;
+//                             `motDePasse` (vrai pour un message avec le mot de passe du bien, qui ne sort jamais du socle)
+//                             et `titre` (le bien, ou null). envoyer : POST /site/envoi {geste: "envoyer", quand} (le
+//                             socle compare `quand` à la milliseconde ; autre : « aucun », rien ne part) ; « envoye » d'un bien du
+//                             site (`slug`) : inscrit dans la seule recherche dont le client a le même numéro (chiffres
+//                             internationaux ; aucune ou plusieurs : rien), par POST /clients/recherches/<id>/envois
+//                             {slug, date du jour à Genève}, puis « J’ai envoyé la fiche à … sur WhatsApp. » (ou « le
+//                             message » sans fiche). « ouverture » (hors des 24 heures, le modèle d'ouverture est parti) :
+//                             ni inscription ni phrase, comme le socle. « bloque », « plafond » : l'envoi est effacé au socle,
+//                             « Numéro bloqué. Rien n’est parti. » ou « Plafond du jour atteint. Rien n’est parti. » au fil.
+//                             « echec », « aucun » : 409 « Pas fait. Réessaie. », rien de noté : la ligne reste tant que
+//                             le socle garde l'envoi préparé.
+//                             annuler : POST /site/envoi {geste: "annuler", quand}, puis « Je n’ai rien envoyé. » ; déjà parti
+//                             (« aucun ») : sans phrase. La réponse porte aussi `etat` et `inscrit` (vrai, faux sur une
+//                             panne, null sans inscription à faire) ; une inscription ou une phrase en panne n'annule pas
+//                             l'envoi.
 // Les relances suivent les droits de GET /clients ; un geste passe par les routes de gestion/clients.mjs, avec la
 // session. Chaque genre suit son module : relance et visiteur « contacts », match « match », brouillon « fiche-pdf ».
 // Une source en panne (socle endormi, R2, D1) retire ses lignes et se note en console.error ; les autres restent.
@@ -54,16 +77,24 @@ import { slugActuel } from "./renommes.mjs";
 import { hmacHex } from "./signature.mjs";
 import { socle } from "./socle.mjs";
 import { cleDuPanneau, compteSigne, COMPTE_SIGNE } from "./alix.mjs";
+import { rangerCartes } from "./alix-cartes.mjs";
+import { ecrireTrace } from "./alix-traces.mjs";
+import { ecrireNoteDAlix } from "./notes.mjs";
 
 const ROUTE = "/alix/a-traiter";
 const PAR_ID = /^\/alix\/a-traiter\/([^/]+)$/;
-const ID = /^(?:r-r[0-9a-f]{10}|[dv]-[0-9a-f]{16}|m|f-[a-z0-9-]{1,120}|p-[A-Za-z0-9_-]{1,64})$/;
+const ID = /^(?:r-r[0-9a-f]{10}|[dvw]-[0-9a-f]{16}|m|f-[a-z0-9-]{1,120}|p-[A-Za-z0-9_-]{1,64}|e-[0-9]{1,13}|q-[A-Za-z0-9_.:-]{1,64})$/;
 export const relevantDuTraiter = (route) => route === ROUTE || PAR_ID.test(route);
 
-const ORDRE = ["relance", "appel", "visiteur", "match", "brouillon", "rappel"];
-const GESTES = { relance: ["oui", "plus-tard"], appel: ["oui", "plus-tard"], visiteur: ["ajoute"], match: [], brouillon: ["terminee"], rappel: ["fait"] };
-const GENRE_DE = { r: "relance", d: "appel", v: "visiteur", m: "match", f: "brouillon", p: "rappel" };
-const MODULE_DE = { relance: "contacts", visiteur: "contacts", match: "match", brouillon: "fiche-pdf" };
+const ORDRE = ["envoi", "note", "relance", "appel", "visiteur", "match", "brouillon", "rappel"];
+const GESTES = {
+  envoi: ["envoyer", "annuler"], note: ["oui", "non"], relance: ["oui", "plus-tard"], appel: ["oui", "plus-tard"], visiteur: ["ajoute"], match: [],
+  brouillon: ["terminee"], rappel: ["fait"],
+};
+const GENRE_DE = { e: "envoi", q: "note", r: "relance", d: "appel", w: "appel", v: "visiteur", m: "match", f: "brouillon", p: "rappel" };
+const PAS_FAIT = "Pas fait. Réessaie.";
+const SANS_REPONSE = "Alix ne répond pas. Réessayez dans un instant.";
+const MODULE_DE = { note: "notes", relance: "contacts", visiteur: "contacts", match: "match", brouillon: "fiche-pdf" };
 const ADMIN_SEUL = "Réservé à l'administrateur de l'agence.";
 const CORPS_MAX = 4096;
 const JOURS_DEMANDES = 14;
@@ -110,8 +141,25 @@ async function noter(env, compte, ligne, geste, jusqua = null) {
     db.prepare(`INSERT INTO alix_traites (compte, ligne, geste, jusqua, quand) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT (compte, ligne) DO UPDATE SET geste = excluded.geste, jusqua = excluded.jusqua, quand = excluded.quand`)
       .bind(compte, ligne, geste, jusqua, quand),
-    db.prepare("DELETE FROM alix_traites WHERE compte = ? AND quand < ? AND substr(ligne, 1, 2) IN ('d-', 'v-', 'p-')").bind(compte, quand - PURGE_MS),
+    db.prepare("DELETE FROM alix_traites WHERE compte = ? AND quand < ? AND substr(ligne, 1, 2) IN ('d-', 'v-', 'p-', 'w-', 'j-')").bind(compte, quand - PURGE_MS),
   ]);
+}
+
+/** Pose une marque (une ligne fermée) si elle n'existe pas : vrai si cet appel l'a posée, faux si elle y était déjà. */
+async function reserver(env, compte, ligne) {
+  const db = await baseTraites(env);
+  const { results } = await db.prepare(`INSERT INTO alix_traites (compte, ligne, geste, jusqua, quand) VALUES (?, ?, 'ecrit', NULL, ?)
+    ON CONFLICT (compte, ligne) DO NOTHING RETURNING ligne`).bind(compte, ligne, Date.now()).all();
+  return results.length === 1;
+}
+
+/** Retire une marque posée par reserver. Ne lève pas. */
+async function liberer(env, compte, ligne) {
+  try {
+    await (await baseTraites(env)).prepare("DELETE FROM alix_traites WHERE compte = ? AND ligne = ?").bind(compte, ligne).run();
+  } catch (e) {
+    console.error("à traiter : marque non retirée", e?.message ?? e);
+  }
 }
 
 // ─── Genève ──────────────────────────────────────────────────────
@@ -124,7 +172,7 @@ function jourGeneve(n = 0) {
   return new Date(Date.UTC(a, m - 1, j + n)).toISOString().slice(0, 10);
 }
 /** L'instant (ms) d'un jour à une heure de Genève, heure d'été comprise. */
-function instantGeneve(jour, heure, minute = 0) {
+export function instantGeneve(jour, heure, minute = 0) {
   const [a, m, j] = jour.split("-").map(Number);
   const vise = Date.UTC(a, m - 1, j, heure, minute);
   let t = vise;
@@ -178,6 +226,7 @@ function contexte(request, env, session, appeler, { config, github }, cle) {
     recherches: une(() => recherchesVisibles(env, session)),
     traitees: une(() => traitees(env, session.courtier)),
     rappels: une(() => lireRappels(ctx)),
+    demandes: une(() => lireDemandes(ctx)),
   };
   return ctx;
 }
@@ -204,7 +253,8 @@ async function relances(ctx) {
     }));
 }
 
-async function appels(ctx) {
+/** Les demandes du site des 14 derniers jours (R2, demandes/<jour>/…) : [[clé, demande]]. Lève si R2 est en panne. */
+async function lireDemandes(ctx) {
   const photos = ctx.env.PHOTOS;
   if (!photos) return [];
   // Les clés sont rangées sous le jour UTC de leur réception : une liste par jour, la plus récente d'abord.
@@ -216,10 +266,25 @@ async function appels(ctx) {
     return [cle, objet ? await objet.json().catch(() => null) : null];
   }));
   const limite = Date.now() - JOURS_DEMANDES * 864e5;
+  return lues.filter(([, d]) => d && Date.parse(d.recue || "") >= limite);
+}
+
+/** « Attend un appel » : les demandes du site, puis les visiteurs mis en relation sur WhatsApp ; une source en panne
+ *  retire ses seules lignes. */
+async function appels(ctx) {
+  const [site, whatsapp] = await Promise.allSettled([appelsDuSite(ctx), appelsWhatsApp(ctx)]);
   const lignes = [];
-  for (const [cle, d] of lues) {
-    const recue = Date.parse(d?.recue || "");
-    if (!d || !(recue >= limite)) continue;
+  for (const [quoi, r] of [["demandes du site", site], ["WhatsApp", whatsapp]]) {
+    if (r.status === "fulfilled") lignes.push(...r.value);
+    else console.error(`à traiter : appel (${quoi}) sans lignes`, r.reason?.message ?? r.reason);
+  }
+  return lignes.sort((a, b) => (a.depuis ?? 0) - (b.depuis ?? 0));
+}
+
+async function appelsDuSite(ctx) {
+  const lignes = [];
+  for (const [cle, d] of await ctx.demandes()) {
+    const recue = Date.parse(d.recue);
     const id = `d-${await ctx.empreinte(cle)}`;
     const e = await etat(ctx, id);
     if (!e.visible) continue;
@@ -230,7 +295,99 @@ async function appels(ctx) {
       gestes: GESTES.appel, depuis: recue, ...(e.reportee ? { reportee: true, rappel: e.a, jour: e.jour } : {}),
     });
   }
-  return lignes.sort((a, b) => a.depuis - b.depuis);
+  return lignes;
+}
+
+// LES VISITEURS MIS EN RELATION SUR WHATSAPP (lot 5, décision 5) : GET /site/appels (compte signé, comme /site/rappels)
+// rend {appels: [{personne, nom, quand}]}, les personnes à qui Alix a transmis le contact (7 jours). Une ligne
+// `w-<empreinte du numéro>` chacune, mêmes gestes et même état que les demandes du site ; le nom de la recherche qui a
+// ce numéro s'il y en a une, sinon celui rendu, sinon le numéro. Le numéro d'une demande du site des 14 derniers jours
+// n'en fait pas une seconde. Un socle d'avant la route (404) : aucune ligne.
+async function appelsWhatsApp(ctx) {
+  const relais = relaisSigne(ctx);
+  if (!relais) return [];
+  const { s, clePanneau } = relais;
+  const r = await ctx.appeler(`${s.base}/site/${s.client}/appels`, {
+    headers: { authorization: `Bearer ${s.cle}`, "x-gestion-compte": await compteSigne(clePanneau, ctx.session.courtier, "GET", "/site/appels", null) },
+    redirect: "manual",
+  });
+  if (r.status === 404) return [];
+  if (!r.ok) throw new Error(`appels : ${r.status}`);
+  const j = await r.json();
+  if (!Array.isArray(j?.appels)) throw new Error("appels illisibles");
+  const duSite = new Set((await ctx.demandes()).map(([, d]) => chiffres(d.telephone)).filter(Boolean));
+  const recherches = await ctx.recherches();
+  const vus = new Set();
+  const lignes = [];
+  for (const a of j.appels.slice(0, 200)) {
+    const numero = chiffres(a?.personne);
+    if (!numero || duSite.has(numero) || vus.has(numero)) continue;
+    vus.add(numero);
+    const id = `w-${await ctx.empreinte(numero)}`;
+    const e = await etat(ctx, id);
+    if (!e.visible) continue;
+    const client = recherches.find((x) => chiffres(x.client?.telephone) === numero)?.client;
+    const nom = (client ? [client.prenom, client.nom].filter(Boolean).join(" ") : "") || borne(a.nom, 120) || `+${numero}`;
+    lignes.push({
+      id, genre: "appel", personne: personne(nom, `+${numero}`), bien: null, question: "Visite fixée ?", gestes: GESTES.appel,
+      depuis: ms(a.quand), ...(e.reportee ? { reportee: true, rappel: e.a, jour: e.jour } : {}),
+      // La phrase écrite au fil, qu'Alix relit comme faisant foi : le nom d'une recherche, sinon le numéro ; jamais le nom
+      // WhatsApp, choisi par un inconnu.
+      [NOM_DANS_LA_PHRASE]: client ? dansLaPhrase(nom) : `+${numero}`,
+    });
+  }
+  return lignes;
+}
+
+// « DANS LES NOTES ? » (lot 5, décision 8). Le dernier message du fil du compte (GET /site/conversation, première page,
+// compte signé) est une question d'Alix qui propose de noter : une ligne `q-<id du message>`, « Dans les notes ? », Oui
+// et Non. `texte` : le message de Greg qui précède la question, coupé à 80 signes, ou « Rappeler <nom>. » pour « Je ne
+// peux pas appeler. Je note de rappeler <nom> ? ». Greg a écrit depuis (le dernier message est le sien) : pas de ligne.
+// Oui écrit la note entière dans Notes, au nom du compte, auteur « alix » (gestion/notes.mjs), puis la trace ; Non, la
+// trace seule. Les deux ferment la ligne.
+const QUESTIONS_DE_NOTE = new Set([
+  "Je le mets dans les notes ?", "Je ne peux pas appeler. Je le note ?", "Je n’envoie pas d’e-mail. Je le note ?",
+  "Je ne publie pas sur les portails. Je le note ?", "Je n’ai pas accès à l’agenda. Je le note ?", "Je ne m’occupe pas des paiements. Je le note ?",
+]);
+const NOTE_DE_RAPPELER = "Je ne peux pas appeler. Je note de rappeler ";
+const NOTE_COURTE = 80;
+// Le texte entier de la note, pour le geste : hors du JSON rendu (une clé symbole ne s'écrit pas).
+const NOTE_ENTIERE = Symbol("note entière");
+const NOM_DANS_LA_PHRASE = Symbol("nom dans la phrase");
+const sansInsecables = (t) => String(t).replace(/[\u00a0\u202f]/g, " ");
+
+async function notesAPrendre(ctx) {
+  const relais = relaisSigne(ctx);
+  if (!relais) return [];
+  const { s, clePanneau } = relais;
+  const r = await ctx.appeler(`${s.base}/site/${s.client}/conversation`, {
+    headers: { authorization: `Bearer ${s.cle}`, "x-gestion-compte": await compteSigne(clePanneau, ctx.session.courtier, "GET", "/site/conversation", null) },
+    redirect: "manual",
+  });
+  if (!r.ok) throw new Error(`conversation : ${r.status}`);
+  const j = await r.json();
+  if (!Array.isArray(j?.messages)) throw new Error("conversation illisible");
+  // Les traces et les messages qu'Alix envoie d'elle-même ne ferment pas la question (un socle sans `genre` : tout compte).
+  const fil = j.messages.filter((m) => m && (m.de === "greg" || m.de === "alix") && typeof m.texte === "string"
+    && (m.genre === undefined || m.genre === "texte" || m.genre === "vocal"));
+  const question = fil.at(-1);
+  if (question?.de !== "alix") return [];
+  const dit = sansInsecables(question.texte).trim();
+  let note = "";
+  if (dit.startsWith(NOTE_DE_RAPPELER) && dit.endsWith("?")) {
+    const nom = dit.slice(NOTE_DE_RAPPELER.length, -1).trim();
+    // Le nom vient du modèle : borné comme dans les phrases, la note ne dit pas plus que ce que la ligne montre.
+    if (nom) note = `Rappeler ${dansLaPhrase(nom)}.`;
+  } else if (QUESTIONS_DE_NOTE.has(dit)) {
+    note = String(fil.slice(0, -1).findLast((m) => m.de === "greg")?.texte ?? "").trim();
+  }
+  const id = `q-${String(question.id ?? "")}`;
+  if (!note || !ID.test(id) || !(await etat(ctx, id)).visible) return [];
+  const signes = [...note];
+  return [{
+    id, genre: "note", personne: null, bien: null, question: "Dans les notes ?", gestes: GESTES.note, depuis: ms(question.quand),
+    texte: signes.length > NOTE_COURTE ? signes.slice(0, NOTE_COURTE - 1).join("") + "…" : note, [NOTE_ENTIERE]: note,
+  }];
 }
 
 /** Les numéros connus : ceux des recherches et des partenaires visibles. */
@@ -335,7 +492,46 @@ async function rappels(ctx) {
   return lignes.sort((a, b) => (a.depuis ?? 0) - (b.depuis ?? 0));
 }
 
-const SOURCES = { relance: relances, appel: appels, visiteur: visiteurs, match, brouillon: brouillons, rappel: rappels };
+/** Le socle, la clé du panneau, le compte de la session ; null sans réglage. */
+function relaisSigne(ctx) {
+  const s = socle(ctx.env);
+  const clePanneau = s && cleDuPanneau(ctx.env, s.cle);
+  if (!clePanneau || !COMPTE_SIGNE.test(String(ctx.session.courtier ?? ""))) return null;
+  return { s, clePanneau };
+}
+
+/** L'envoi préparé au socle (GET /site/envoi), une ligne en tête ; aucune sans réglage. Lève si le socle ne répond pas. */
+async function envois(ctx) {
+  const relais = relaisSigne(ctx);
+  if (!relais) return [];
+  const { s, clePanneau } = relais;
+  const r = await ctx.appeler(`${s.base}/site/${s.client}/envoi`, {
+    headers: { authorization: `Bearer ${s.cle}`, "x-gestion-compte": await compteSigne(clePanneau, ctx.session.courtier, "GET", "/site/envoi", null) },
+    redirect: "manual",
+  });
+  if (!r.ok) throw new Error(`envoi : ${r.status}`);
+  const j = await r.json();
+  if (!j || typeof j !== "object" || !("envoi" in j)) throw new Error("envoi illisible");
+  const e = j.envoi;
+  if (!e || typeof e !== "object") return [];
+  const quand = ms(e.quand);
+  if (quand === null || quand < 0) throw new Error("envoi sans date");
+  // Sans nom, le numéro en forme internationale, avec son « + », partout : la question, les boutons et la phrase au fil.
+  const nom = borne(e.nom, 120) || (chiffres(e.numero) ? `+${chiffres(e.numero)}` : borne(e.numero, 40));
+  if (!nom) throw new Error("envoi sans destinataire");
+  return [{
+    id: `e-${Math.round(quand / 1000)}`, genre: "envoi", personne: personne(nom, e.numero), bien: null, question: `Envoyer à ${nom} ?`,
+    gestes: GESTES.envoi, depuis: quand, document: typeof e.document === "string" && e.document.trim() ? borne(e.document, 200) : null,
+    // Pour le geste : le bien du site envoyé, le numéro. Le numéro reste dans le corps, jamais dans l'identifiant.
+    slug: typeof e.slug === "string" && /^[a-z0-9-]{1,120}$/.test(e.slug) ? e.slug : null,
+    // Le quand du socle tel quel, sans arrondi : le geste le renvoie, comparé à la milliseconde (megga-agents#639).
+    quand: e.quand,
+    // Un message avec le mot de passe du bien : le titre du bien (null sans bien), jamais le mot de passe lui-même.
+    motDePasse: e.mot_de_passe === true, titre: typeof e.titre === "string" && e.titre.trim() ? borne(e.titre, 200) : null,
+  }];
+}
+
+const SOURCES = { envoi: envois, note: notesAPrendre, relance: relances, appel: appels, visiteur: visiteurs, match, brouillon: brouillons, rappel: rappels };
 
 /** Les lignes des genres donnés (tous par défaut), dans l'ordre ; une source en panne n'en rend aucune. */
 async function composer(ctx, genres = ORDRE) {
@@ -362,6 +558,10 @@ export async function traiterRoute(request, env, route, session, appeler, contex
     // Relu après un geste : les lectures d'avant ne valent plus.
     const frais = contexte(request, env, session, appeler, contexteGestion, contexteGestion.config.secret);
     const lignes = await composer(frais);
+    // La trace du matin part après la réponse quand l'appelant le permet : « À traiter » n'attend pas le socle.
+    const matin = relancesDuMatin(frais, lignes);
+    if (contexteGestion.config.attendre) contexteGestion.config.attendre(matin);
+    else await matin;
     return json({ lignes, total: lignes.length, ...plus });
   };
 
@@ -394,18 +594,34 @@ export async function traiterRoute(request, env, route, session, appeler, contex
   const fait = await faire(ctx, ligne, g, nom);
   if (fait.erreur) return fait.erreur;
   const trace = fait.phrase ? await tracer(ctx, fait.phrase) : null;
-  return reponse({ trace });
+  return reponse({ trace, ...(fait.plus || {}) });
 }
 
 /** Le geste écrit : {phrase} (null : sans phrase), ou {erreur: Response}. */
 async function faire(ctx, ligne, geste, nom) {
   const { env, session } = ctx;
+  if (ligne.genre === "envoi") return faireEnvoi(ctx, ligne, geste);
   if (ligne.genre === "relance") {
     const demain = jourGeneve(1);
     const suivi = geste === "oui" ? { dernierContact: jourGeneve(0), relance: null } : { relance: demain };
     const r = await versClients(ctx, "PUT", `/clients/recherches/${ligne.ref}`, { suivi });
     if (!r.ok) return { erreur: await refus(r) };
+    // La trace de Contacts (lot 5, gestion/alix-traces.mjs), posée dans la fiche du client sous « Suivi ».
+    await ecrireTrace(env, session.courtier, ligne.ref, geste === "oui" ? "relance" : "report",
+      geste === "oui" ? `Relancé le ${jjmm(jourGeneve(0))}` : `Relance reportée au ${jjmm(demain)}`);
     return { phrase: geste === "oui" ? `J’ai noté la relance de ${dansLaPhrase(ligne.personne.nom)}.` : `J’ai reporté la relance de ${dansLaPhrase(ligne.personne.nom)} au ${jjmm(demain)}` };
+  }
+  if (ligne.genre === "note") {
+    if (geste === "oui") {
+      try {
+        await ecrireNoteDAlix(env, session.courtier, ligne[NOTE_ENTIERE], `alix-${ligne.id}`);
+      } catch (e) {
+        console.error("à traiter : note non écrite", e?.message ?? e);
+        return { erreur: json({ erreur: "L'enregistrement a échoué." }, e?.statut === 503 ? 503 : 502) };
+      }
+    }
+    await noter(env, session.courtier, ligne.id, geste);
+    return { phrase: geste === "oui" ? `Je l’ai mis dans les notes\u00a0: «\u00a0${ligne.texte}\u00a0»` : "Je n’ai rien noté." };
   }
   if (ligne.genre === "visiteur") {
     const r = await versClients(ctx, "POST", "/clients/recherches", { client: { nom, telephone: ligne.personne.telephone } });
@@ -418,9 +634,80 @@ async function faire(ctx, ligne, geste, nom) {
     return { phrase: null };
   }
   await noter(env, session.courtier, ligne.id, geste);
-  if (ligne.genre === "appel") return { phrase: `Quel jour et à quelle heure, la visite de ${dansLaPhrase(ligne.personne.nom)} ?` };
+  if (ligne.genre === "appel") return { phrase: `Quel jour et à quelle heure, la visite de ${ligne[NOM_DANS_LA_PHRASE] ?? dansLaPhrase(ligne.personne.nom)} ?` };
   if (ligne.genre === "brouillon") return { phrase: `J’ai noté la fiche « ${dansLaPhrase(ligne.bien.titre, 200)} » comme terminée.` };
   return { phrase: null };
+}
+
+/** « Envoyer » ou « Annuler » l'envoi préparé : {phrase, plus: {etat, inscrit}}, ou {erreur}. */
+async function faireEnvoi(ctx, ligne, geste) {
+  const relais = relaisSigne(ctx);
+  if (!relais) return { erreur: json({ erreur: "Introuvable." }, 404) };
+  const { s, clePanneau } = relais;
+  // Le quand exact reçu du GET : le socle ne fait le geste que s'il correspond encore à l'envoi préparé, sinon « aucun ».
+  const brut = JSON.stringify({ geste, quand: ligne.quand });
+  let j;
+  try {
+    const r = await ctx.appeler(`${s.base}/site/${s.client}/envoi`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${s.cle}`,
+        "x-gestion-compte": await compteSigne(clePanneau, ctx.session.courtier, "POST", "/site/envoi", brut),
+        "content-type": "application/json",
+      },
+      body: brut,
+      redirect: "manual", // la clé ne suit jamais une redirection
+    });
+    if (!r.ok) throw new Error(`envoi : ${r.status}`);
+    j = await r.json();
+  } catch (e) {
+    // Rien ne dit que l'envoi est parti : le panneau relit la ligne, qui est encore là s'il n'est pas parti.
+    console.error("à traiter : geste d'envoi sans réponse", e?.message ?? e);
+    return { erreur: json({ erreur: SANS_REPONSE, reessayer: true }, 502) };
+  }
+  const etat = j?.etat;
+  // Le socle met le numéro, sans « + », à la place d'un nom absent : un numéro s'écrit au fil avec son « + », comme
+  // dans la ligne et les boutons.
+  const nomBrut = String(j?.nom || ligne.personne?.nom || "").trim();
+  const qui = /^\+?[\d ]+$/.test(nomBrut) && chiffres(nomBrut) ? `+${chiffres(nomBrut)}` : dansLaPhrase(nomBrut);
+  if (geste === "annuler") {
+    if (etat === "annule") return { phrase: "Je n’ai rien envoyé.", plus: { etat, inscrit: null } };
+    if (etat === "aucun") return { phrase: null, plus: { etat, inscrit: null } };
+    return { erreur: json({ erreur: PAS_FAIT }, 409) };
+  }
+  // Hors des 24 heures, seul le modèle d'ouverture est parti : rien d'inscrit tant que la fiche n'est pas partie
+  // (Julien, 19.12.2026). Une phrase pour une fiche, une autre pour un message seul. Un nom qui finit par un point
+  // (« S.A. ») ne double pas le point.
+  if (etat === "ouverture") {
+    const phrase = `Message d’ouverture envoyé à ${qui.replace(/\.+$/, "")}. ${ligne.document ? "La fiche" : "Le message"} part dès sa réponse.`;
+    return { phrase, plus: { etat, inscrit: null } };
+  }
+  // Numéro bloqué, plafond du jour : le socle a effacé l'envoi préparé, la ligne part et la phrase de Julien
+  // (19.12.2026) s'écrit au fil. Une panne (« echec ») : l'envoi est gardé, la ligne reste avec « Pas fait. Réessaie. ».
+  if (etat === "bloque") return { phrase: "Numéro bloqué. Rien n’est parti.", plus: { etat, inscrit: null } };
+  if (etat === "plafond") return { phrase: "Plafond du jour atteint. Rien n’est parti.", plus: { etat, inscrit: null } };
+  if (etat !== "envoye") return { erreur: json({ erreur: PAS_FAIT }, 409) };
+  const slug = typeof j.slug === "string" && /^[a-z0-9-]{1,120}$/.test(j.slug) ? j.slug : ligne.slug;
+  const inscrit = slug ? await inscrireEnvoi(ctx, j.numero || ligne.personne?.telephone, slug) : null;
+  const phrase = ligne.document ? `J’ai envoyé la fiche à ${qui} sur WhatsApp.` : `J’ai envoyé le message à ${qui} sur WhatsApp.`;
+  return { phrase, plus: { etat, inscrit } };
+}
+
+/** Le bien envoyé, inscrit dans la seule recherche visible dont le client a ce numéro (inscrire_envoi du socle) : vrai si
+ *  inscrit, null si aucune ou plusieurs recherches ont ce numéro, faux sur une panne. Ne lève pas. */
+async function inscrireEnvoi(ctx, numero, slug) {
+  try {
+    const voulu = chiffres(numero);
+    if (!voulu) return null;
+    const siennes = (await ctx.recherches()).filter((r) => chiffres(r.client?.telephone) === voulu);
+    if (siennes.length !== 1) return null;
+    const r = await versClients(ctx, "POST", `/clients/recherches/${siennes[0].id}/envois`, { slug, date: jourGeneve(0) });
+    if (!r.ok) throw new Error(`inscription : ${r.status}`);
+    return true;
+  } catch (e) {
+    console.error("à traiter : envoi non inscrit dans la recherche du client", e?.message ?? e);
+    return false;
+  }
 }
 
 /** Une écriture de recherche par gestion/clients.mjs, avec la session : les mêmes règles que la gestion. */
@@ -439,9 +726,21 @@ async function refus(r) {
 
 /** La phrase d'Alix au fil du compte : vrai si la porte l'a prise. Ne lève pas. */
 async function tracer(ctx, texte) {
-  const s = socle(ctx.env);
-  const clePanneau = s && cleDuPanneau(ctx.env, s.cle);
-  if (!clePanneau || !COMPTE_SIGNE.test(String(ctx.session.courtier ?? ""))) return false;
+  return (await posterTrace(ctx, texte))?.ok === true;
+}
+
+/** La phrase d'Alix au fil du compte : le message rangé {id, quand}, ou null. Ne lève pas. */
+async function tracerMessage(ctx, texte) {
+  const r = await posterTrace(ctx, texte);
+  const j = r?.ok ? await r.json().catch(() => null) : null;
+  return j && j.id !== undefined && j.id !== null && j.id !== "" ? j : null;
+}
+
+/** POST <socle>/site/<client>/conversation/trace {texte}, compte signé : la réponse, ou null sans réglage ni réponse. */
+async function posterTrace(ctx, texte) {
+  const relais = relaisSigne(ctx);
+  if (!relais) return null;
+  const { s, clePanneau } = relais;
   try {
     const r = await ctx.appeler(`${s.base}/site/${s.client}/conversation/trace`, {
       method: "POST",
@@ -454,9 +753,45 @@ async function tracer(ctx, texte) {
       redirect: "manual", // la clé ne suit jamais une redirection
     });
     if (!r.ok) console.error("à traiter : trace refusée", r.status);
-    return r.ok;
+    return r;
   } catch (e) {
     console.error("à traiter : trace non envoyée", e?.message ?? e);
-    return false;
+    return null;
+  }
+}
+
+// LA RELANCE DU MATIN (lot 5, décision 6). En composant les lignes, après 8 h à Genève, chaque recherche dont la relance
+// est aujourd'hui reçoit une fois par jour, au fil du compte, la trace « <Nom> est à relancer aujourd’hui. », et la carte
+// du client est rangée avec ce message (gestion/alix-cartes.mjs). « Déjà écrit ce jour » : une marque j-<recherche>-<jour>
+// dans alix_traites, posée avant la trace (deux lectures simultanées n'en écrivent qu'une) et retirée si la trace n'est pas
+// prise. Rien de ceci n'empêche de rendre les lignes.
+const HEURE_DU_MATIN = 8;
+
+async function relancesDuMatin(ctx, lignes) {
+  try {
+    if (!relaisSigne(ctx)) return;
+    const aujourdhui = jourGeneve(0);
+    if (Date.now() < instantGeneve(aujourdhui, HEURE_DU_MATIN)) return;
+    const dues = lignes.filter((l) => l.genre === "relance");
+    if (!dues.length) return;
+    const recherches = new Map((await ctx.recherches()).map((r) => [r.id, r]));
+    for (const l of dues) {
+      const nom = dansLaPhrase(l.personne?.nom);
+      if (recherches.get(l.ref)?.suivi?.relance !== aujourdhui || !nom) continue;
+      const marque = `j-${l.ref}-${aujourdhui}`;
+      if (!(await reserver(ctx.env, ctx.session.courtier, marque))) continue;
+      const message = await tracerMessage(ctx, `${nom} est à relancer aujourd’hui.`);
+      if (!message) {
+        await liberer(ctx.env, ctx.session.courtier, marque);
+        continue;
+      }
+      try {
+        await rangerCartes(ctx.env, ctx.session.courtier, message.id, "cartes", [{ genre: "client", ref: l.ref }]);
+      } catch (e) {
+        console.error("alix_cartes : carte de la relance non rangée", e?.message ?? e);
+      }
+    }
+  } catch (e) {
+    console.error("à traiter : relance du matin non écrite", e?.message ?? e);
   }
 }

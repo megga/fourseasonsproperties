@@ -121,6 +121,9 @@ function poserContact(k, v) {
   const r = k.slice(5);
   if (!k.startsWith("rech:") || !(r in S.rech) || r === "plus" || Array.isArray(S.rech[r]) !== Array.isArray(v)) return false;
   S.rech[r] = Array.isArray(v) ? [...v] : v;
+  // Les communes et les quartiers choisis : leurs puces (fenetres.js, PROPOSE).
+  const propose = Object.keys(PROPOSE).find((id) => PROPOSE[id].multi === r);
+  if (propose) dessinerPuces(propose);
   $("#voile").querySelectorAll(`[data-k="${CSS.escape(r)}"]`).forEach((el) => {
     const o = el.dataset.v;
     el.setAttribute("aria-pressed", Array.isArray(v) ? v.includes(o) : v === (o === "oui" ? true : o === "non" ? false : o));
@@ -190,7 +193,7 @@ function reprendreAnnonce(id) { if (BROUILLON.suivre(id, lireAnnonce, poserAnnon
   });
 }
 // Seule une vraie saisie compte : un champ, ou un choix de valeur (pas un onglet ni « Plus de critères »).
-const CHOIX_SAISIE = '[data-a="r-choix"], [data-a="r-multi"], [data-a="f-choix"], [data-a="f-site"], [data-a="choisir-lieu"], [data-a="choisir-npa"]';
+const CHOIX_SAISIE = '[data-a="r-choix"], [data-a="r-multi"], [data-a="f-choix"], [data-a="f-oui"], [data-a="f-site"], [data-a="choisir-lieu"], [data-a="choisir-npa"]';
 ["input", "change"].forEach((t) => document.addEventListener(t, (e) => { if (e.target.closest?.("#voile")) BROUILLON.marquer(); }));
 document.addEventListener("click", (e) => { if (e.target.closest?.("#voile") && e.target.closest(CHOIX_SAISIE)) BROUILLON.marquer(); });
 

@@ -15,7 +15,8 @@ const RACINE = path.join(ICI, "..");
 const SITE = path.join(RACINE, "templates", "myproperties");
 const INDEX = path.join(SITE, "gestion", "index.html");
 // index.html tel que la gestion le sert à Four Seasons : l'Apparence allumée (V2.15.0), le fichier entier.
-const indexServi = () => fs.readFileSync(INDEX, "utf8");
+// Les envois (lot 5) sont coupés chez Four Seasons : leurs deux lignes ne sont pas servies.
+const indexServi = () => fs.readFileSync(INDEX, "utf8").replace('<link rel="stylesheet" href="app/envois.css">\n', "").replace('<script src="app/envois.js"></script>\n', "");
 const { indexAvecModules } = await import(pathToFileURL(path.join(SITE, "gestion", "modules.mjs")));
 const { CLE_COMPTES, comptesDuPanneau } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-panneau.mjs")));
 const { gestion, signer, fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
@@ -108,6 +109,34 @@ const REQUETES = [
   ["POST", "/api/gestion/alix/a-traiter/d-0123456789abcdef", JSON.stringify({ geste: "plus-tard" })],
   ["POST", "/api/gestion/alix/a-traiter/v-0123456789abcdef", JSON.stringify({ geste: "ajoute", nom: "Contact Essai" })],
   ["POST", "/api/gestion/alix/a-traiter/m", JSON.stringify({ geste: "oui" })],
+  // Les pièces et le tour relu (lot 4) : un dépôt, une pièce, la relecture et l'arrêt d'un tour.
+  ["POST", "/api/gestion/alix/pieces?nom=essai.pdf", "%PDF-1.7\n%essai\n"],
+  ["GET", "/api/gestion/alix/pieces"],
+  ["GET", "/api/gestion/alix/pieces/p0123456789abcdef01234567"],
+  ["GET", "/api/gestion/alix/pieces/p0123456789abcdef01234567?telecharger=1"],
+  ["GET", "/api/gestion/alix/conversation/tour?tour=0123456789abcdef0123456789abcdef"],
+  ["POST", "/api/gestion/alix/conversation/arreter", JSON.stringify({ tour: "0123456789abcdef0123456789abcdef" })],
+  // L'envoi préparé (lot 4, tâche 4) : la ligne « Envoyer à … ? » et ses gestes.
+  ["POST", "/api/gestion/alix/a-traiter/e-1797580800", JSON.stringify({ geste: "envoyer" })],
+  ["POST", "/api/gestion/alix/a-traiter/e-1797580800", JSON.stringify({ geste: "annuler" })],
+  // Lot 5 : les traces de Contacts, la relecture des 30 s, les lignes neuves de « À traiter » (visiteur mis en relation sur
+  // WhatsApp, « Dans les notes ? »).
+  ["GET", "/api/gestion/alix/traces?cible=r0123456789"],
+  ["POST", "/api/gestion/alix/traces?cible=r0123456789", "{}"],
+  ["GET", "/api/gestion/alix/conversation?relire=1"],
+  ["GET", "/api/gestion/alix/conversation?relire=1&avant=1797580800"],
+  ["POST", "/api/gestion/alix/a-traiter/w-0123456789abcdef", JSON.stringify({ geste: "oui" })],
+  ["POST", "/api/gestion/alix/a-traiter/w-0123456789abcdef", JSON.stringify({ geste: "plus-tard" })],
+  ["POST", "/api/gestion/alix/a-traiter/q-m42", JSON.stringify({ geste: "oui" })],
+  ["POST", "/api/gestion/alix/a-traiter/q-m42", JSON.stringify({ geste: "non" })],
+  // Fiches PDF : le module fiche-pdf, qui ne bouge pas avec le panneau.
+  ["GET", "/api/gestion/fiches"],
+  // Contacts et Notes, où app/alix.js pose les traces d'Alix (lot 5) : leurs routes ne bougent pas avec le panneau.
+  ["GET", "/api/gestion/clients"],
+  ["GET", "/api/gestion/partenaires"],
+  ["GET", "/api/gestion/notes"],
+  ["GET", "/api/gestion/notes?client=r0123456789"],
+  ["GET", "/api/gestion/notes?depuis=0"],
 ];
 const ROUTES_DU_MODULE = REQUETES.filter(([, c]) => c.startsWith("/api/gestion/alix/"));
 const SCRIPT = '<script src="app/alix.js"></script>';
@@ -163,6 +192,56 @@ cas("…gestion/client.json : octet pour octet celui du module éteint",
   try { lignes = db.sqlite.prepare("SELECT count(*) AS n FROM alix_actions").get().n; } catch {}
   cas("…ses enregistrements (prix, masquage) : même statut et même corps hors sha, aucune ligne écrite",
     eteint.every(([s]) => s === 200) && JSON.stringify(eteint) === JSON.stringify(allume) && lignes === 0, JSON.stringify(allume.map(([s]) => s)));
+}
+
+// Les routes neuves du lot 4 en vrai, avec un socle réglé : le tour relu, l'arrêt, la ligne « Envoyer à … ? ». Pour le
+// compte de Greg, mêmes réponses que module éteint, et aucun appel au socle ; le compte de la liste a sa ligne.
+{
+  const PORTE = "https://porte.essai.workers.dev";
+  const socle = { SOCLE_URL: PORTE, SOCLE_SITE_CLE: "c".repeat(40), SOCLE_CLIENT: "agence-essai", GESTION_PANNEAU_CLE: "p".repeat(40) };
+  const appelsPorte = [];
+  const avant = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    if (!String(url).startsWith(PORTE)) return avant(url, options);
+    const chemin = new URL(String(url)).pathname;
+    appelsPorte.push(chemin);
+    if (chemin.endsWith("/envoi") && (options.method || "GET") === "GET") {
+      return new Response(JSON.stringify({ envoi: { nom: "Client Essai", numero: "41790000099", sujet: "", document: "Fiche essai.pdf", quand: 1797580800, slug: null } }));
+    }
+    if (chemin.endsWith("/envoi")) return new Response(JSON.stringify({ etat: "envoye", nom: "Client Essai", numero: "41790000099", slug: null }));
+    if (chemin.endsWith("/conversation") && options.method === "POST") return new Response(JSON.stringify({ en_cours: true }), { status: 202 });
+    if (chemin.endsWith("/conversation/tour")) return new Response(JSON.stringify({ en_cours: true, etapes: [{ code: "page", n: 0 }] }));
+    if (chemin.endsWith("/conversation/arreter")) return new Response(JSON.stringify({ arrete: true }));
+    return new Response(JSON.stringify({ rappels: [], messages: [], personnes: [], suite: null, appels: [{ personne: "41790001111", nom: "Visiteur Essai", quand: 1797580800 }] }));
+  };
+  await liste(JSON.stringify({ comptes: [JULIEN] }));
+  const avecSocle = (modules) => envDe(modules, socle);
+  let pareil = true;
+  for (const [methode, chemin, corps] of REQUETES.filter(([, c]) => /conversation\/(?:tour|arreter)|conversation\?relire|a-traiter|alix\/traces/.test(c))) {
+    const eteint = await appel(methode, chemin, { modules: MODULES_ETEINTS, corps, env: avecSocle(MODULES_ETEINTS) });
+    const allume = await appel(methode, chemin, { modules: MODULES_ALLUMES, corps, env: avecSocle(MODULES_ALLUMES) });
+    if (eteint.status !== allume.status || eteint.corps !== allume.corps || allume.status !== 404) {
+      pareil = false;
+      console.log(`    ${methode} ${chemin} : éteint ${eteint.status}, allumé ${allume.status}`);
+    }
+  }
+  cas("…socle réglé : le tour relu, l'arrêt, la relecture, les traces et « À traiter » (lignes envoi, WhatsApp et notes comprises) répondent 404 comme module éteint, sans appel au socle",
+    pareil && appelsPorte.length === 0, appelsPorte.join());
+  const julienLignes = JSON.parse((await appel("GET", "/api/gestion/alix/a-traiter", { courtier: JULIEN, env: avecSocle(MODULES_ALLUMES) })).corps).lignes;
+  const envoiJulien = julienLignes?.find((l) => l.genre === "envoi");
+  cas("…le compte de la liste a la ligne « Envoyer à Client Essai ? »", envoiJulien?.question === "Envoyer à Client Essai ?", JSON.stringify(julienLignes));
+  cas("…et la ligne « Visite fixée ? » du visiteur mis en relation sur WhatsApp", julienLignes?.some((l) => /^w-[0-9a-f]{16}$/.test(l.id) && l.personne?.nom === "Visiteur Essai"),
+    JSON.stringify(julienLignes));
+  const lance = await appel("POST", "/api/gestion/alix/conversation", { courtier: JULIEN, corps: JSON.stringify({ texte: "Fais une fiche." }), env: avecSocle(MODULES_ALLUMES) });
+  const tour = JSON.parse(lance.corps).tour;
+  const relu = await appel("GET", `/api/gestion/alix/conversation/tour?tour=${tour}`, { courtier: JULIEN, env: avecSocle(MODULES_ALLUMES) });
+  const reluGreg = await appel("GET", `/api/gestion/alix/conversation/tour?tour=${tour}`, { courtier: GREG, env: avecSocle(MODULES_ALLUMES) });
+  const arretGreg = await appel("POST", "/api/gestion/alix/conversation/arreter", { courtier: GREG, corps: JSON.stringify({ tour }), env: avecSocle(MODULES_ALLUMES) });
+  const arret = await appel("POST", "/api/gestion/alix/conversation/arreter", { courtier: JULIEN, corps: JSON.stringify({ tour }), env: avecSocle(MODULES_ALLUMES) });
+  cas("…le compte de la liste relit et arrête son tour ; Greg, sur ce même tour : 404 « Introuvable. »", lance.status === 202 && relu.status === 200
+    && JSON.parse(relu.corps).en_cours === true && arret.status === 200 && JSON.parse(arret.corps).arrete === true
+    && reluGreg.status === 404 && arretGreg.status === 404 && JSON.parse(reluGreg.corps).erreur === "Introuvable.", `${lance.status} ${relu.status} ${arret.status} ${reluGreg.status} ${arretGreg.status}`);
+  globalThis.fetch = avant;
 }
 
 // ── Le compte de la liste voit le module ────────────────────────

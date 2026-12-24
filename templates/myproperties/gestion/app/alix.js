@@ -17,6 +17,15 @@
 // chaque bien dans le fil chargé ; « Annuler » part à POST /alix/actions/<id>/annuler (409 : le refus prend sa place).
 // Le bloc « Suivi » de la fiche d'un bien (GET /alix/actions?bien=) est posé ici, par un MutationObserver sur #vue :
 // rendre() (app/menus.js) n'a ni événement ni crochet pour un module, et ce script ne touche à aucun autre fichier.
+//
+// Lot 5 (ce qu'Alix dit, plan du 18.12.2026, tâche 7) : sous une réponse qui porte `liste` (les biens de montrer_biens),
+// quatre cartes au plus, le prix seul, puis « Voir les N » qui ouvre le portefeuille sur `voir` (type et commune) ; sans
+// `voir`, pas de bouton. « Lequel ? » suivi d'une liste : les cartes se choisissent, le message de Greg d'avant repart
+// avec `bien`, et sa bulle porte la puce du bien le temps de la session. La phrase d'une annulation entre au fil avec la
+// carte du bien. Le fil se relit toutes les 30 s (GET ?relire=1, page visible, panneau ouvert ou fermé) ; fermé, un
+// message nouveau d'Alix passe le bouton en sable ; un même id ne fait jamais deux bulles. « Dans les notes ? » dans
+// « À traiter ». Le « Suivi » de la fiche d'un client dans Contacts (GET /alix/traces) et « Ajoutées par Alix » dans
+// Notes (app/notes.js, OUTILS_NOTES.auteurDe) : posés ici, comme le Suivi d'un bien.
 
 (() => {
   if (window.AlixPanneau) return;
@@ -31,6 +40,18 @@
     brouillon: "Fiche PDF en brouillon", rappel: "Rappel", appeler: "Appeler", whatsapp: "WhatsApp", contact: "Contact", fichePdf: "Fiche PDF",
     conversation: "Conversation", ajouter: "Ajouter aux contacts", nom: "Nom", nomVisiteur: "Nom du visiteur", enregistrer: "Enregistrer",
     nomManquant: "Nom manquant", terminee: "Terminée", fait: "Fait", faitDe: "Fait\u00a0: ", oui: "Oui", plusTard: "Plus tard",
+    // Les pièces et les fiches (lot 4) : la note « textes » et le plan, au mot près.
+    plus: "Ajouter", prendrePhoto: "Prendre une photo", joindre: "Joindre un document", photo: "Photo", retirer: "Retirer", pages: "pages",
+    pdf: "PDF", stop: "Arrêter", telecharger: "Télécharger", fermer: "Fermer", voirPhoto: "Voir la photo",
+    // Validés par Julien le 19.12.2026 : les noms lus de la carte en cours, des gestes d'envoi, des puces ; la cinquième pièce.
+    ficheEnCours: "Fiche PDF en cours, ", envoyerFicheA: "Envoyer la fiche à ", envoyerMessageA: "Envoyer le message à ", annulerEnvoiA: "Annuler l’envoi à ",
+    photoLue: "photo", quatrePieces: "Quatre pièces au plus.",
+    // Décision de Julien, 19.12.2026 : sous le nom d'une ligne « Envoyer à … ? » dont le message porte le mot de passe.
+    avecMotDePasse: "avec le mot de passe",
+    etapes: { photo: "Je regarde la photo", photos: "Je regarde les photos", texte: "J’écris le texte", page: "Je mets en page" },
+    // Lot 5 : la note « textes » de la maquette, au mot près ; les deux noms lus de Oui et Non, de la maquette.
+    lequel: "Lequel ?", bienEcran: "Bien à l’écran\u00a0: ", ajouteesParAlix: "Ajoutées par Alix", non: "Non",
+    ouiNotes: "Oui, dans les notes", nonNotes: "Non, ne rien noter",
   };
   const IC = {
     etoile: '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5C12.8 9.4 14.6 11.2 21.5 12C14.6 12.8 12.8 14.6 12 21.5C11.2 14.6 9.4 12.8 2.5 12C9.4 11.2 11.2 9.4 12 2.5Z"/></svg>',
@@ -44,6 +65,16 @@
     lien: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></svg>',
     doc: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>',
     msg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.1A8 8 0 1 1 20 12z"/></svg>',
+    // Lot 4 : le plus, son menu, la croix d'une pièce, Arrêter, Télécharger.
+    plus: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    photo: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>',
+    document: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>',
+    x: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    xGrand: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    arreter: '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor"/></svg>',
+    telecharger: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>',
+    // Lot 5 : la marque de « Dans les notes ? » (maquette, icQ).
+    question: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>',
     coche: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   };
   const CALME_AX = matchMedia("(prefers-reduced-motion: reduce)");
@@ -58,6 +89,17 @@
     biens: new Map(), clients: new Map(), envoi: new Set(), refus: new Map(), echecs: new Set(),
     // Le prix de chaque bien tel que la gestion l'affichait la dernière fois qu'une carte l'a lu (prixCarte).
     gestion: new Map(),
+    // Lot 4 : les pièces jointes pas encore envoyées ; le tour en cours (relu toutes les 1,5 s) ; la carte de la fiche
+    // qui se compose.
+    jointes: [], encours: null, compose: null,
+    // Un arrêt envoyé au socle et pas encore répondu : le bouton reste « Arrêter », éteint. Les adresses blob: des
+    // vignettes de photos jointes, rendues dès qu'elles ne servent plus.
+    arret: null, blobs: new Set(),
+    // Lot 5 : les ids déjà vus du fil (une bulle par id) et si une première lecture les a posés ; la relecture des 30 s en
+    // cours ; un compteur qui change à chaque envoi et à chaque lecture du fil (une relecture partie avant est jetée) ;
+    // le bien choisi sous chaque « Lequel ? » (id du message d'Alix → slug) ; la puce de bien de la bulle de Greg qui
+    // précède chaque réponse (id de la réponse → carte), le temps de la session.
+    connus: new Set(), base: false, relecture: false, genFil: 0, choisis: new Map(), puces: new Map(),
   };
   let D = {}; // les éléments du panneau
 
@@ -121,13 +163,14 @@
     panneau.innerHTML = `<div class="ax-pan-in"><div class="ax-pan-tete"></div>
 <div class="ax-taches" role="region" aria-label="${T.aTraiter}" hidden></div>
 <div class="ax-fil"><div class="ax-fil-in" role="log" aria-live="polite" aria-label="${T.fil}"></div></div>
-<div class="ax-saisie"><div class="ax-ligne"><label class="ax-cache" for="ax-champ">${T.etiquette}</label><input id="ax-champ" class="ax-champ" type="text" placeholder="${T.ecrire}" autocomplete="off" enterkeyhint="send" maxlength="4000">${dictee ? '<span class="ax-dictee"></span>' : ""}<button type="button" class="ax-envoyer" aria-label="${T.envoyer}" title="${T.envoyer}" disabled>${IC.envoyer}</button></div></div></div>`;
+<div class="ax-saisie"><div class="ax-jointes" hidden></div><div class="ax-ligne"><div class="ax-menu-plus" id="ax-menu-plus" role="menu" aria-label="${T.plus}" hidden><button type="button" role="menuitem" data-ax-prendre="photo">${IC.photo}<span>${T.prendrePhoto}</span></button><button type="button" role="menuitem" data-ax-prendre="document">${IC.document}<span>${T.joindre}</span></button></div><button type="button" class="ax-rond ax-plus" id="ax-plus" aria-label="${T.plus}" title="${T.plus}" aria-haspopup="menu" aria-controls="ax-menu-plus" aria-expanded="false">${IC.plus}</button><label class="ax-cache" for="ax-champ">${T.etiquette}</label><input id="ax-champ" class="ax-champ" type="text" placeholder="${T.ecrire}" autocomplete="off" enterkeyhint="send" maxlength="4000">${dictee ? '<span class="ax-dictee"></span>' : ""}<button type="button" class="ax-envoyer" aria-label="${T.envoyer}" title="${T.envoyer}" disabled>${IC.envoyer}</button></div><p class="ax-depot-err" role="alert" hidden></p><input type="file" class="ax-fichier" data-ax-fichier="photo" accept="image/*" capture="environment" hidden tabindex="-1"><input type="file" class="ax-fichier" data-ax-fichier="document" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden tabindex="-1"></div></div>`;
     app.insertBefore(bouton, bas && bas.parentNode === app ? bas : null);
     app.insertBefore(annonce, bas && bas.parentNode === app ? bas : null);
     app.insertBefore(panneau, bas && bas.parentNode === app ? bas : null);
     D = { bouton, annonce, panneau, fil: panneau.querySelector(".ax-fil"), log: panneau.querySelector(".ax-fil-in"), champ: panneau.querySelector("#ax-champ"),
       envoyer: panneau.querySelector(".ax-envoyer"), dictee: panneau.querySelector(".ax-dictee"), plan: document.getElementById("plan"), bas,
-      taches: panneau.querySelector(".ax-taches") };
+      taches: panneau.querySelector(".ax-taches"), plus: panneau.querySelector("#ax-plus"), menuPlus: panneau.querySelector("#ax-menu-plus"),
+      jointes: panneau.querySelector(".ax-jointes"), depotErr: panneau.querySelector(".ax-depot-err") };
     document.body.classList.add("ax-actif");
 
     bouton.addEventListener("click", () => basculer());
@@ -138,11 +181,14 @@
     D.champ.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); envoyer(); }
     });
-    D.envoyer.addEventListener("click", () => envoyer());
+    D.envoyer.addEventListener("click", () => (E.attente ? arreter() : envoyer()));
     D.log.addEventListener("click", clicGeste);
+    brancherPieces();
     // Le Suivi de la fiche d'un bien : #vue est réécrit à chaque rendre() (app/menus.js), sans événement ni crochet.
     const vue = document.getElementById("vue");
     if (vue) { new MutationObserver(suivreFiche).observe(vue, { childList: true }); suivreFiche(); }
+    // Notes réécrit sa liste sans réécrire #vue : « Ajoutées par Alix » suit tout le sous-arbre, seulement dans Notes.
+    if (vue) new MutationObserver(() => { if (S.vue === "notes") regrouperNotes(); }).observe(vue, { childList: true, subtree: true });
     D.fil.addEventListener("scroll", () => { if (resteEnHaut() < 120) chargerAncien(); }, { passive: true });
     // Sur iPhone, un toucher dans la barre du bas rabat le panneau (puis l'onglet fait son travail).
     if (bas) bas.addEventListener("click", () => { if (E.ouvert && TELEPHONE.matches) fermer(false); }, true);
@@ -153,6 +199,10 @@
     brancherTaches();
     // Le bouton passe en sable tant qu'une ligne attend : « À traiter » se lit dès le chargement.
     lireTaches();
+    // La relecture du fil (lot 5) : une première tout de suite, qui pose ce qui est déjà là, puis toutes les 30 s tant que
+    // le panneau est ouvert et la page visible ; revenir sur la page relit une fois, panneau ouvert ou fermé.
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") relire(); else clearTimeout(tRelecture); });
+    relire();
   }
 
   // ─── Ouvrir et fermer ────────────────────────────────────────────
@@ -163,6 +213,7 @@
     E.ouvert = true;
     E.nonLu = false;
     clearTimeout(tSerre);
+    planifierRelecture();
     mesurerBas();
     document.body.classList.add("ax-ouvert", "ax-serre");
     D.bouton.setAttribute("aria-expanded", "true");
@@ -172,7 +223,7 @@
     lireTaches();
     // Le curseur va dans le champ une fois le panneau posé ; sur iPhone, le clavier ne s'ouvre pas de lui-même.
     clearTimeout(tFocus);
-    if (!TELEPHONE.matches) tFocus = setTimeout(() => { if (E.ouvert) D.champ.focus({ preventScroll: true }); }, CALME_AX.matches ? 0 : 340);
+    if (!TELEPHONE.matches) tFocus = setTimeout(() => { if (E.ouvert && !D.panneau.contains(document.activeElement)) D.champ.focus({ preventScroll: true }); }, CALME_AX.matches ? 0 : 340);
   }
   // rendre : le focus était dans le panneau (Échap, le bouton) ; il revient sur le bouton d'Alix.
   function fermer(rendre) {
@@ -180,6 +231,7 @@
     if (rendre && D.panneau.contains(document.activeElement)) D.bouton.focus({ preventScroll: true });
     E.ouvert = false;
     clearTimeout(tFocus);
+    clearTimeout(tRelecture);
     finirFlux();
     if (moteur && moteur.etat === "ecoute") moteur.arreter();
     document.body.classList.remove("ax-ouvert");
@@ -238,6 +290,15 @@
       el.querySelector(".ax-meta-l").appendChild(gestes);
       dessinerGestes(m, derniereParBien());
     }
+    if (m.pieces && m.pieces.length) el.querySelector(".ax-meta-l").before(zonePieces(m));
+    // Lot 5 : la liste de biens d'une réponse, après ses cartes ; la puce du bien choisi sous la bulle de Greg.
+    if (m.de === "alix" && m.liste && m.liste.length) {
+      const z = Object.assign(document.createElement("div"), { className: "ax-liste" });
+      z.setAttribute("aria-live", "off");
+      (el.querySelector(".ax-cartes-m") || el.querySelector(".ax-bulle")).after(z);
+      dessinerListe(m);
+    }
+    if (m.de !== "alix" && m.bien) el.querySelector(".ax-meta-l").before(puceBien(m.bien));
     return el;
   }
 
@@ -258,6 +319,19 @@
       if (g !== null && g !== c.prix) relireTard(c.ref);
     }
     if (actions.length) m.actions = actions.map((a) => ({ ...a }));
+    // Lot 5 : la liste d'une réponse (25 biens au plus) ; chaque carte devient la plus récente de son bien, comme les autres.
+    const liste = (Array.isArray(brut.liste) ? brut.liste : []).filter((c) => c && c.genre === "bien" && typeof c.ref === "string").slice(0, 25);
+    for (const c of liste) {
+      E.biens.set(c.ref, { ...c });
+      poserPrix(c.ref, c.prix);
+      const g = prixGestion(c.ref);
+      if (g !== null && g !== c.prix) relireTard(c.ref);
+    }
+    if (liste.length) {
+      m.liste = liste.map((c) => c.ref);
+      const v = brut.voir;
+      m.voir = v && typeof v.type === "string" && v.type && typeof v.commune === "string" && v.commune ? { type: v.type, commune: v.commune } : null;
+    }
     // Le bien de chaque action a sa carte, même si la route ne l'a pas mise sous ce message.
     const refs = cartes.map((c) => c.genre + ":" + c.ref);
     for (const a of actions) if (!refs.includes("bien:" + a.bien) && E.biens.has(a.bien)) refs.push("bien:" + a.bien);
@@ -350,8 +424,10 @@
       [...zone.children].forEach((c, i) => SIG.set(c, { cle: items[i].cle, fixe: items[i].fixe, prix: items[i].prix }));
     }
     const avait = gestes.contains(document.activeElement);
+    // Plusieurs actions annulées dans un même message : « Annulé » une seule fois.
+    let annuleDit = false;
     const html = actions.map((a) => {
-      if (a.annulee) return `<span class="ax-annule">${T.annule}</span>`;
+      if (a.annulee) { if (annuleDit) return ""; annuleDit = true; return `<span class="ax-annule">${T.annule}</span>`; }
       if (E.refus.has(a.id)) return estDerniere(a) ? `<span class="ax-annule">${esc(E.refus.get(a.id))}</span>` : "";
       if (!estDerniere(a) || a.annulable === false) return "";
       const titre = (E.biens.get(a.bien) || {}).titre || "";
@@ -366,7 +442,10 @@
   // Une annulation, une réponse nouvelle : chaque message du fil se redessine (« dernière action » se juge sur tout le fil).
   function majGestes() {
     const derniere = derniereParBien();
-    for (const m of E.messages) if (m.el && aDesGestes(m)) dessinerGestes(m, derniere);
+    for (const m of E.messages) {
+      if (m.el && aDesGestes(m)) dessinerGestes(m, derniere);
+      if (m.el && m.liste) dessinerListe(m);
+    }
   }
   const actionDe = (id) => { for (const m of E.messages) for (const a of m.actions || []) if (a.id === id) return a; return null; };
   function annulerAction(id) {
@@ -383,7 +462,14 @@
       const b = E.biens.get(a.bien);
       if (b && a.genre === "prix") poserPrix(a.bien, a.avantTexte);
       else if (b && a.avant) Object.assign(b, { masquee: !!a.avant.masquee, archivee: !!a.avant.archivee });
-      annoncer(T.annule);
+      // Lot 5 : la phrase d'Alix (« Le prix de la villa de … est de nouveau … ») entre au fil avec la carte du bien ; lue
+      // par le fil (zone vivante), elle remplace l'annonce « Annulé ». Déjà là (même id) : rien de plus.
+      const p = r && r.message;
+      const dejaLa = p && p.id != null && p.id !== "" && E.connus.has(String(p.id));
+      if (p && typeof p.texte === "string" && p.texte.trim() && !dejaLa) {
+        ajouterMessage({ id: p.id ?? null, de: "alix", texte: p.texte, quand: p.quand ?? Date.now(), cartes: p.cartes });
+        auBas();
+      } else annoncer(T.annule);
       apresGeste([a.bien]);
     }).catch((e) => {
       // Refusée : le bien a changé ailleurs ; la gestion le relit, la carte montre son prix courant.
@@ -414,6 +500,17 @@
   function clicGeste(e) {
     const ann = e.target.closest("[data-ax-annuler]");
     if (ann) { if (!ann.disabled) annulerAction(ann.dataset.axAnnuler); return; }
+    // Lot 5 : une carte de « Lequel ? », « Voir les N ».
+    const choix = e.target.closest("[data-ax-choix]");
+    if (choix) { choisirBien(messageDe(choix), choix.dataset.axChoix); return; }
+    const voir = e.target.closest("[data-ax-voir-liste]");
+    if (voir) {
+      const m = messageDe(voir);
+      // Sans type ni commune communs, le portefeuille ne saurait pas filtrer : la liste s'ouvre en entier, sur place.
+      if (m && !m.voir) { m.deplie = true; dessinerListe(m); const z = m.el.querySelector(".ax-liste"); if (z && z.children[LISTE_VUE]) z.children[LISTE_VUE].focus({ preventScroll: true }); }
+      else voirListe(m);
+      return;
+    }
     const bien = e.target.closest("[data-ax-bien]");
     if (bien) {
       const slug = bien.dataset.axBien;
@@ -430,6 +527,82 @@
     }
   }
 
+  // ─── La liste d'une réponse, « Lequel ? » (lot 5, décisions 9 et 10) ──
+  // Quatre cartes au plus : la photo, le titre, le prix seul (le prix courant, comme les cartes du lot 2) ; « Voir les N »
+  // au-delà de quatre, seulement quand la liste a un type et une commune communs (`voir`). Sous « Lequel ? », les cartes
+  // se choisissent tant que Greg n'a rien écrit après (rechargé, une question déjà répondue ne se choisit plus) ; la
+  // choisie garde aria-current le temps de la session, et toutes ouvrent ensuite leur fiche.
+  const LISTE_VUE = 4;
+  const estLequel = (m) => m.de === "alix" && !!(m.liste && m.liste.length) && m.texte.replace(/\s+/g, " ").trim() === T.lequel;
+  const repondue = (m) => { const i = E.messages.indexOf(m); return i < 0 || E.messages.slice(i + 1).some((x) => x.de === "greg"); };
+  const messageDe = (el) => E.messages.find((m) => m.el && m.el.contains(el)) || null;
+  function carteListe(c, prix, attrs, courant) {
+    const vignette = c.vignette ? `<img src="${esc(c.vignette)}" alt="" loading="lazy" decoding="async">` : "";
+    return `<button type="button" class="ax-carte" ${attrs} aria-label="${esc(ariaBien(c, prix))}"${courant ? ' aria-current="true"' : ""}><span class="ax-carte-photo">${vignette}</span><span class="ax-carte-tx"><span class="ax-carte-t">${esc(c.titre)}</span>${sousTitreBien(c)}${prix ? `<span class="ax-carte-prix"><span>${esc(prix)}</span></span>` : ""}</span><span class="ax-chev">${IC.chev}</span></button>`;
+  }
+  // La commune et la référence, comme les cartes du lot 2 : c'est ce qui départage deux biens sous « Lequel ? ».
+  function sousTitreBien(c) {
+    const sous = [c.commune, c.reference].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join("");
+    return sous ? `<span class="ax-carte-s">${sous}</span>` : "";
+  }
+  function dessinerListe(m) {
+    const z = m.el && m.el.querySelector(".ax-liste");
+    if (!z) return;
+    const lequel = estLequel(m), choisi = m.id != null ? E.choisis.get(String(m.id)) || "" : "", ouvert = lequel && !choisi && !repondue(m);
+    const html = m.liste.slice(0, m.deplie ? m.liste.length : LISTE_VUE).map((ref) => E.biens.get(ref)).filter(Boolean).map((b) => carteListe(b, prixCarte(b.ref),
+      ouvert ? `data-ax-choix="${esc(b.ref)}"` : `data-ax-bien="${esc(b.ref)}"`, lequel && choisi === b.ref)).join("")
+      + (m.liste.length > LISTE_VUE && !m.deplie ? `<button type="button" class="ax-voir" data-ax-voir-liste>${T.voirLes.trimEnd()}\u00a0${m.liste.length}</button>` : "");
+    if (SIG.get(z) === html) return;
+    // Le focus reste sur la même carte (ou « Voir les N ») quand la liste se redessine.
+    const a = document.activeElement, i = z.contains(a) ? [...z.children].indexOf(a) : -1;
+    z.innerHTML = html;
+    SIG.set(z, html);
+    if (i >= 0 && z.children[i]) z.children[i].focus({ preventScroll: true });
+  }
+  // La puce du bien choisi, sous la bulle de Greg : la vignette ronde, le titre ; « Bien à l’écran : » pour le lecteur
+  // d'écran seulement.
+  function puceBien(b) {
+    const p = document.createElement("span");
+    p.className = "ax-contexte ax-puce-bien";
+    p.innerHTML = `<span class="ax-contexte-img">${b.vignette ? `<img src="${esc(b.vignette)}" alt="">` : ""}</span><span class="ax-contexte-t"><span class="ax-cache">${T.bienEcran}</span>${esc(b.titre || "")}</span>`;
+    return p;
+  }
+  const bienPuce = (ref) => { const b = E.biens.get(ref); return b ? { ref, titre: b.titre || "", vignette: b.vignette || "" } : null; };
+  // Un toucher sous « Lequel ? » : le message de Greg d'avant repart, avec le bien choisi.
+  function choisirBien(m, slug) {
+    if (!m || !estLequel(m) || m.id == null || E.choisis.has(String(m.id)) || repondue(m) || E.attente || E.arret || dicteeOccupee()) return;
+    const i = E.messages.indexOf(m), greg = E.messages.slice(0, i).findLast((x) => x.de === "greg" && x.texte.trim());
+    const bien = bienPuce(slug);
+    if (!greg || !bien) return;
+    E.choisis.set(String(m.id), slug);
+    dessinerListe(m);
+    envoyer({ texte: greg.texte.trim(), bien });
+  }
+  // « Voir les N » : le portefeuille sur le site, le groupe du type (« Maison » range aux Villas) et la commune communs à
+  // la liste ; sur iPhone, le panneau se rabat d'abord, comme pour la carte d'un bien. Le portefeuille filtre Dubaï et
+  // Marbella par quartier, pas par commune : là, le site seul tient lieu de commune.
+  function voirListe(m) {
+    const b = m && m.voir && m.liste.map((ref) => bienDe(ref)).find(Boolean);
+    if (!b) return;
+    if (TELEPHONE.matches) fermer(false);
+    // Comme « aller-site » (app/actions.js), puis le type et la commune ; les autres filtres et la recherche s'effacent.
+    Object.assign(S, { onglet: "", statut: "", trans: "", q: "", site: b.site, groupe: GROUPES[m.voir.type] || "Tous", vue: "portefeuille", bien: null });
+    S.lieu = lieu(b) === b.commune ? b.commune : "";
+    const q = document.getElementById("q");
+    if (q) q.value = "";
+    rendre();
+    remonter();
+  }
+  // Les puces de la session reviennent sous la bulle de Greg qui précède leur réponse, à chaque lecture du fil.
+  function rattacherPuces(liste) {
+    liste.forEach((m, i) => {
+      const b = m.de === "alix" && m.id != null && E.puces.get(String(m.id));
+      if (!b) return;
+      for (let j = i - 1; j >= 0; j--) if (liste[j].de === "greg") { liste[j].bien = b; break; }
+    });
+    return liste;
+  }
+
   // ─── Le Suivi de la fiche d'un bien (lot 2) ──────────────────────
   // Posé après les chiffres de la fiche (maquette : entre les chiffres et la Présentation), seulement s'il a une ligne.
   // La fiche se redessine souvent (rendre, rendreGarder) : le bloc revient de la dernière lecture, sans nouvel appel ;
@@ -441,6 +614,7 @@
     const slug = S.vue === "fiche" ? S.bien : null;
     if (slug !== SV.slug) { SV.slug = slug; SV.lignes = null; if (slug) lireSuivi(slug); }
     poserSuivi();
+    suivreContact();
   }
   function lireSuivi(slug) {
     const n = ++SV.demande;
@@ -453,7 +627,8 @@
   }
   // Une devise et son montant ne se séparent jamais en fin de ligne.
   const insecable = (t) => t.replace(/\b(CHF|EUR|AED) (?=\d)/g, "$1\u00a0");
-  function dateTrace(q) { const d = dateDe(q); return d ? nomJour(d) + ", " + heure(d) : ""; }
+  // Une trace qui porte déjà sa date (« Relancé le 19.12. ») : l'heure seule, la date n'est pas dite deux fois.
+  function dateTrace(q, texte = "") { const d = dateDe(q); return d ? (/\b\d{2}\.\d{2}\./.test(texte) ? heure(d) : nomJour(d) + ", " + heure(d)) : ""; }
   function poserSuivi() {
     const vue = document.getElementById("vue");
     if (!vue) return;
@@ -463,7 +638,7 @@
     // Le même bloc déjà posé ne bouge pas : l'observateur de #vue ne se relance pas sur lui-même.
     const cle = SV.slug + "|" + SV.version;
     if (ancien && ancien.dataset.cle === cle) return;
-    const html = SV.lignes.map((l) => `<div class="ax-trace"><span class="ax-trace-alix" role="img" aria-label="${T.parAlix}" title="${T.parAlix}">${IC.trace}</span><span class="ax-trace-t">${esc(insecable(l.texte))}</span><span class="ax-trace-q">${esc(dateTrace(l.quand))}</span></div>`).join("");
+    const html = SV.lignes.map((l) => `<div class="ax-trace"><span class="ax-trace-alix" role="img" aria-label="${T.parAlix}" title="${T.parAlix}">${IC.trace}</span><span class="ax-trace-t">${esc(insecable(l.texte))}</span><span class="ax-trace-q">${esc(dateTrace(l.quand, l.texte))}</span></div>`).join("");
     const bloc = document.createElement("div");
     bloc.className = "bloc ax-suivi";
     bloc.dataset.cle = cle;
@@ -472,6 +647,78 @@
     const apres = vue.querySelector(":scope > .specs") || vue.querySelector(":scope > .f-tete");
     if (apres) apres.after(bloc);
   }
+  // ─── Le Suivi de la fiche d'un client dans Contacts (lot 5, décision 7) ──
+  // Les traces des gestes de « À traiter » sur ce client (GET /alix/traces), chacune avec l'étoile et « Par Alix », dans un
+  // bloc « Suivi » après « Sa recherche » ; seulement s'il a une ligne. Relu en entrant sur la fiche et après une relance.
+  const RECHERCHE_ID = /^r[0-9a-f]{10}$/;
+  const CT = { id: null, traces: null, demande: 0, version: 0 };
+  function suivreContact() {
+    let id = null;
+    try { id = S.vue === "recherches" && allume("contacts") && RECHERCHE_ID.test(String(S.ouverte || "")) ? S.ouverte : null; } catch {}
+    if (id !== CT.id) { CT.id = id; CT.traces = null; if (id) lireTraces(id); }
+    poserTraces();
+  }
+  function lireTraces(id) {
+    const n = ++CT.demande;
+    API.tracesAlix(id).then((r) => {
+      if (CT.id !== id || CT.demande !== n) return;
+      CT.traces = Array.isArray(r.traces) ? r.traces.filter((t) => t && typeof t.texte === "string") : [];
+      CT.version++;
+      poserTraces();
+    }).catch(() => {});
+  }
+  function poserTraces() {
+    const vue = document.getElementById("vue");
+    if (!vue) return;
+    const cols = vue.querySelector(".cp-cols"), ancien = vue.querySelector(".ax-c-suivi");
+    const ici = cols && CT.id && S.ouverte === CT.id && CT.traces && CT.traces.length;
+    if (!ici) { if (ancien) ancien.remove(); return; }
+    const cle = CT.id + "|" + CT.version;
+    if (ancien && ancien.dataset.cle === cle && ancien.parentNode === cols) return;
+    const bloc = document.createElement("section");
+    bloc.className = "cp-bloc ax-c-suivi";
+    bloc.dataset.cle = cle;
+    bloc.innerHTML = `<h2>${T.suivi}</h2><div class="ax-suivi-l">${CT.traces.map((l) => `<div class="ax-trace"><span class="ax-trace-alix" role="img" aria-label="${T.parAlix}" title="${T.parAlix}">${IC.trace}</span><span class="ax-trace-t">${esc(insecable(l.texte))}</span><span class="ax-trace-q">${esc(dateTrace(l.quand, l.texte))}</span></div>`).join("")}</div>`;
+    if (ancien) ancien.remove();
+    const recherche = cols.querySelector(":scope > .cp-recherche");
+    if (recherche) recherche.after(bloc); else cols.prepend(bloc);
+  }
+
+  // ─── « Ajoutées par Alix » dans Notes (lot 5, décision 7) ────────
+  // Dans la colonne de la liste, quand elle est rangée par dates : les notes écrites par Alix (auteur « alix »), hors des
+  // épinglées, passent sous le titre « Ajoutées par Alix », juste après « Épinglées ». Notes réécrit sa liste souvent :
+  // chaque réécriture est reprise ici, sans rien toucher quand c'est déjà fait. Une recherche, un groupe, la corbeille
+  // (une seule section, sans titre) restent comme Notes les dessine.
+  function regrouperNotes() {
+    const O = window.OUTILS_NOTES;
+    if (!O || typeof O.auteurDe !== "function") return;
+    for (const boite of document.querySelectorAll("#n-liste, #n-sections")) regrouperDans(boite, O.auteurDe);
+  }
+  function regrouperDans(boite, auteurDe) {
+    const titre = (sec) => { const t = sec.querySelector(":scope > .n-sec-t"); return t ? t.textContent : ""; };
+    const secs = [...boite.querySelectorAll(":scope > .n-sec:not(.ax-n-alix)")];
+    if (!secs.some(titre)) return;
+    const aRanger = secs.filter((sec) => titre(sec) && titre(sec) !== "Épinglées")
+      .flatMap((sec) => [...sec.querySelectorAll(":scope > .n-ln[data-carte]")]).filter((b) => auteurDe(b.dataset.carte) === "alix");
+    if (!aRanger.length) return;
+    let groupe = boite.querySelector(":scope > .ax-n-alix");
+    if (!groupe) {
+      groupe = document.createElement("div");
+      groupe.className = "n-sec ax-n-alix";
+      groupe.innerHTML = `<div class="n-sec-t">${T.ajouteesParAlix}</div>`;
+      const epinglees = secs.find((sec) => titre(sec) === "Épinglées");
+      if (epinglees) epinglees.after(groupe); else boite.prepend(groupe);
+    }
+    const actif = document.activeElement;
+    for (const b of aRanger) { const sec = b.parentNode; groupe.appendChild(b); if (!sec.querySelector(":scope > .n-ln")) sec.remove(); }
+    // Chaque note du groupe porte l'étoile d'Alix, après son titre (maquette).
+    for (const b of groupe.querySelectorAll(":scope > .n-ln")) {
+      const t = b.querySelector(".n-ln-t");
+      if (t && !t.querySelector(".ax-trace-alix")) t.insertAdjacentHTML("beforeend", `<span class="n-ln-i ax-trace-alix" role="img" aria-label="${T.parAlix}">${IC.trace}</span>`);
+    }
+    if (actif && aRanger.includes(actif) && document.activeElement !== actif) actif.focus({ preventScroll: true });
+  }
+
   // Une suite de messages, avec la ligne du jour quand le jour change (le premier jour compris).
   function fragmentDe(messages, jourAvant) {
     const f = document.createDocumentFragment();
@@ -483,7 +730,13 @@
     }
     return { f, jour };
   }
-  function viderFil() { D.log.textContent = ""; E.dernierJour = ""; }
+  function viderFil() {
+    D.log.textContent = "";
+    E.dernierJour = "";
+    // Le fil redessiné : seules les vignettes des pièces encore jointes gardent leur adresse blob:.
+    const gardees = new Set(E.jointes.map((j) => j.url));
+    for (const u of [...E.blobs]) if (!gardees.has(u)) rendreBlob(u);
+  }
   function dessinerFil() {
     viderFil();
     if (!E.messages.length) { const p = document.createElement("p"); p.className = "ax-fil-vide"; p.textContent = T.aucun; D.log.appendChild(p); return; }
@@ -497,9 +750,11 @@
   function lireFil() {
     if (E.attente || E.flux || E.lecture) return;
     D.log.setAttribute("aria-busy", "true");
+    E.genFil++;
     const lecture = E.lecture = API.conversationAlix().then((r) => {
       if (E.lecture !== lecture || E.attente || E.flux) return;
-      E.messages = Array.isArray(r.messages) ? r.messages.map(lu) : [];
+      E.messages = rattacherPuces(rattacherDepots(Array.isArray(r.messages) ? r.messages.map(lu) : []));
+      connaitre(E.messages);
       E.suite = r.suite ?? null;
       E.lu = true;
       dessinerFil();
@@ -520,7 +775,7 @@
   // Un message de l'historique : sa forme, et ses gestes retenus (lot 2).
   function lu(brut) {
     const de = brut.de === "alix" ? "alix" : "greg";
-    const m = { id: brut.id ?? null, de, texte: texteDe(de, brut.texte), quand: brut.quand };
+    const m = { id: brut.id ?? null, de, texte: texteDe(de, brut.texte), quand: brut.quand, pieces: piecesLues(brut.pieces) };
     retenir(m, brut);
     return m;
   }
@@ -533,7 +788,8 @@
     const avant = E.suite;
     API.conversationAlix(avant).then((r) => {
       if (E.suite !== avant) return;
-      const plus = Array.isArray(r.messages) ? r.messages.map(lu) : [];
+      const plus = rattacherPuces(rattacherDepots(Array.isArray(r.messages) ? r.messages.map(lu) : []));
+      connaitre(plus);
       E.suite = r.suite ?? null;
       if (!plus.length) return;
       E.messages = plus.concat(E.messages);
@@ -548,18 +804,79 @@
   }
 
   // Un message au bout du fil ; rend son élément (les lots suivants y poseront cartes et gestes).
-  function ajouterMessage(m) {
+  // `pieces` : déjà lues (piecesLues) ; `surPlace` : le message prend la place d'un élément du fil (la carte qui se
+  // composait), sans arriver une seconde fois.
+  function ajouterMessage(m, surPlace) {
     if (!D.log) return null;
     const de = m.de === "alix" ? "alix" : "greg";
-    const msg = { id: m.id ?? null, de, texte: texteDe(de, m.texte), quand: m.quand ?? Date.now() };
+    const msg = { id: m.id ?? null, de, texte: texteDe(de, m.texte), quand: m.quand ?? Date.now(), pieces: Array.isArray(m.pieces) ? m.pieces : [] };
+    if (m.bien) msg.bien = m.bien;
     retenir(msg, m);
     E.messages.push(msg);
+    connaitre([msg], false);
+    // Greg écrit : un « Lequel ? » resté ouvert est répondu, ses cartes ouvrent la fiche.
+    if (de === "greg") for (const x of E.messages) if (x.el && estLequel(x)) dessinerListe(x);
     retirerVide();
     const d = dateDe(msg.quand), k = cleJour(d);
     if (d && k !== E.dernierJour) { D.log.appendChild(elementJour(d)); E.dernierJour = k; }
-    const el = elementMessage(msg, !CALME_AX.matches);
+    const el = elementMessage(msg, !CALME_AX.matches && !surPlace);
     D.log.appendChild(el);
     return el;
+  }
+
+  // ─── La relecture du fil (lot 5, décision 6) ─────────────────────
+  // Toutes les 30 s tant que le panneau est ouvert et la page visible (panneau fermé, le socle peut dormir ; le retour sur
+  // la page relit une fois) : GET ?relire=1 (la dernière page, sans
+  // prolonger la session). Jamais pendant un tour, une lecture du fil ou une réponse qui s'écrit ; une relecture partie
+  // avant un envoi ou une lecture est jetée (genFil). Un id déjà vu ne fait jamais une seconde bulle ; la bulle de Greg
+  // posée par le panneau (sans id) prend celui du fil quand le texte est le même. La première relecture (ou la première
+  // lecture du fil) pose ce qui est déjà là sans rien colorer. Ensuite, un message nouveau entre au fil s'il a été lu ;
+  // panneau fermé, un message nouveau d'Alix passe le bouton en sable.
+  const RELECTURE_MS = 30000;
+  let tRelecture = 0;
+  const cleId = (id) => (id === null || id === undefined || id === "" ? "" : String(id));
+  function connaitre(liste, base = true) { for (const m of liste) { const k = cleId(m.id); if (k) E.connus.add(k); } if (base) E.base = true; }
+  function planifierRelecture() {
+    clearTimeout(tRelecture);
+    if (document.visibilityState === "visible" && E.ouvert) tRelecture = setTimeout(relire, RELECTURE_MS);
+  }
+  function relire() {
+    clearTimeout(tRelecture);
+    if (document.visibilityState !== "visible") return;
+    if (E.relecture) return;
+    if (E.attente || E.flux || E.encours || E.lecture) { planifierRelecture(); return; }
+    const gen = E.genFil;
+    E.relecture = true;
+    API.relireAlix().then((r) => {
+      if (gen !== E.genFil || E.attente || E.flux || E.encours || E.lecture) return;
+      integrerRelus(Array.isArray(r && r.messages) ? r.messages : []);
+    }).catch(() => {}).finally(() => { E.relecture = false; planifierRelecture(); });
+  }
+  function integrerRelus(brutes) {
+    const lisibles = brutes.filter((b) => b && (b.de === "greg" || b.de === "alix") && typeof b.texte === "string" && cleId(b.id));
+    if (!E.base) { connaitre(lisibles); return; }
+    const neufs = [];
+    for (const b of lisibles) {
+      const k = cleId(b.id);
+      if (E.connus.has(k)) continue;
+      E.connus.add(k);
+      const de = b.de === "alix" ? "alix" : "greg", t = texteDe(de, b.texte);
+      const local = E.messages.find((m) => m.id == null && m.de === de && m.texte === t);
+      if (local) { local.id = b.id; continue; }
+      neufs.push(b);
+    }
+    if (!neufs.length) return;
+    if (E.lu) {
+      const enBas = Math.abs(D.fil.scrollTop) < 80;
+      for (const b of neufs) ajouterMessage({ ...b, pieces: piecesLues(b.pieces).filter((p) => p.origine !== "depot") });
+      majGestes();
+      if (enBas) auBas();
+    }
+    if (neufs.some((b) => b.de === "alix")) {
+      if (E.ouvert) annoncer(T.nouveau);
+      else { E.nonLu = true; majBouton(); }
+    }
+    lireTaches();
   }
 
   // ─── À traiter (lot 3, maquette : classes ax-taches, ax-tache-*) ──
@@ -590,6 +907,12 @@
       case "match": return { ic: IC.lien, nom: nombreDe(Number(l.nombre) || 0, "bien", "biens").replace("\u00a0", " ") + T.aRapprocher, quoi: T.match, va: true };
       case "brouillon": return { ic: IC.doc, nom: (l.bien && l.bien.titre) || "", quoi: T.brouillon, ouvrable: true };
       case "rappel": return { ic: IC.msg, nom: majuscule(String(l.texte || "")), quoi: T.rappel, coche: true };
+      // Lot 4 : l'envoi préparé par Alix, ses gestes toujours visibles (planche Alix-envoi) ; le document dessous s'il y en a un.
+      // Avec le mot de passe du bien : « <titre>, avec le mot de passe » ; sans titre, jamais « avec le mot de passe » seul.
+      case "envoi": return { ic: IC.doc, nom: String(l.question || "").replace(/ \?$/, "\u00a0?"),
+        quoi: l.motDePasse === true && l.titre ? l.titre + ", " + T.avecMotDePasse : l.document || "", ouverte: true };
+      // Lot 5 : « Dans les notes ? », le texte repris dessous, Oui et Non toujours à droite (maquette, avecOuiNon).
+      case "note": return { ic: IC.question, nom: String(l.question || "").replace(/ \?$/, "\u00a0?"), quoi: String(l.texte || ""), ouiNon: true };
       default: return null;
     }
   }
@@ -662,6 +985,11 @@
       }
       corps = gestes(gesteBouton(T.conversation, "Conversation avec " + qui, `data-ax-va="conversation" data-ax-id="${id}"`, false)
         + gesteBouton(T.ajouter, T.ajouter + " " + qui, `data-ax-etape="nom" data-ax-id="${id}"`, true));
+    } else if (l.genre === "envoi") {
+      // Le nom, à défaut le numéro ; « la fiche » s'il y a un document, sinon « le message ».
+      const dest = (l.personne && (l.personne.nom || l.personne.telephone)) || "";
+      corps = gestes(gesteBouton(T.envoyer, (l.document ? T.envoyerFicheA : T.envoyerMessageA) + dest, `data-ax-geste="envoyer" data-ax-id="${id}"`, true)
+        + gesteBouton(T.annuler, T.annulerEnvoiA + dest, `data-ax-geste="annuler" data-ax-id="${id}"`, false));
     } else if (l.genre === "brouillon") {
       corps = gestes(gesteBouton(T.fichePdf, T.fichePdf + " " + qui, `data-ax-va="fiche" data-ax-id="${id}"`, false)
         + gesteBouton(T.terminee, T.terminee + ", " + qui, `data-ax-geste="terminee" data-ax-id="${id}"`, true));
@@ -672,7 +1000,13 @@
     const v = vueLigne(l), id = att(l.id), ouverte = B.ouverte === l.id;
     const marque = `<span class="ax-tache-ini" aria-hidden="true">${v.ic || esc(v.ini || "")}</span>`;
     const tx = `<span class="ax-tache-tx"><span class="ax-tache-nom">${esc(v.nom)}</span><span class="ax-tache-quoi">${esc(v.quoi)}</span></span>`;
-    const aria = att(v.nom + ", " + minuscule(v.quoi));
+    const aria = att(v.quoi ? v.nom + ", " + (v.ouiNon ? v.quoi : minuscule(v.quoi)) : v.nom);
+    if (v.ouiNon) {
+      const err = B.erreur[l.id] ? `<p class="ax-tache-err">${esc(B.erreur[l.id])}</p>` : "";
+      return `<div class="ax-tache ax-tache-note" data-ax-tache="${id}"><div class="ax-tache-r"><div class="ax-tache-l" data-ax-ligne="${id}" tabindex="-1" role="group" aria-label="${aria}">${marque}${tx}</div><span class="ax-oui-non">${
+        gesteBouton(T.oui, T.ouiNotes, `data-ax-geste="oui" data-ax-id="${id}"`, false)}${gesteBouton(T.non, T.nonNotes, `data-ax-geste="non" data-ax-id="${id}"`, false)}</span></div>${err}</div>`;
+    }
+    if (v.ouverte) return `<div class="ax-tache ax-tache-ouverte" data-ax-tache="${id}"><div class="ax-tache-r"><div class="ax-tache-l" data-ax-ligne="${id}" tabindex="-1" role="group" aria-label="${aria}">${marque}${tx}</div></div>${zoneDe(l, v)}</div>`;
     const tete = v.coche
       ? `<div class="ax-tache-l" aria-label="${aria}" role="group">${marque}${tx}</div><button type="button" class="ax-tache-ok" data-ax-geste="fait" data-ax-id="${id}" data-ax-ligne="${id}" aria-label="${att(T.faitDe + v.nom)}" title="${T.fait}"${B.envoi ? " disabled" : ""}>${IC.coche}</button>`
       : `<button type="button" class="ax-tache-l" data-ax-ligne="${id}" aria-label="${aria}"${v.ouvrable ? ` aria-expanded="${ouverte}"` : ""}>${marque}${tx}</button>`;
@@ -786,6 +1120,8 @@
       if (r.trace === true) lireFil();
       // La fiche du client (relance) ou le contact ajouté (visiteur) : Contacts relit ses recherches.
       if (l.genre === "relance" || l.genre === "visiteur") relireContacts();
+      // La relance faite ou reportée laisse sa trace dans la fiche du client (lot 5).
+      if (l.genre === "relance" && CT.id && CT.id === l.ref) lireTraces(l.ref);
       apresTraiter(l.id, index);
     }).catch((e) => {
       B.envoi = "";
@@ -817,19 +1153,275 @@
     }).catch(() => {});
   }
 
+  // ─── Les pièces (lot 4, maquette : planches Alix-document, Alix-photo, Alix-envoi) ──
+  // Le plus à gauche du champ ouvre son menu : « Prendre une photo » (l'appareil photo au téléphone), « Joindre un
+  // document » (PDF, JPEG, PNG, WebP). Le fichier part tout de suite (POST /alix/pieces) ; sa puce se pose au-dessus du
+  // champ, la croix la retire ; un refus du serveur s'écrit sous le champ. Quatre pièces au plus. Envoyer attend la fin
+  // des dépôts et part avec leurs ids. Sous la bulle de Greg, ses pièces ; sous la réponse d'Alix, les siennes (une fiche
+  // est une carte, une photo une vignette, un lien un lien). Un clic ouvre l'aperçu par-dessus la gestion.
+  const PIECES_MAX = 4;
+  const GENRES_PIECE = new Set(["document", "image", "lien"]);
+  // Une pièce telle que la route la rend ({id, nom, type, taille, genre, origine, legende, lien?}), lisible.
+  function piecesLues(brutes) {
+    return (Array.isArray(brutes) ? brutes : []).filter((p) => p && GENRES_PIECE.has(p.genre) && (typeof p.id === "string" || p.url) && (p.genre !== "lien" || typeof p.lien === "string"))
+      .map((p) => ({ id: p.id ?? null, nom: String(p.nom ?? ""), genre: p.genre, type: String(p.type ?? ""), legende: typeof p.legende === "string" ? p.legende : "",
+        lien: p.lien || "", origine: p.origine === "depot" ? "depot" : p.origine === "alix" ? "alix" : "", url: p.url || "", pages: Number.isInteger(p.pages) && p.pages > 0 ? p.pages : 0 }));
+  }
+  // Les dépôts de Greg sont rangés sous la réponse d'Alix qui les a lus (gestion/alix.mjs) : ils reviennent sous la bulle
+  // de Greg qui la précède dans la même page du fil.
+  function rattacherDepots(liste) {
+    liste.forEach((m, i) => {
+      if (m.de !== "alix" || !m.pieces.some((p) => p.origine === "depot")) return;
+      const depots = m.pieces.filter((p) => p.origine === "depot");
+      m.pieces = m.pieces.filter((p) => p.origine !== "depot");
+      for (let j = i - 1; j >= 0; j--) if (liste[j].de === "greg") { liste[j].pieces = (liste[j].pieces || []).concat(depots); break; }
+    });
+    return liste;
+  }
+  const urlPiece = (p, telecharger) => (p.url && !p.id ? p.url : p.id ? API.pieceAlix(p.id, telecharger) : "");
+  const titrePiece = (p) => (p.legende || p.nom || "").trim();
+  // « PDF », et « N pages » quand le nombre est connu.
+  const sousPdf = (p) => `<span>${T.pdf}</span>${p.pages ? `<span>${p.pages}\u00a0${T.pages}</span>` : ""}`;
+  const pageHtml = (greg) => `<span class="ax-doc-vis" aria-hidden="true"><span class="ax-page${greg ? " ax-page-mandat" : ""}"><span class="ax-page-couv"></span><i></i><i></i><i></i><i></i></span></span>`;
+  const PIECE_EL = new WeakMap();
+  function zonePieces(m) {
+    const z = document.createElement("div");
+    z.className = "ax-pieces-m";
+    const greg = m.de !== "alix";
+    z.innerHTML = m.pieces.map((p) => {
+      if (p.genre === "image") return `<button type="button" class="ax-photo-btn" data-ax-voir aria-label="${T.voirPhoto}"><img class="ax-photo-msg" src="${esc(urlPiece(p))}" alt="" loading="lazy" decoding="async"></button>`;
+      if (p.genre === "lien") return `<a class="ax-carte ax-carte-lien" href="${esc(p.lien)}" target="_blank" rel="noopener"><span class="ax-doc-vis" aria-hidden="true">${IC.lien}</span><span class="ax-carte-tx"><span class="ax-carte-t">${esc(titrePiece(p))}</span></span><span class="ax-chev">${IC.chev}</span></a>`;
+      const t = titrePiece(p);
+      return `<button type="button" class="ax-carte ax-carte-doc" data-ax-voir aria-label="${esc([t, T.pdf, p.pages ? p.pages + " " + T.pages : ""].filter(Boolean).join(", "))}">${pageHtml(greg)}<span class="ax-carte-tx"><span class="ax-carte-t">${esc(t)}</span><span class="ax-carte-s">${sousPdf(p)}</span></span><span class="ax-chev">${IC.chev}</span></button>`;
+    }).join("");
+    const voir = z.querySelectorAll("[data-ax-voir]"), vues = m.pieces.filter((p) => p.genre !== "lien");
+    voir.forEach((b, i) => PIECE_EL.set(b, vues[i]));
+    return z;
+  }
+
+  function brancherPieces() {
+    // Une pièce du fil (vignette, carte d'un PDF) ouvre l'aperçu.
+    D.log.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-ax-voir]");
+      const p = b && PIECE_EL.get(b);
+      if (p) ouvrirApercu(p, b);
+    });
+    D.plus.addEventListener("click", () => (D.menuPlus.hidden ? ouvrirMenuPlus() : fermerMenuPlus(true)));
+    D.menuPlus.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-ax-prendre]");
+      if (!b) return;
+      fermerMenuPlus(false);
+      // Le choix du fichier s'ouvre dans le geste de Greg (sinon le navigateur le refuse).
+      D.panneau.querySelector(`[data-ax-fichier="${b.dataset.axPrendre}"]`).click();
+    });
+    D.menuPlus.addEventListener("keydown", (e) => {
+      const items = [...D.menuPlus.querySelectorAll("button")], i = items.indexOf(document.activeElement);
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fermerMenuPlus(true); }
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus(); }
+      else if (e.key === "Home" || e.key === "End") { e.preventDefault(); items[e.key === "Home" ? 0 : items.length - 1].focus(); }
+      else if (e.key === "Tab") fermerMenuPlus(false);
+    });
+    // Le focus qui sort du menu (ailleurs que sur le plus) le referme.
+    D.menuPlus.addEventListener("focusout", (e) => { if (e.relatedTarget && !D.menuPlus.contains(e.relatedTarget) && e.relatedTarget !== D.plus) fermerMenuPlus(false); });
+    // Un appui ailleurs referme le menu.
+    document.addEventListener("pointerdown", (e) => { if (!D.menuPlus.hidden && !D.menuPlus.contains(e.target) && !D.plus.contains(e.target)) fermerMenuPlus(false); }, true);
+    for (const f of D.panneau.querySelectorAll(".ax-fichier")) f.addEventListener("change", () => { const l = [...f.files]; f.value = ""; joindreFichiers(l); });
+    D.jointes.addEventListener("click", (e) => {
+      const x = e.target.closest("[data-ax-retirer]");
+      if (x) { retirerJointe(Number(x.dataset.axRetirer), true); return; }
+      // L'aperçu d'une pièce jointe : seulement une fois son id revenu, sur la route de la pièce, jamais sur le fichier local.
+      const v = e.target.closest("[data-ax-voir-j]");
+      if (v) { const j = E.jointes.find((y) => y.cle === Number(v.dataset.axVoirJ)); if (j && j.id) ouvrirApercu({ id: j.id, nom: j.nom, genre: j.genre, type: j.type }, v); }
+    });
+  }
+  function ouvrirMenuPlus() {
+    if (D.plus.disabled) return;
+    D.menuPlus.hidden = false;
+    D.plus.setAttribute("aria-expanded", "true");
+    D.menuPlus.querySelector("button").focus({ preventScroll: true });
+  }
+  function fermerMenuPlus(rendre) {
+    if (D.menuPlus.hidden) return;
+    D.menuPlus.hidden = true;
+    D.plus.setAttribute("aria-expanded", "false");
+    if (rendre) D.plus.focus({ preventScroll: true });
+  }
+
+  let nJointe = 0;
+  function erreurDepot(t) {
+    D.depotErr.textContent = t || "";
+    D.depotErr.hidden = !t;
+  }
+  // Une vignette locale seulement pour une photo d'un type que le serveur accepte ; rendue dès qu'elle ne sert plus.
+  const PHOTO_ACCEPTEE = /^image\/(jpeg|png|webp)$/;
+  function blobDe(f) { const u = URL.createObjectURL(f); E.blobs.add(u); return u; }
+  function rendreBlob(u) { if (u && E.blobs.delete(u)) URL.revokeObjectURL(u); }
+  // Les dépôts partent un par un, dans l'ordre : un seul fichier à la fois en mémoire du serveur.
+  let fileDepots = Promise.resolve();
+  function joindreFichiers(liste) {
+    erreurDepot("");
+    const place = Math.max(0, PIECES_MAX - E.jointes.length);
+    // Au-delà de quatre, les fichiers en trop ne partent pas ; le message reste jusqu'au retrait d'une pièce.
+    if (liste.length > place) erreurDepot(T.quatrePieces);
+    for (const f of liste.slice(0, place)) {
+      const photo = PHOTO_ACCEPTEE.test(f.type || "");
+      const j = { cle: ++nJointe, id: null, nom: f.name || "", genre: photo ? "image" : "document", type: f.type || "", url: photo ? blobDe(f) : "", etat: "envoi" };
+      E.jointes.push(j);
+      fileDepots = fileDepots.then(() => deposerJointe(j, f));
+    }
+    dessinerJointes();
+    majEnvoi();
+    if (E.ouvert && !AU_DOIGT.matches) D.champ.focus({ preventScroll: true });
+  }
+  // Ne lève pas : la file continue après un refus. Une pièce retirée avant son tour ne part pas.
+  function deposerJointe(j, f) {
+    if (!E.jointes.includes(j)) return null;
+    return API.deposerAlix(f).then((r) => {
+      const p = (r && r.piece) || {};
+      if (!E.jointes.includes(j)) return;
+      if (typeof p.id !== "string") throw new Error("");
+      Object.assign(j, { id: p.id, nom: p.nom || j.nom, genre: p.genre === "image" ? "image" : "document", type: p.type || j.type, etat: "ok" });
+      dessinerJointes();
+      majEnvoi();
+    }).catch((e) => {
+      if (!E.jointes.includes(j)) return;
+      retirerJointe(j.cle, false);
+      // Le refus du serveur, tel quel (gestion/alix-pieces.mjs : type refusé, trop lourd).
+      erreurDepot((e && e.message) || T.sansReponse);
+    });
+  }
+  function retirerJointe(cle, rendre) {
+    const i = E.jointes.findIndex((j) => j.cle === cle);
+    if (i < 0) return;
+    rendreBlob(E.jointes[i].url);
+    E.jointes.splice(i, 1);
+    if (rendre && D.depotErr.textContent === T.quatrePieces) erreurDepot("");
+    dessinerJointes();
+    majEnvoi();
+    if (!rendre) return;
+    // Le focus va à la croix de la pièce qui prend la place, sinon au champ.
+    const suivante = D.jointes.querySelectorAll("[data-ax-retirer]")[Math.min(i, E.jointes.length - 1)];
+    (suivante || D.champ).focus({ preventScroll: true });
+  }
+  function dessinerJointes() {
+    D.jointes.hidden = !E.jointes.length;
+    D.jointes.innerHTML = E.jointes.map((j) => {
+      const photo = j.genre === "image";
+      const ic = photo && j.url ? `<img src="${esc(j.url)}" alt="">` : IC.document.replace(/width="20" height="20"/, 'width="14" height="14"');
+      return `<span class="ax-contexte ax-jointe${j.etat === "envoi" ? " ax-en-depot" : ""}"${j.etat === "envoi" ? ' aria-busy="true"' : ""}><span class="ax-piece-ic">${ic}</span><button type="button" class="ax-contexte-t ax-piece-voir" data-ax-voir-j="${j.cle}" aria-label="${att(j.nom + ", " + (photo ? T.photoLue : T.pdf))}"${j.id ? "" : " disabled"}>${photo ? T.photo : esc(j.nom)}</button><button type="button" class="ax-piece-x" data-ax-retirer="${j.cle}" aria-label="${T.retirer}" title="${T.retirer}">${IC.x}</button></span>`;
+    }).join("");
+    D.plus.disabled = E.jointes.length >= PIECES_MAX;
+  }
+
+  // ─── L'aperçu (planche Alix-document) ──
+  // Par-dessus la gestion, le fond inerte : le PDF dans le lecteur du navigateur, ou la photo en grand ; « Télécharger »,
+  // « Fermer » (la croix, Échap) ; le focus revient à ce qui l'a ouvert. Sur iPhone et iPad, Safari ne montre que la
+  // première page d'un PDF dans une <iframe> : le PDF s'ouvre alors dans un nouvel onglet. « Modifier » n'y est pas : la
+  // pièce ne dit pas de quel bien du site vient une fiche.
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const AP = { el: null, retour: null, inertes: [] };
+  function ouvrirApercu(p, depuis) {
+    const url = urlPiece(p), pdf = p.genre !== "image";
+    if (!url) return;
+    if (pdf && IOS) { window.open(url, "_blank", "noopener"); return; }
+    fermerApercu(false);
+    const titre = pdf ? titrePiece(p) : T.photo;
+    const tele = p.id ? urlPiece(p, true) : url;
+    const el = document.createElement("div");
+    el.className = "ax-apercu";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-modal", "true");
+    el.setAttribute("aria-labelledby", "ax-ap-t");
+    el.tabIndex = -1;
+    el.innerHTML = `<div class="ax-ap-haut"><div class="ax-ap-tx"><span class="ax-ap-t" id="ax-ap-t">${esc(titre)}</span>${pdf ? `<span class="ax-ap-s">${sousPdf(p)}</span>` : ""}</div>`
+      + `<a class="ax-ap-btn ax-ap-tele" href="${esc(tele)}" download="${esc(p.nom || "")}" aria-label="${T.telecharger}">${IC.telecharger}<span>${T.telecharger}</span></a>`
+      + `<button type="button" class="ax-ap-btn ax-ap-x" aria-label="${T.fermer}" title="${T.fermer}">${IC.xGrand}</button></div>`
+      + `<div class="ax-ap-corps">${pdf ? `<iframe class="ax-ap-pdf" src="${esc(url)}" title="${esc(titre)}"></iframe>` : `<img class="ax-ap-photo" src="${esc(url)}" alt="">`}</div>`;
+    el.querySelector(".ax-ap-x").addEventListener("click", () => fermerApercu(true));
+    el.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fermerApercu(true); } });
+    // Le fond ne se lit ni ne se focalise.
+    AP.inertes = [...document.body.children].filter((x) => !x.inert && x.tagName !== "SCRIPT");
+    AP.inertes.forEach((x) => { x.inert = true; });
+    document.body.appendChild(el);
+    AP.el = el;
+    AP.retour = depuis || document.activeElement;
+    el.querySelector(".ax-ap-x").focus({ preventScroll: true });
+  }
+  function fermerApercu(rendre) {
+    if (!AP.el) return;
+    AP.el.remove();
+    AP.el = null;
+    AP.inertes.forEach((x) => { x.inert = false; });
+    AP.inertes = [];
+    // L'iPhone garde la gestion inerte sous le panneau ouvert.
+    poserInerte();
+    const r = AP.retour;
+    AP.retour = null;
+    if (rendre && r && r.isConnected) r.focus({ preventScroll: true });
+  }
+
+  // ─── La fiche qui se compose (décision 4 du lot 4) ──
+  // Pendant un tour long, le socle dit ses étapes ; dès la première, la carte de la fiche entre dans le fil à la place des
+  // trois points : la petite page se remplit, l'étape s'écrit dessous. À la fin, la réponse prend sa place.
+  const texteEtape = (e) => (e.code === "photos" ? (e.n === 1 ? T.etapes.photo : T.etapes.photos) : T.etapes[e.code] || "");
+  function poserEtapes(etapes) {
+    const e = (Array.isArray(etapes) ? etapes : []).filter((x) => x && texteEtape(x)).at(-1);
+    if (!e) return;
+    const t = texteEtape(e);
+    if (!E.compose) {
+      retirerPoints();
+      const el = document.createElement("div");
+      el.className = "ax-msg alix ax-compose-m" + (CALME_AX.matches ? "" : " ax-nouveau");
+      el.innerHTML = `<div class="ax-pieces-m"><div class="ax-carte ax-carte-doc ax-compose" role="img">${pageHtml(false)}<span class="ax-carte-tx"><span class="ax-carte-t"></span><span class="ax-carte-s"><span>${T.pdf}</span><span class="ax-etape"></span></span></span><span class="ax-chev">${IC.chev}</span></div></div>`;
+      D.log.appendChild(el);
+      E.compose = el;
+      auBas();
+    }
+    const s = E.compose.querySelector(".ax-etape");
+    if (s.textContent !== t) {
+      s.textContent = t;
+      E.compose.querySelector(".ax-compose").setAttribute("aria-label", T.ficheEnCours + t);
+      if (!CALME_AX.matches) { s.classList.remove("ax-etape-neuve"); void s.offsetWidth; s.classList.add("ax-etape-neuve"); }
+    }
+  }
+  function retirerCompose() { if (E.compose) { E.compose.remove(); E.compose = null; } }
+
   // ─── Écrire à Alix ───────────────────────────────────────────────
   const dicteeOccupee = () => !!(moteur && moteur.occupe);
-  function majEnvoi() { D.envoyer.disabled = E.attente || dicteeOccupee() || !D.champ.value.trim(); }
+  // Pendant l'attente, le bouton d'envoi devient « Arrêter » : le même bouton, qui garde le focus quand il change.
+  function majEnvoi() {
+    const arret = E.attente || !!E.arret;
+    if (D.envoyer.classList.contains("ax-arreter") !== arret) {
+      D.envoyer.classList.toggle("ax-arreter", arret);
+      D.envoyer.innerHTML = arret ? IC.arreter : IC.envoyer;
+      D.envoyer.setAttribute("aria-label", arret ? T.stop : T.envoyer);
+      D.envoyer.title = arret ? T.stop : T.envoyer;
+    }
+    // Le serveur demande un texte, même avec une pièce (gestion/alix.mjs : « Message vide. »). Un arrêt pas encore
+    // répondu : « Arrêter » éteint.
+    D.envoyer.disabled = !!E.arret || (!arret && (dicteeOccupee() || !D.champ.value.trim() || E.jointes.some((j) => j.etat !== "ok")));
+  }
 
   let points = null;
-  function envoyer() {
-    const texte = D.champ.value.trim();
-    if (!texte || E.attente || dicteeOccupee()) return;
+  // Le tour : la réponse du POST, ou 202 puis la relecture toutes les 1,5 s. Le socle coupe un tour à 240 s : le panneau
+  // attend 280 s au plus. Une relecture en panne (5xx, réseau) se réessaie ; trois de suite, « Pas de réponse ».
+  const RELIRE_MS = 1500, TOUR_MAX_MS = 280000, ECHECS_MAX = 3;
+  // `choix` (lot 5) : {texte, bien} sous « Lequel ? » ; le champ et les pièces jointes restent où ils sont.
+  function envoyer(choix) {
+    const texte = choix ? choix.texte : D.champ.value.trim();
+    if (!texte || E.attente || E.arret || dicteeOccupee() || (!choix && E.jointes.some((j) => j.etat !== "ok"))) return;
     // Une réponse encore en train de s'écrire s'achève d'un coup.
     finirFlux();
-    const mien = ajouterMessage({ de: "greg", texte, quand: Date.now() });
-    D.champ.value = "";
+    fermerMenuPlus(false);
+    let jointes = [];
+    if (!choix) { erreurDepot(""); jointes = E.jointes.splice(0); dessinerJointes(); }
+    // Sous la bulle, les pièces lues sur leur route : les vignettes locales ne servent plus.
+    const mien = ajouterMessage({ de: "greg", texte, quand: Date.now(), bien: choix ? choix.bien : null, pieces: piecesLues(jointes.map((j) => ({ id: j.id, nom: j.nom, genre: j.genre, type: j.type }))) });
+    for (const j of jointes) rendreBlob(j.url);
+    if (!choix) D.champ.value = "";
     E.attente = true;
+    E.genFil++;
+    const tour = E.encours = { id: null, arrete: false, debut: Date.now(), mien, t: 0, echecs: 0, bien: choix ? choix.bien : null };
     majEnvoi();
     // Les trois points, aussi longtemps qu'Alix met à répondre ; « Alix écrit » est lu dans le fil.
     points = document.createElement("div");
@@ -837,22 +1429,107 @@
     points.innerHTML = `<span class="ax-ecrit"><span class="ax-cache">${T.ecrit}</span><i></i><i></i><i></i></span>`;
     D.log.appendChild(points);
     auBas();
-    API.ecrireAlix(texte).then((r) => {
-      const reponse = typeof r.reponse === "string" ? r.reponse.trim() : "";
-      if (!reponse) throw new Error(T.sansReponse);
-      retirerPoints();
-      E.attente = false;
-      majEnvoi();
-      recevoir({ id: r.id, texte: reponse, quand: r.quand ?? Date.now(), cartes: r.cartes, actions: r.actions });
+    API.ecrireAlix(texte, jointes.map((j) => j.id), choix ? choix.bien.ref : null).then((r) => {
+      if (tour.arrete) {
+        // Arrêté avant le 202 : l'arrêt part dès que le tour est connu ; un tour déjà fini s'affiche.
+        if (r && r.en_cours === true && typeof r.tour === "string") { tour.id = r.tour; arreterAuSocle(tour); return; }
+        afficherFini(r);
+        finArret(tour);
+        return;
+      }
+      if (E.encours !== tour) return;
+      if (r && r.en_cours === true && typeof r.tour === "string") { tour.id = r.tour; relireTour(tour); return; }
+      finirTour(tour, r);
     }).catch(() => {
-      retirerPoints();
-      E.attente = false;
-      majEnvoi();
-      const l = mien && mien.querySelector(".ax-meta-l");
-      if (l) { const s = document.createElement("span"); s.className = "ax-echec"; s.textContent = T.sansReponse; l.appendChild(s); }
-      annoncer(T.sansReponse);
-      rendreFocus();
+      if (tour.arrete) { finArret(tour); return; }
+      if (E.encours === tour) echecTour(tour);
     });
+  }
+  function relireTour(tour) {
+    tour.t = setTimeout(() => {
+      if (E.encours !== tour || tour.arrete) return;
+      API.tourAlix(tour.id).then((r) => {
+        if (E.encours !== tour || tour.arrete) return;
+        tour.echecs = 0;
+        if (r && r.en_cours === true) {
+          poserEtapes(r.etapes);
+          if (Date.now() - tour.debut > TOUR_MAX_MS) echecTour(tour);
+          else relireTour(tour);
+          return;
+        }
+        finirTour(tour, r);
+      }).catch((e) => {
+        if (E.encours !== tour || tour.arrete) return;
+        // Une panne passagère (502 du socle qui se réveille, réseau) : la relecture suivante ; un refus (404 : tour
+        // inconnu), tout de suite « Pas de réponse ». Le serveur finit le tour au prochain chargement du fil.
+        const passagere = !e || !e.statut || e.statut >= 500;
+        if (passagere && ++tour.echecs < ECHECS_MAX && Date.now() - tour.debut <= TOUR_MAX_MS) relireTour(tour);
+        else echecTour(tour);
+      });
+    }, RELIRE_MS);
+  }
+  function finirTour(tour, r) {
+    const reponse = r && typeof r.reponse === "string" ? r.reponse.trim() : "";
+    if (!reponse) return echecTour(tour);
+    const compose = E.compose;
+    E.compose = null;
+    retirerPoints();
+    // La puce du bien choisi reste sous la bulle de Greg le temps de la session, rangée avec l'id de la réponse.
+    if (tour.bien && cleId(r.id)) E.puces.set(cleId(r.id), tour.bien);
+    E.encours = null;
+    E.attente = false;
+    majEnvoi();
+    afficherFini(r, compose);
+  }
+  // La réponse finie d'un tour, au bout du fil ; `compose` : la carte de la fiche qui se composait, remplacée.
+  function afficherFini(r, compose) {
+    const reponse = r && typeof r.reponse === "string" ? r.reponse.trim() : "";
+    if (!reponse) return;
+    // Les textes gardés par les outils (un mot de passe) : des messages d'Alix sous sa réponse, rangés nulle part.
+    const messages = (Array.isArray(r.messages) ? r.messages : []).filter((t) => typeof t === "string" && t.trim());
+    recevoir({ id: r.id, texte: reponse, quand: r.quand ?? Date.now(), cartes: r.cartes, actions: r.actions, liste: r.liste, voir: r.voir,
+      pieces: piecesLues(r.pieces).filter((p) => p.origine !== "depot") }, { remplace: compose || null, messages });
+  }
+  function echecTour(tour) {
+    clearTimeout(tour.t);
+    retirerPoints();
+    retirerCompose();
+    E.encours = null;
+    E.attente = false;
+    majEnvoi();
+    const l = tour.mien && tour.mien.querySelector(".ax-meta-l");
+    if (l) { const s = document.createElement("span"); s.className = "ax-echec"; s.textContent = T.sansReponse; l.appendChild(s); }
+    annoncer(T.sansReponse);
+    rendreFocus();
+  }
+  // « Arrêter » : la carte en cours part, l'attente cesse ; le socle annule le tour (avant le 202, dès qu'il le donne).
+  // Jusqu'à sa réponse, le bouton reste « Arrêter », éteint. {arrete: false} : le tour avait déjà fini ; il est relu une
+  // fois, pour l'afficher et ranger ses pièces.
+  function arreter() {
+    const tour = E.encours;
+    if (!tour || E.arret) return;
+    tour.arrete = true;
+    clearTimeout(tour.t);
+    retirerPoints();
+    retirerCompose();
+    E.encours = null;
+    E.attente = false;
+    E.arret = tour;
+    majEnvoi();
+    // Le bouton s'éteint : le curseur va au champ d'écriture, comme avant.
+    if (!AU_DOIGT.matches) D.champ.focus({ preventScroll: true });
+    if (tour.id) arreterAuSocle(tour);
+  }
+  function arreterAuSocle(tour) {
+    API.arreterAlix(tour.id)
+      .then((r) => (r && r.arrete === false ? API.tourAlix(tour.id).then((f) => { if (f && f.en_cours !== true) afficherFini(f); }) : null))
+      .catch(() => {})
+      .finally(() => finArret(tour));
+  }
+  function finArret(tour) {
+    if (E.arret !== tour) return;
+    E.arret = null;
+    majEnvoi();
   }
   function retirerPoints() { if (points) { points.remove(); points = null; } }
   // Après une réponse, le curseur revient au champ (au clavier ; au doigt, le clavier ne se rouvre pas de lui-même).
@@ -865,11 +1542,15 @@
   // La réponse arrive entière ; elle s'écrit mot à mot, environ 7 mots par seconde, un temps après une virgule ou un
   // point ; les trois derniers mots finissent leur fondu. Tout d'un coup si le système demande moins d'animation, ou
   // panneau fermé.
-  function recevoir(m) {
+  // `plus.remplace` : la carte de la fiche qui se composait ; la réponse prend sa place, sa carte reste visible pendant que
+  // la phrase s'écrit au-dessus. `plus.messages` : posés sous la réponse, une fois écrite.
+  function recevoir(m, plus = {}) {
     const motAMot = E.ouvert && !CALME_AX.matches;
     // Le fil se tait pendant que les mots arrivent : le lecteur d'écran lit la réponse entière, une fois écrite.
     if (motAMot) D.log.setAttribute("aria-busy", "true");
-    const el = ajouterMessage({ ...m, de: "alix" });
+    const el = ajouterMessage({ ...m, de: "alix" }, !!plus.remplace);
+    if (plus.remplace) { if (el) plus.remplace.replaceWith(el); else plus.remplace.remove(); }
+    const apres = () => { for (const t of plus.messages || []) ajouterMessage({ de: "alix", texte: t, quand: m.quand }); if ((plus.messages || []).length) auBas(); };
     // Une action nouvelle retire « Annuler » et le prix barré des réponses d'avant sur le même bien.
     const msg = E.messages[E.messages.length - 1];
     if (msg && msg.actions && msg.actions.length) majGestes();
@@ -878,9 +1559,12 @@
     lireTaches();
     annoncer(T.nouveau);
     auBas();
-    if (!el || !motAMot) { D.log.removeAttribute("aria-busy"); rendreFocus(); gestes(); return; }
+    if (!el || !motAMot) { D.log.removeAttribute("aria-busy"); apres(); rendreFocus(); gestes(); return; }
     const bulle = el.querySelector(".ax-bulle"), meta = el.querySelector(".ax-meta-l"), cartes = el.querySelector(".ax-cartes-m");
+    const pieces = plus.remplace ? null : el.querySelector(".ax-pieces-m"), liste = el.querySelector(".ax-liste");
     if (cartes) cartes.hidden = true;
+    if (liste) liste.hidden = true;
+    if (pieces) pieces.hidden = true;
     // Le texte tel que le fil le garde (sans les marques de WhatsApp), pas celui reçu.
     const texte = msg ? msg.texte : texteDe("alix", m.texte);
     const morceaux = texte.split(/(\s+)/).filter((x) => x !== "");
@@ -915,7 +1599,10 @@
       bulle.textContent = texte;
       meta.hidden = false;
       if (cartes) cartes.hidden = false;
+      if (pieces) pieces.hidden = false;
+      if (liste) liste.hidden = false;
       D.log.removeAttribute("aria-busy");
+      apres();
       rendreFocus();
       gestes();
     };

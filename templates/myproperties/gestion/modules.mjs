@@ -61,7 +61,7 @@ export const MODULES = {
     liaisons: ["PHOTOS", "COMPTEURS"],
   },
   contacts: {
-    routes: [/^\/clients(?:$|\/(?!correspondances$))/, /^\/partenaires(?:$|\/)/],
+    routes: [/^\/clients(?:$|\/(?!correspondances$|envois$))/, /^\/partenaires(?:$|\/)/],
     scripts: [],
     menu: ["recherches", "partenaires"],
     demande: [],
@@ -75,6 +75,19 @@ export const MODULES = {
     // Valider écrit un envoi dans la recherche du client (T5).
     demande: ["biens", "contacts"],
     secrets: [],
+    liaisons: ["RECHERCHES"],
+  },
+  // Les envois (lot 5, Greg, 21.12.2026) : la vue des biens envoyés aux clients, la saisie à la main et la relance
+  // quatre jours après un envoi sans retour, jusqu'à WhatsApp par les rappels des notes (gestion/envois.mjs). Coupé chez
+  // Four Seasons (client.json) tant que le lot n'est pas fini : sans lui, pas de vue, pas de route, et un envoi ne pose
+  // aucun rappel.
+  envois: {
+    routes: [re("\\/clients\\/envois")],
+    scripts: ["app/envois.js"],
+    styles: ["app/envois.css"],
+    menu: ["envois"],
+    demande: ["contacts", "notes"],
+    secrets: [...SOCLE_MEGGA],
     liaisons: ["RECHERCHES"],
   },
   notes: {
@@ -116,7 +129,7 @@ export const MODULES = {
   // (gestion/alix-panneau.mjs) ; pour les autres, la gestion répond comme s'il était éteint. GESTION_PANNEAU_CLE signe
   // le compte envoyé au socle (gestion/alix.mjs) : jamais sur un site public (PUBLIC), elle ne vaut pas SOCLE_SITE_CLE.
   "alix-panneau": {
-    routes: [re("\\/alix\\/(?:conversation|actions(?:\\/[^/]+(?:\\/annuler)?)?|a-traiter(?:\\/[^/]+)?)")],
+    routes: [re("\\/alix\\/(?:conversation(?:\\/(?:tour|arreter))?|actions(?:\\/[^/]+(?:\\/annuler)?)?|a-traiter(?:\\/[^/]+)?|pieces(?:\\/[^/]+)?|traces)")],
     // app/alix.css aussi, chargé par app/alix.js, hors de index.html.
     scripts: ["app/alix.js"],
     menu: [],

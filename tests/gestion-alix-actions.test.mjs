@@ -16,6 +16,7 @@ const SITE = path.join(RACINE, "templates", "myproperties");
 const { CLE_COMPTES } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-panneau.mjs")));
 const { gestion, signer, fabriquerHash } = await import(pathToFileURL(path.join(SITE, "gestion", "serveur.mjs")));
 const { alixRoute } = await import(pathToFileURL(path.join(SITE, "gestion", "alix.mjs")));
+const { cartesDesMessages } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-cartes.mjs")));
 const { ouvrirTour, TOUR_S } = await import(pathToFileURL(path.join(SITE, "gestion", "alix-actions.mjs")));
 const { base: baseRecherches, creer } = await import(pathToFileURL(path.join(SITE, "gestion", "recherches-d1.mjs")));
 const { lireClient } = await import(pathToFileURL(path.join(RACINE, "scripts", "site-config.mjs")));
@@ -292,6 +293,8 @@ console.log("\nCe qui n'écrit rien");
 
 console.log("\nAnnuler");
 {
+  // Chaque annulation réussie écrit sa trace au fil (lot 5) : la porte la prend.
+  porte.repondre = async () => new Response(JSON.stringify({ id: "t0", quand: 1797580000.5 }));
   depotNeuf();
   const e = alix("julien@essai.test", TOUR);
   await prix(e, 18000000);
@@ -454,6 +457,115 @@ console.log("\nAnnuler");
   cas("…le compte hors liste : 404 « Introuvable. »", horsListe.status === 404 && horsListe.json?.erreur === "Introuvable.");
 }
 
+// ── La trace de l'annulation (lot 5, décision 3) ────────────────
+
+/** La signature v3 du compte pour une trace, recalculée ici comme le noyau la vérifie : le compte signé, ou null. */
+async function traceSignee(options, texte) {
+  const m = /^v3:([a-z0-9][a-z0-9._-]{0,79}):([1-9][0-9]{0,11}):([0-9a-f]{64})$/.exec(options.headers?.["x-gestion-compte"] ?? "");
+  if (!m) return null;
+  const { createHash, createHmac } = await import("node:crypto");
+  const empreinte = createHash("sha256").update(texte, "utf8").digest("hex");
+  const attendu = createHmac("sha256", "p".repeat(40)).update(`v3\n${m[1]}\n${m[2]}\nPOST\n/site/conversation/trace\n${empreinte}\n`, "utf8").digest("hex");
+  return attendu === m[3] ? m[1] : null;
+}
+// Le bien d'essai est une maison individuelle de Cologny ; un autre bien a ce type dans cette commune : le titre suit.
+const NOM = "la maison individuelle de Cologny « Propriété d'essai off-market »";
+const NOM_M = "La maison individuelle de Cologny « Propriété d'essai off-market »";
+
+console.log("\nLa trace de l'annulation");
+{
+  const e = alix("julien@essai.test", TOUR);
+  depotNeuf();
+  porte.appels = [];
+  porte.repondre = async () => new Response(JSON.stringify({ id: "t42", quand: 1797580000.25 }));
+  await prix(e, 18000000);
+  const r = await annuler(lignes()[0].id);
+  const traces = porte.appels.filter((a) => a.url === `${PORTE}/site/agence-essai/conversation/trace`);
+  const phrase = `Le prix de ${NOM} est de nouveau CHF 20’000’000.`;
+  cas("annulation_trace : le socle reçoit la phrase exacte, une fois, en POST {texte}", traces.length === 1 && traces[0].options.method === "POST"
+    && egal(traces[0].corps, { texte: phrase }) && traces[0].options.headers.authorization === `Bearer ${CLE_SITE}` && traces[0].options.redirect === "manual",
+    JSON.stringify(traces.map((t) => t.corps)));
+  cas("…signée v3 pour le compte de la session, sur la route de la trace et ce texte", (await traceSignee(traces[0]?.options ?? {}, phrase)) === JULIEN);
+  const m = r.json?.message;
+  cas("…la réponse : {action, message} ; message : id et quand du socle, la phrase, la carte du bien",
+    r.status === 200 && egal(Object.keys(r.json).sort(), ["action", "message"]) && egal(Object.keys(m).sort(), ["cartes", "id", "quand", "texte"])
+    && m.id === "t42" && m.quand === 1797580000.25 && m.texte === phrase && m.cartes.length === 1 && m.cartes[0].ref === BIEN && m.cartes[0].prix === "CHF 20’000’000",
+    r.corps);
+  const rangees = await cartesDesMessages(envDe(MODULES_ALLUMES), JULIEN, ["t42"]);
+  cas("…la carte du bien rangée sous l'id de la trace (l'historique la rend après un rechargement)",
+    egal(rangees.get("t42")?.cartes, [{ genre: "bien", ref: BIEN }]), JSON.stringify([...rangees]));
+
+  // Les états : masquée, archivée, en ligne (l'état d'avant l'action, revenu).
+  const phrases = [];
+  porte.repondre = async (url, options) => {
+    phrases.push(JSON.parse(options.body).texte);
+    return new Response(JSON.stringify({ id: `t${phrases.length}`, quand: 1797580001 }));
+  };
+  depotNeuf();
+  await visibilite(e, { archivee: true });
+  await annuler(lignes()[0].id);
+  depotNeuf();
+  await visibilite(await parCookie(JULIEN), { masquee: true });
+  await visibilite(e, { archivee: true });
+  await annuler(lignes()[0].id);
+  depotNeuf();
+  await visibilite(e, { archivee: true });
+  await visibilite(e, { archivee: false });
+  await annuler(lignes()[1].id);
+  cas("annulation_trace_visibilite : en ligne, masquée, archivée", egal(phrases, [
+    `${NOM_M} est de nouveau en ligne.`, `${NOM_M} est de nouveau masquée.`, `${NOM_M} est de nouveau archivée.`,
+  ]), JSON.stringify(phrases));
+
+  // Le socle dort (injoignable), refuse (403), ou rend un corps illisible : l'annulation reste faite, la phrase est rendue.
+  for (const [nom, repondre] of [
+    ["en panne", async () => { throw new Error("réseau (essai)"); }],
+    ["refuse", async () => new Response(JSON.stringify({ erreur: "compte refusé" }), { status: 403 })],
+    ["illisible", async () => new Response("pas du json")],
+  ]) {
+    depotNeuf();
+    porte.repondre = repondre;
+    await prix(e, 18000000);
+    let rp;
+    const erreurs = await erreursDe(async () => { rp = await annuler(lignes()[0].id); });
+    cas(`annulation_socle_${nom.replace(" ", "_")} : 200, le prix revenu, message.id null, la phrase présente, noté en console.error`,
+      rp.status === 200 && leBien().annonce.prix === PRIX_DEPART.prix && typeof lignes()[0].annulee === "number"
+      && rp.json?.message?.id === null && rp.json.message.quand === null && rp.json.message.texte === phrase && rp.json.message.cartes.length === 1
+      && erreurs.some((t) => /trace de l'annulation/.test(t)), `${rp.status} ${rp.corps} ${JSON.stringify(erreurs)}`);
+  }
+
+  // Sans clé du panneau : rien ne part, la phrase est rendue quand même.
+  depotNeuf();
+  porte.appels = [];
+  porte.repondre = async () => new Response(JSON.stringify({ id: "t9", quand: 1 }));
+  await prix(e, 18000000);
+  const sansCle = await gestion(new Request(`https://gestion.essai.test/api/gestion/alix/actions/${lignes()[0].id}/annuler`, {
+    method: "POST", headers: await parCookie(JULIEN), body: "{}",
+  }), { ...envDe(MODULES_ALLUMES), GESTION_PANNEAU_CLE: "" }, { modules: MODULES_ALLUMES });
+  const js = await sansCle.json();
+  cas("…sans clé du panneau : 200, aucune trace envoyée, message.id null, la phrase rendue",
+    sansCle.status === 200 && porte.appels.length === 0 && js.message?.id === null && js.message.texte === phrase, JSON.stringify(js));
+
+  // Le socle qui dort : la réponse n'attend pas plus de 4 s ; la trace finit après la réponse, puis sa carte est rangée.
+  depotNeuf();
+  porte.appels = [];
+  porte.repondre = () => new Promise((r) => setTimeout(() => r(new Response(JSON.stringify({ id: "t77", quand: 1797580099 }))), 5500));
+  await prix(e, 18000000);
+  const apres = [];
+  const t0 = Date.now();
+  const lente = await gestion(new Request(`https://gestion.essai.test/api/gestion/alix/actions/${lignes()[0].id}/annuler`, {
+    method: "POST", headers: await parCookie(JULIEN), body: "{}",
+  }), envDe(MODULES_ALLUMES), { modules: MODULES_ALLUMES, attendre: (p) => apres.push(p) });
+  const duree = Date.now() - t0;
+  const jl = await lente.json();
+  cas("annulation_socle_endormi : 200 en moins de 5 s, message.id null, la phrase rendue, le bien remis",
+    lente.status === 200 && duree < 5000 && jl.message?.id === null && jl.message.texte === phrase && leBien().annonce.prix === PRIX_DEPART.prix,
+    `${duree} ms ${JSON.stringify(jl)}`);
+  await Promise.all(apres);
+  const rangeesTard = await cartesDesMessages(envDe(MODULES_ALLUMES), JULIEN, ["t77"]);
+  cas("…la trace finit après la réponse, sa carte rangée", apres.length >= 1 && egal(rangeesTard.get("t77")?.cartes, [{ genre: "bien", ref: BIEN }]),
+    JSON.stringify([...rangeesTard]));
+}
+
 // ── Alix sur les routes du panneau ──────────────────────────────
 
 console.log("\nAlix sur les routes du panneau");
@@ -489,7 +601,9 @@ console.log("\nLa conversation");
       { genre: "autre", ref: "x" }, { genre: "bien", ref: "../x" }, "illisible"],
   }));
   const r = await appel("POST", "/api/gestion/alix/conversation", { corps: { texte: "Montre-moi le bien d'essai" } });
-  cas("conversation_cartes : 200, {reponse, id, quand, cartes, actions}", r.status === 200 && Object.keys(r.json).sort().join() === "actions,cartes,id,quand,reponse"
+  // Lot 4 : la réponse porte aussi ses pièces et ses messages (vides ici).
+  cas("conversation_cartes : 200, {reponse, id, quand, cartes, actions, pieces, messages}", r.status === 200
+    && Object.keys(r.json).sort().join() === "actions,cartes,id,liste,messages,pieces,quand,reponse,voir" && egal(r.json.pieces, []) && egal(r.json.messages, [])
     && egal(r.json.actions, []) && r.entetes.get("cache-control") === "no-store", r.corps);
   cas("…la carte du bien complétée", egal(r.json?.cartes?.[0], {
     genre: "bien", ref: BIEN, titre: "Propriété d'essai off-market", commune: "Cologny", reference: "ESSA-I000", prix: "CHF 20’000’000",
@@ -537,6 +651,23 @@ console.log("\nLa conversation");
   const [t1, t2] = porte.appels.map((a) => a.corps.tour);
   cas("le_tour_part_dans_le_corps : 32 hexadécimaux, différent à chaque POST", /^[0-9a-f]{32}$/.test(t1) && /^[0-9a-f]{32}$/.test(t2) && t1 !== t2 && t1 !== tourEnvoye
     && egal(Object.keys(porte.appels[0].corps).sort(), ["texte", "tour"]) && porte.appels[0].corps.texte === "Un");
+}
+
+// ── Le nom d'un bien dans une phrase d'Alix (alix-noms.mjs, note « textes ») ──
+{
+  const { nomDuBien, deNom } = await import(pathToFileURL(path.join(ICI, "..", "templates", "myproperties", "gestion", "alix-noms.mjs")));
+  const villa = nomDuBien({ categorie: "Villa", commune: "Cologny", titre: "Demeure", homonyme: false });
+  const homo = nomDuBien({ categorie: "Villa", commune: "Cologny", titre: "Demeure de prestige avec vue sur le lac", homonyme: true });
+  const appart = nomDuBien({ categorie: "Appartement", commune: "Anières" });
+  const chateau = nomDuBien({ categorie: "Château", commune: "Founex" });
+  const inconnu = nomDuBien({ categorie: "Péniche", commune: "Genève" });
+  cas("nom_du_bien : « le chalet de Verbier »", nomDuBien({ categorie: "Chalet", commune: "Verbier" }).groupe === "le chalet de Verbier");
+  cas("nom_du_bien : « la villa de Cologny », le titre seulement s'il y a un homonyme, l'élision, « du château »",
+    villa.groupe === "la villa de Cologny" && villa.feminin
+    && homo.groupe === "la villa de Cologny « Demeure de prestige avec vue sur le lac »"
+    && appart.groupe === "l’appartement d’Anières" && !appart.feminin && deNom(appart) === "de l’appartement d’Anières"
+    && deNom(chateau) === "du château de Founex" && inconnu.groupe === "le bien",
+    JSON.stringify([villa, homo, appart, chateau, inconnu]));
 }
 
 console.log(`\n${reussis} réussis, ${echecs.length} échoués`);

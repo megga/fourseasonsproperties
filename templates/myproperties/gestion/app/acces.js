@@ -46,6 +46,7 @@ const TELEPHONE_AC = matchMedia("(max-width:767px)");
 const svgAc = (d, t = 18) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const IC_AC = {
   entree: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l4-4-4-4M14 12H3"/>',
+  sortie: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M16 16l4-4-4-4M20 12H9"/>',
   cle: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M16.5 6.5l2.5 2.5M14 9l2 2"/>',
   cadenas: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   infini: '<path d="M12 12c-2-2.7-3.6-4-5.5-4a4 4 0 0 0 0 8c1.9 0 3.5-1.3 5.5-4zm0 0c2 2.7 3.6 4 5.5 4a4 4 0 0 0 0-8c-1.9 0-3.5 1.3-5.5 4z"/>',
@@ -103,7 +104,7 @@ function listeAc() {
       ${ouvert ? `<div class="ac-cartes">${finis.map(carteAc).join("")}</div>` : ""}` : ""}`;
 }
 function redessinerListeAc() {
-  const l = $("#ac-liste");
+  const l = $("#ac-personnes");
   if (!l) return rendreGarder();
   fermerMenuAc();
   l.innerHTML = listeAc();
@@ -126,7 +127,7 @@ function vueAcces() {
   const outils = d.personnes.length ? `<input class="saisie contacts-q ac-q" id="acces-q" type="search" value="${esc(ACCES.q)}" placeholder="Chercher" aria-label="Chercher un accès" autocomplete="off">
     <div class="contacts-barre acces-barre"><div class="choix-groupe ac-filtres" role="group" aria-label="Sites">${[["tous", "Tous"], ...SITES].map(([k, l]) => `<button type="button" data-a="acces-filtre" data-v="${k}" aria-pressed="${ACCES.filtre === k}">${l}</button>`).join("")}</div>
     <select id="acces-tri" class="contacts-tri" aria-label="Trier">${options(ACCES.tri, TRIS_ACCES)}</select></div>` : "";
-  return `<div class="ac">${tete}${alerte}${outils}<div id="ac-liste">${d.personnes.length ? listeAc() : alerte ? "" : `<div class="vide">Aucun accès.</div>`}</div>${communsAc(d)}</div>`;
+  return `<div class="ac">${tete}${alerte}${outils}<div id="ac-liste"><div id="ac-personnes">${d.personnes.length ? listeAc() : alerte ? "" : `<div class="vide">Aucun accès.</div>`}</div>${visitesAcces(d.visites)}</div>${communsAc(d)}</div>`;
 }
 // Le mot de passe commun ne sert qu'à un site fermé : une petite carte par site, en bas. Coupé sans accès actif, le site
 // ne s'ouvre plus à personne : dit.
@@ -138,7 +139,7 @@ function communsAc(d) {
     <div class="choix-groupe petit" role="group" aria-label="Mot de passe commun de ${nom}">${[["oui", "Actif"], ["non", "Coupé"]].map(([k, l]) => `<button type="button" data-a="acces-commun" data-k="${s}" data-v="${k}" aria-pressed="${(d.commun[s] !== false ? "oui" : "non") === k}">${l}</button>`).join("")}</div></div>`).join("")}</div>`;
 }
 
-// La personne ouverte : les sites et la validité, les gestes en haut, ses connexions et ses biens ; Révoquer et Supprimer
+// La personne ouverte : les sites et la validité, les gestes en haut, ses connexions et ses biens ; Fermer les sessions (accès actif), Révoquer et Supprimer
 // à l'écart, en bas. Sur iPhone, Modifier passe en haut à droite et Mot de passe et Biens deviennent deux grands boutons.
 function validiteAc(p) {
   if (p.etat !== "active") return puceFinieAc(p);
@@ -164,7 +165,7 @@ function biensAc(p) {
 }
 function vuePersonneAc(p) {
   const revoque = p.etat === "revoquee", tel = TELEPHONE_AC.matches;
-  const bas = `<div class="ac-gestes">${revoque ? "" : `<button type="button" class="ac-geste-bas" data-a="acces-revoquer" data-v="${p.id}">Révoquer</button>`}<button type="button" class="ac-geste-bas ac-supprimer" data-a="acces-effacer" data-v="${p.id}">Supprimer</button></div>`;
+  const bas = `<div class="ac-gestes">${p.etat === "active" ? `<button type="button" class="ac-geste-bas" data-a="acces-fermer-sessions" data-v="${p.id}">Fermer les sessions</button>` : ""}${revoque ? "" : `<button type="button" class="ac-geste-bas" data-a="acces-revoquer" data-v="${p.id}">Révoquer</button>`}<button type="button" class="ac-geste-bas ac-supprimer" data-a="acces-effacer" data-v="${p.id}">Supprimer</button></div>`;
   const infos = `<div class="ac-infos"><span>${icAc("lieu")}${esc(sitesTexte(p.sites))}</span>${validiteAc(p)}</div>`;
   if (tel) return `<div class="ac-p ac-p-tel"><div class="ac-haut"><button type="button" class="ac-haut-l" data-a="acces-retour">← Accès</button>${revoque ? "" : `<button type="button" class="ac-haut-l" data-a="acces-form" data-v="${p.id}">Modifier</button>`}</div>
     <h1 class="ac-p-nom">${esc(p.nom)}</h1>
@@ -179,10 +180,10 @@ function vuePersonneAc(p) {
 // L'iPhone tourné ou la fenêtre élargie : la personne ouverte se redessine à sa forme.
 TELEPHONE_AC.addEventListener?.("change", () => { if (S.vue === "acces" && ACCES.ouvert) rendreGarder(); });
 
-// Le menu « … » : Mot de passe, Biens, Modifier, puis Révoquer et Supprimer ; Rétablir et Supprimer pour un accès
+// Le menu « … » : Mot de passe, Biens, Modifier, puis Fermer les sessions (accès actif), Révoquer et Supprimer ; Rétablir et Supprimer pour un accès
 // révoqué. Un expiré a les gestes d'un actif. Échap et un clic dehors le ferment. Sur iPhone, une feuille en bas.
 const gestesAc = (p) => p.etat === "revoquee" ? [[["acces-retablir", "retablir", "Rétablir"]], [["acces-effacer", "poubelle", "Supprimer", true]]]
-  : [[["acces-voir", "cle", "Mot de passe"], ["acces-biens", "maison", "Biens"], ["acces-form", "crayon", "Modifier"]], [["acces-revoquer", "non", "Révoquer"], ["acces-effacer", "poubelle", "Supprimer", true]]];
+  : [[["acces-voir", "cle", "Mot de passe"], ["acces-biens", "maison", "Biens"], ["acces-form", "crayon", "Modifier"]], [...(p.etat === "active" ? [["acces-fermer-sessions", "sortie", "Fermer les sessions"]] : []), ["acces-revoquer", "non", "Révoquer"], ["acces-effacer", "poubelle", "Supprimer", true]]];
 const gestesHtmlAc = (p, cls) => gestesAc(p).map((g) => `<div class="${cls}-groupe"${cls === "ac-menu" ? ' role="group"' : ""}>${g.map(([a, i, l, rouge]) => `<button type="button"${cls === "ac-menu" ? ' role="menuitem" tabindex="-1"' : ""} class="${cls}-l${rouge ? " rouge" : ""}" data-a="acces-geste" data-k="${a}" data-v="${p.id}">${svgAc(IC_AC[i])}${l}</button>`).join("")}</div>`).join("");
 function fermerMenuAc(rendreFocus) {
   const m = ACCES.menu;
@@ -230,6 +231,33 @@ document.addEventListener("input", (ev) => { if (ev.target.id === "acces-q") { A
 // avant que la date de création soit gardée passe après les autres. La dernière connexion, sur l'un des trois sites
 // (Greg, 14.12.2026) : qui ne s'est jamais connecté passe après.
 const TRIS_ACCES = [["connexion", "Dernière connexion"], ...TRIS_CONTACTS];
+
+// Les visites de chaque site (Julien, 21.12.2026) : les pages vues aujourd'hui, sur 7 et sur 30 jours, et une barre
+// par jour sur 30 jours. Le serveur compte (gestion/compteurs.mjs, _worker.js) ; sans ses chiffres, rien ne s'affiche.
+const JOURS_VISITES = 30;
+// Les 30 jours, du plus ancien à aujourd'hui (« 2026-12-21 », le jour de Genève donné par le serveur).
+const joursVisites = (aujourdhui) => {
+  const [a, m, j] = String(aujourdhui).split("-").map(Number);
+  return Array.from({ length: JOURS_VISITES }, (_, i) => new Date(Date.UTC(a, m - 1, j - (JOURS_VISITES - 1 - i))).toISOString().slice(0, 10));
+};
+const jourCourt = (iso) => iso.slice(8, 10) + "." + iso.slice(5, 7);
+function visitesAcces(v) {
+  if (!v || !v.jour || !v.sites) return "";
+  const jours = joursVisites(v.jour);
+  const cartes = SITES.map(([s, nom]) => {
+    const vues = jours.map((j) => Number(v.sites[s]?.[j]) || 0);
+    const somme = (n) => vues.slice(-n).reduce((a, b) => a + b, 0);
+    const haut = Math.max(...vues, 1);
+    const barres = jours.map((j, i) => `<span class="v-jour${i < 6 ? " v-debut" : i > JOURS_VISITES - 7 ? " v-fin" : ""}" data-info="${jourCourt(j)}, ${pluriel(vues[i], "vue", "vues")}"><i style="height:${vues[i] ? Math.max(4, Math.round((vues[i] / haut) * 100)) : 0}%"></i></span>`).join("");
+    const lignes = jours.map((j, i) => `<tr><th scope="row">${jourCourt(j)}</th><td>${vues[i]}</td></tr>`).join("");
+    return `<div class="visite"><b class="visite-site">${nom}</b>
+      <div class="visite-chiffres">${[[1, "Aujourd’hui"], [7, "7 jours"], [JOURS_VISITES, "30 jours"]].map(([n, l]) => `<div><span class="visite-n num">${somme(n)}</span><span class="sous">${l}</span></div>`).join("")}</div>
+      <div class="visite-barres" aria-hidden="true" ontouchstart="">${barres}</div>
+      <div class="visite-axe sous num" aria-hidden="true"><span>${jourCourt(jours[0])}</span><span>${jourCourt(jours[JOURS_VISITES - 1])}</span></div>
+      <table class="lecteur-seul"><caption>${nom}</caption><thead><tr><th scope="col">Jour</th><th scope="col">Vues</th></tr></thead><tbody>${lignes}</tbody></table></div>`;
+  }).join("");
+  return `<div class="section">Visites</div><div class="visites">${cartes}</div>`;
+}
 function accesTries() {
   const actif = (p) => (p.etat === "active" ? 0 : 1), parNom = (a, b) => a.nom.localeCompare(b.nom, "fr");
   const ordre = { recent: (a, b) => (b.cree || 0) - (a.cree || 0), connexion: (a, b) => (b.derniere || 0) - (a.derniere || 0) }[ACCES.tri];
@@ -508,6 +536,9 @@ Object.assign(A, {
   "acces-revoquer": (v) => fenetre({ titre: "Révoquer cet accès ?", sous: accesDe(v).nom, pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="acces-revoquer-ok" data-v="${v}">Révoquer</button>` }),
   // Un refus (le dernier accès permanent d'un site coupé) ferme d'abord la confirmation : il ne reste pas derrière.
   "acces-revoquer-ok": (v) => agir(() => API.modifierPersonne(v, { revoque: true }).catch((e) => { fermer(); throw e; }), (r) => { remplacerAcces(r.personne); fermer(); rendreGarder(); toast("Accès révoqué."); }),
+  // Tous les cookies de l'accès coupés, sur tous les appareils : le mot de passe et l'identifiant restent (personnes.mjs).
+  "acces-fermer-sessions": (v) => fenetre({ titre: "Fermer les sessions ?", sous: accesDe(v).nom, pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="acces-fermer-sessions-ok" data-v="${v}">Fermer les sessions</button>` }),
+  "acces-fermer-sessions-ok": (v) => agir(() => API.fermerSessionsPersonne(v).catch((e) => { fermer(); throw e; }), (r) => { remplacerAcces(r.personne); fermer(); rendreGarder(); toast("Sessions fermées."); }),
   "acces-retablir": (v) => agir(() => API.modifierPersonne(v, { revoque: false }), (r) => { remplacerAcces(r.personne); rendreGarder(); toast("Accès rétabli."); }),
   "acces-effacer": (v) => fenetre({ titre: "Supprimer cet accès ?", sous: accesDe(v).nom, pied: `${btnAnnuler}<button type="button" class="btn btn-rouge" data-a="acces-effacer-ok" data-v="${v}">Supprimer</button>` }),
   "acces-effacer-ok": (v) => agir(() => API.effacerPersonne(v).catch((e) => { fermer(); throw e; }), () => {

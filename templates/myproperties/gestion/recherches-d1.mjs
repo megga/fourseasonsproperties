@@ -38,7 +38,15 @@ const TABLES = [
 ];
 
 // Les colonnes ajoutées après la création de la table (09.12.2026) : ajoutées une fois à une base qui ne les a pas.
-const AJOUTS = [["delai_avant", "TEXT"], ["piscine", "TEXT"]];
+// recherches.origine (lot 5, les envois) : « envois » pour un client entré à la main dans les Envois sans recherche ;
+// NULL pour toutes les autres. Sans critère, une telle recherche ne répond à aucun bien (gestion/clients.mjs).
+const AJOUTS = [["delai_avant", "TEXT"], ["piscine", "TEXT"], ["chambres_max", "INTEGER"], ["origine", "TEXT"]];
+// Les colonnes des envois ajoutées au lot 5 (Greg, 21.12.2026 : le suivi des biens envoyés), NULL pour un envoi d'avant :
+//   origine  qui l'a noté : « match » (Valider), « alix » (envoyé par Alix sur WhatsApp), « gestion » (saisi à la main)
+//   rappel   le jour de la relance (AAAA-MM-JJ, à 9 h à Genève) : choisi à la main, sinon quatre jours après l'envoi
+//   note     la note qui porte ce rappel jusqu'à WhatsApp (gestion/envois.mjs), une seule par envoi
+//   repondu  le jour où Greg a noté que le client a répondu, même sans rien écrire (le retour reste le texte seul)
+const AJOUTS_ENVOIS = [["origine", "TEXT"], ["rappel", "TEXT"], ["note", "TEXT"], ["repondu", "TEXT"]];
 
 // Les colonnes, et d'où chacune se lit dans une recherche ({client, criteres, suivi, notes}).
 const COLONNES = [
@@ -46,7 +54,7 @@ const COLONNES = [
   ["contact_direct", (r) => bool(r.client.direct)], ["apporteur", (r) => r.client.apporteur],
   ["vente_location", (r) => r.criteres.transaction], ["types", (r) => JSON.stringify(r.criteres.types)],
   ["communes", (r) => JSON.stringify(r.criteres.communes)], ["quartiers", (r) => JSON.stringify(r.criteres.quartiers)],
-  ["surface_min", (r) => r.criteres.surface], ["terrain_min", (r) => r.criteres.terrain], ["chambres", (r) => r.criteres.chambres], ["sdb", (r) => r.criteres.sdb],
+  ["surface_min", (r) => r.criteres.surface], ["terrain_min", (r) => r.criteres.terrain], ["chambres", (r) => r.criteres.chambres], ["chambres_max", (r) => r.criteres.chambresMax], ["sdb", (r) => r.criteres.sdb],
   ["budget_min", (r) => r.criteres.budgetMin], ["budget_ideal", (r) => r.criteres.budgetIdeal], ["budget_max", (r) => r.criteres.budgetMax],
   ["devise", (r) => r.criteres.devise], ["periode", (r) => r.criteres.periode],
   ["renovation", (r) => bool(r.criteres.renovation)], ["budget_hors_renovation", (r) => r.criteres.budgetHorsRenovation],
@@ -65,11 +73,11 @@ const liste = (v) => { try { const l = JSON.parse(v || "[]"); return Array.isArr
 /** Une ligne de la base en recherche ({client, criteres, suivi, envois, notes}), comme l'API la rend. */
 export function depuisLigne(l, envois = []) {
   return {
-    id: l.id, courtier: l.courtier, cree: l.cree, modifie: l.modifie,
+    id: l.id, courtier: l.courtier, cree: l.cree, modifie: l.modifie, origine: l.origine ?? null,
     client: { nom: l.nom, prenom: l.prenom, telephone: l.telephone, email: l.email, direct: lireBool(l.contact_direct), apporteur: l.apporteur },
     criteres: {
       transaction: l.vente_location, types: liste(l.types), communes: liste(l.communes), quartiers: liste(l.quartiers),
-      surface: l.surface_min, terrain: l.terrain_min, chambres: l.chambres, sdb: l.sdb,
+      surface: l.surface_min, terrain: l.terrain_min, chambres: l.chambres, chambresMax: l.chambres_max ?? null, sdb: l.sdb,
       budgetMin: l.budget_min, budgetIdeal: l.budget_ideal, budgetMax: l.budget_max, devise: l.devise, periode: l.periode,
       renovation: lireBool(l.renovation), budgetHorsRenovation: l.budget_hors_renovation, budgetRenovation: l.budget_renovation,
       indispensables: liste(l.indispensables), redhibitoires: liste(l.redhibitoires),
@@ -78,7 +86,8 @@ export function depuisLigne(l, envois = []) {
     },
     suivi: { statut: l.statut, dernierContact: l.dernier_contact, relance: l.relance },
     // Un envoi noté avant le renommage d'un bien suit le bien (gestion/renommes.mjs).
-    envois: envois.map((e) => ({ id: e.id, reference: e.reference, slug: slugActuel(e.slug), envoye: e.envoye, retour: e.retour })),
+    envois: envois.map((e) => ({ id: e.id, reference: e.reference, slug: slugActuel(e.slug), envoye: e.envoye, retour: e.retour,
+      origine: e.origine ?? null, rappel: e.rappel ?? null, note: e.note ?? null, repondu: e.repondu ?? null })),
     notes: l.notes,
   };
 }
@@ -100,9 +109,12 @@ export async function base(env, lireR2, apresReprise = async () => {}) {
   await db.batch(TABLES.map((t) => db.prepare(t)));
   const { results: cols } = await db.prepare("PRAGMA table_info(recherches)").all();
   const manquent = AJOUTS.filter(([c]) => !cols.some((x) => x.name === c));
+  const { results: colsEnvois } = await db.prepare("PRAGMA table_info(envois)").all();
+  const ajouts = [...manquent.map(([c, t]) => ["recherches", c, t]),
+    ...AJOUTS_ENVOIS.filter(([c]) => !colsEnvois.some((x) => x.name === c)).map(([c, t]) => ["envois", c, t])];
   // Une par une : deux requêtes en même temps peuvent l'ajouter, la seconde trouve la colonne déjà là.
-  for (const [c, t] of manquent) {
-    try { await db.prepare(`ALTER TABLE recherches ADD COLUMN ${c} ${t}`).run(); }
+  for (const [table, c, t] of ajouts) {
+    try { await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${c} ${t}`).run(); }
     catch (e) { if (!/duplicate column/i.test(String(e?.message || e))) throw e; }
   }
   const fait = await db.prepare("SELECT valeur FROM reglages WHERE cle = 'reprise_r2'").first();
@@ -118,8 +130,8 @@ export async function base(env, lireR2, apresReprise = async () => {}) {
 }
 
 function inserer(db, r) {
-  const cols = ["id", "courtier", "cree", "modifie", ...COLONNES.map(([c]) => c)];
-  const vals = [r.id, r.courtier, r.cree, r.modifie, ...COLONNES.map(([, f]) => f(r) ?? null)];
+  const cols = ["id", "courtier", "cree", "modifie", "origine", ...COLONNES.map(([c]) => c)];
+  const vals = [r.id, r.courtier, r.cree, r.modifie, r.origine ?? null, ...COLONNES.map(([, f]) => f(r) ?? null)];
   return db.prepare(`INSERT OR IGNORE INTO recherches (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`).bind(...vals);
 }
 
@@ -173,20 +185,67 @@ export async function supprimer(db, id) {
     db.prepare("DELETE FROM recherches WHERE id = ?").bind(id)]);
 }
 
-/** Un bien envoyé au client (sa référence ou son slug), à une date, avec le retour du client s'il est déjà connu. */
-export async function noterEnvoi(db, id, { reference, slug, envoye, retour }) {
+/** Un bien envoyé au client (sa référence ou son slug), à une date, avec le retour du client s'il est déjà connu, qui
+ *  l'a noté (origine) et le jour de relance choisi (rappel, ou null). Rend le numéro de l'envoi. */
+export async function noterEnvoi(db, id, { reference, slug, envoye, retour, origine = null, rappel = null, repondu = null }) {
   const maintenant = new Date().toISOString();
-  await db.batch([
-    db.prepare("INSERT INTO envois (recherche, reference, slug, envoye, retour) VALUES (?, ?, ?, ?, ?)").bind(id, reference, slug, envoye, retour),
+  const r = await db.batch([
+    db.prepare("INSERT INTO envois (recherche, reference, slug, envoye, retour, origine, rappel, repondu) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id")
+      .bind(id, reference, slug, envoye, retour, origine, rappel, repondu),
     // Un envoi est un échange : le dernier contact suit, s'il est plus ancien.
     db.prepare("UPDATE recherches SET modifie = ?, dernier_contact = CASE WHEN dernier_contact IS NULL OR dernier_contact < ? THEN ? ELSE dernier_contact END WHERE id = ?")
       .bind(maintenant, envoye, envoye, id),
   ]);
+  return r[0].results[0].id;
 }
 
-/** Le retour du client sur un bien envoyé. Faux si l'envoi n'est pas de cette recherche. */
-export async function noterRetour(db, id, envoi, retour) {
-  const r = await db.prepare("UPDATE envois SET retour = ? WHERE id = ? AND recherche = ?").bind(retour, envoi, id).run();
+/** Un envoi de cette recherche, tel que rangé, ou null. */
+export async function lireEnvoi(db, id, envoi) {
+  return db.prepare("SELECT * FROM envois WHERE id = ? AND recherche = ?").bind(envoi, id).first();
+}
+
+/** Les envois d'une recherche, tels que rangés (pour retirer leurs relances avant de la supprimer). */
+export async function envoisDeLaRecherche(db, id) {
+  return (await db.prepare("SELECT * FROM envois WHERE recherche = ? ORDER BY id").bind(id).all()).results;
+}
+
+/** Ce que la relance lit d'une recherche : son compte, son statut, ses envois ; null si elle n'est plus là. */
+export async function rechercheDesRelances(db, id) {
+  const r = await db.prepare("SELECT id, courtier, statut FROM recherches WHERE id = ?").bind(id).first();
+  return r ? { ...r, envois: await envoisDeLaRecherche(db, id) } : null;
+}
+
+/** Le nombre d'envois d'une recherche (plafond, gestion/clients.mjs). */
+export async function compterEnvois(db, id) {
+  return (await db.prepare("SELECT COUNT(*) AS n FROM envois WHERE recherche = ?").bind(id).first()).n;
+}
+
+/** Les recherches qui ont un envoi sans réponse ni note, dont la relance peut encore tomber (depuis : quatre jours
+ *  avant aujourd'hui) : le rattrapage d'une relance perdue (gestion/envois.mjs). Au plus `max`. */
+export async function recherchesARattraper(db, courtier, depuis, aujourdhui, max) {
+  return (await db.prepare(`SELECT DISTINCT e.recherche AS id FROM envois e JOIN recherches r ON r.id = e.recherche
+    WHERE (?1 IS NULL OR r.courtier = ?1) AND e.note IS NULL AND e.retour = '' AND e.repondu IS NULL
+      AND r.statut NOT IN ('conclue', 'suspendue') AND (e.envoye >= ?2 OR e.rappel > ?3) ORDER BY RANDOM() LIMIT ?4`)
+    .bind(courtier, depuis, aujourdhui, max).all()).results.map((x) => x.id);
+}
+
+/** Le jour de relance choisi d'un envoi (null : celui des quatre jours). Faux si l'envoi n'est pas de cette recherche. */
+export async function reglerRappelEnvoi(db, id, envoi, rappel) {
+  const r = await db.prepare("UPDATE envois SET rappel = ? WHERE id = ? AND recherche = ?").bind(rappel, envoi, id).run();
+  return !!r.meta?.changes;
+}
+
+/** La note qui porte la relance d'un envoi (gestion/envois.mjs). */
+export async function lierNoteEnvoi(db, envoi, note) {
+  await db.prepare("UPDATE envois SET note = ? WHERE id = ?").bind(note, envoi).run();
+}
+
+/** Le retour du client sur un bien envoyé : son texte, et s'il a répondu (repondu : le jour, ou null). Sans `repondu`,
+ *  un texte écrit vaut réponse et un texte effacé la retire. Faux si l'envoi n'est pas de cette recherche. */
+export async function noterRetour(db, id, envoi, retour, repondu) {
+  const quand = repondu === undefined ? (retour ? new Date().toISOString().slice(0, 10) : null) : repondu;
+  const r = await db.prepare("UPDATE envois SET retour = ?, repondu = CASE WHEN ? IS NULL THEN NULL ELSE COALESCE(repondu, ?) END WHERE id = ? AND recherche = ?")
+    .bind(retour, quand, quand, envoi, id).run();
   if (!r.meta?.changes) return false;
   await db.prepare("UPDATE recherches SET modifie = ? WHERE id = ?").bind(new Date().toISOString(), id).run();
   return true;
@@ -205,16 +264,33 @@ export async function retirerEnvoi(db, id, envoi) {
  * nouvelles, y compris au tout premier passage (Julien, 14.12.2026 : les correspondances déjà là arrivent dans Match
  * pour que Greg les traite). Rend [{recherche, slug, apparue, vue, ecartee}].
  */
-export async function etatCorrespondances(db, paires) {
-  const ids = [...new Set(paires.map(([r]) => r))];
-  if (!ids.length) return [];
+// Les lignes notées des recherches données. D1 borne une requête à 100 paramètres : les recherches par paquets.
+async function correspondancesDe(db, ids) {
   const connues = [];
-  // D1 borne une requête à 100 paramètres : les recherches par paquets.
   for (let i = 0; i < ids.length; i += 90) {
     const lot = ids.slice(i, i + 90);
     const { results } = await db.prepare(`SELECT * FROM correspondances WHERE recherche IN (${lot.map(() => "?").join(", ")})`).bind(...lot).all();
     connues.push(...results);
   }
+  return connues;
+}
+
+/** Les paires écartées dans Match des recherches données, « recherche slug » (le slug d'un bien renommé suivi), sans
+ *  rien écrire : un bien écarté pour une recherche n'en est plus un bien, nulle part (Greg, 21.12.2026). */
+export async function ecartees(db, ids) {
+  const uniques = [...new Set(ids)];
+  if (!uniques.length) return new Set();
+  // Seulement les lignes écartées, les paquets en même temps : GET /clients le lit à chaque ouverture de la gestion.
+  const lots = [];
+  for (let i = 0; i < uniques.length; i += 90) lots.push(uniques.slice(i, i + 90));
+  const lus = await Promise.all(lots.map((lot) => db.prepare(`SELECT recherche, slug FROM correspondances WHERE ecartee IS NOT NULL AND recherche IN (${lot.map(() => "?").join(", ")})`).bind(...lot).all()));
+  return new Set(lus.flatMap(({ results }) => results).map((c) => c.recherche + " " + slugActuel(c.slug)));
+}
+
+export async function etatCorrespondances(db, paires) {
+  const ids = [...new Set(paires.map(([r]) => r))];
+  if (!ids.length) return [];
+  const connues = await correspondancesDe(db, ids);
   const ordres = [], maintenant = new Date().toISOString();
   // Un bien renommé (renommes.mjs) garde son état : sa ligne prend le nouveau slug.
   for (const c of connues) {

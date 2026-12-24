@@ -134,7 +134,8 @@
   /* Les données */
   const tri = (a, b) => (b.epinglee_le ? 1 : 0) - (a.epinglee_le ? 1 : 0) || ts(b.epinglee_le) - ts(a.epinglee_le) || ts(b.modifie_le) - ts(a.modifie_le);
   function integrer(n) {
-    if (!n || !n.id) return false;
+    // La relance d'un bien envoyé (gestion/envois.mjs) est une note pour Alix seule : la vue Envois la montre.
+    if (!n || !n.id || n.auteur === "envois") return false;
     // Une réponse en retard ne remplace pas une note plus récente (ou la même) déjà reçue.
     const garde = NOTES.liste.find((x) => x.id === n.id) || NOTES.corbeille.find((x) => x.id === n.id);
     if (garde && (garde.rev || 0) >= (n.rev || 0)) return false;
@@ -206,8 +207,8 @@
   function charger(force) {
     if (NOTES.enCharge || (NOTES.charge && !force)) return NOTES.enCharge || Promise.resolve();
     return (NOTES.enCharge = Promise.all([API.notes(), API.notesCorbeille()]).then(([a, b]) => {
-      NOTES.liste = (a.notes || []).filter((n) => !n.supprimee_le);
-      NOTES.corbeille = b.notes || [];
+      NOTES.liste = (a.notes || []).filter((n) => !n.supprimee_le && n.auteur !== "envois");
+      NOTES.corbeille = (b.notes || []).filter((n) => n.auteur !== "envois");
       NOTES.groupes = (a.groupes || []).filter((g) => !g.defait_le);
       // Les deux lectures partent ensemble : la plus petite des deux rev, pour ne rien manquer entre elles.
       NOTES.rev = Math.min(a.rev || 0, b.rev || 0);
@@ -2041,8 +2042,8 @@
   // Le clic qui suit un glisser n'ouvre pas la note.
   document.addEventListener("click", (e) => { if (Date.now() - glClic < 400 && e.target.closest && e.target.closest(".n-ln")) { e.stopPropagation(); e.preventDefault(); glClic = 0; } }, true);
 
-  // Les outils que partage le panneau Notes des fiches (app/notes-fiches.js).
-  window.OUTILS_NOTES = { clientsDe, nomsClients, decouper, lisible, nomDe, repertoire, versMarqueurs, tri, rappelDe, rappelDu, rappelEchu, libelleRappel, libelleNote, alixCree, integrer, noteDe, ts, deux, toastN, IC, svg, P_CLOCHE, P_EPINGLE, telephone, CASE };
+  // Les outils que partage le panneau Notes des fiches (app/notes-fiches.js) ; auteurDe : « Ajoutées par Alix » (app/alix.js).
+  window.OUTILS_NOTES = { auteurDe: (id) => (note(id) || {}).auteur, clientsDe, nomsClients, decouper, lisible, nomDe, repertoire, versMarqueurs, tri, rappelDe, rappelDu, rappelEchu, libelleRappel, libelleNote, alixCree, integrer, noteDe, ts, deux, toastN, IC, svg, P_CLOCHE, P_EPINGLE, telephone, CASE };
 
   // Les notes se lisent dès l'arrivée : le menu montre leur nombre, et le point d'un rappel échu.
   charger();

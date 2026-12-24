@@ -69,8 +69,9 @@ import { ROUTE_CADENAS, cadenasRoute } from "./cadenas.mjs";
 import { estUneRelecture } from "./notes.mjs";
 import { egal, maintenant, signer, verifierMotDePasse, verifierSignature } from "./signature.mjs";
 import { allumes, indexAvecModules, moduleDe } from "./modules.mjs";
-import { FICHIERS_DU_PANNEAU, MODULE_PANNEAU, panneauOuvert } from "./alix-panneau.mjs";
+import { estUneRelectureDuPanneau, FICHIERS_DU_PANNEAU, MODULE_PANNEAU, panneauOuvert } from "./alix-panneau.mjs";
 import { TOUR, noterAction, prixRange } from "./alix-actions.mjs";
+import { alixLitUnDepot } from "./alix-pieces.mjs";
 import { CLIENT } from "../site.mjs";
 export { empreinte, fabriquerHash, signer } from "./signature.mjs";
 
@@ -171,16 +172,19 @@ export async function gestion(request, env, { github = appelGithub, attendre, mo
   }
 
   // Le module alix-panneau allumé ne s'ouvre qu'aux comptes de sa liste (gestion/alix-panneau.mjs) : pour les autres,
-  // sa route répond comme celle d'un module éteint, plus haut, sans prolonger la session.
+  // sa route répond comme celle d'un module éteint, plus haut, sans prolonger la session. Une seule exception : Alix lit
+  // un dépôt du panneau (GET /alix/pieces/<id>) au nom d'un compte dont le panneau est ouvert (gestion/alix-pieces.mjs).
   if (chemin.startsWith(PREFIXE_API + "/") && moduleDe(chemin.slice(PREFIXE_API.length)) === MODULE_PANNEAU
-    && !(await panneauOuvert(env, config, session))) {
+    && !(await panneauOuvert(env, config, session)) && !(await alixLitUnDepot(request, env, config, session, chemin.slice(PREFIXE_API.length)))) {
     return json({ erreur: "Introuvable." }, 404);
   }
 
   if (chemin.startsWith(PREFIXE_API + "/")) {
     const reponse = await api(request, env, config, session, github, attendre);
-    // La relecture des notes, chaque seconde tant que l'écran est visible, ne prolonge pas la session (gestion/notes.mjs).
-    return estUneRelecture(request, chemin.slice(PREFIXE_API.length)) ? reponse : prolonger(reponse, session, config);
+    // La relecture des notes, chaque seconde tant que l'écran est visible, ne prolonge pas la session (gestion/notes.mjs),
+    // ni celle du fil d'Alix par le panneau, toutes les 30 s (gestion/alix-panneau.mjs).
+    const route = chemin.slice(PREFIXE_API.length);
+    return estUneRelecture(request, route) || estUneRelectureDuPanneau(request, route) ? reponse : prolonger(reponse, session, config);
   }
 
   // Les photos du site, sous le chemin relatif qu'emploie l'application.

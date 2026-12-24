@@ -336,12 +336,128 @@ try {
       && [...i.querySelectorAll(".fp-ile-barre button")].map((b) => b.getAttribute("aria-label")).join("|") === "Déplacer|Retirer"
       && i.querySelector(".fp-ile-barre").getBoundingClientRect().right <= i.getBoundingClientRect().left;
   }));
+  // Une ligne du tableau, seule : la choisir (un fond, le cadre reste au tableau), Suppr, Annuler ; l'écrire sur place.
+  const lignes = () => page.evaluate(() => FICHES.ed.info.details.map((r) => r.join(" : ")));
+  // Le tableau et sa barre, de près (avec CAPTURES).
+  const captureTableau = async (nom) => { if (!process.env.CAPTURES) return; await page.evaluate(() => document.querySelector(".fp-ile-det").scrollIntoView({ block: "center" })); const b = await page.locator(".fp-ile-det").boundingBox();
+    await page.screenshot({ path: path.join(process.env.CAPTURES, nom + ".png"), clip: { x: b.x - 70, y: b.y - 20, width: b.width + 100, height: b.height + 40 } }); };
+  const avantLignes = await lignes();
+  const iType = Math.max(0, avantLignes.findIndex((l) => l.startsWith("Type : ")));
+  await page.evaluate(() => { document.getElementById("toast").hidden = true; });
+  await page.locator(`.fp-ile-det .fp-tr[data-i="${iType}"]`).click();
+  await att(250);
+  cas("un clic sur la ligne Type la choisit : un fond, un seul cadre bleu, celui du tableau", await page.evaluate((i) => {
+    const t = document.querySelector(".fp-ile-det"), sel = [...t.querySelectorAll(".fp-tr-sel")];
+    return t.classList.contains("fp-ile-sel") && sel.length === 1 && +sel[0].dataset.i === i && document.activeElement === t
+      && getComputedStyle(sel[0], "::before").boxShadow === "none" && getComputedStyle(sel[0], "::before").backgroundColor !== "rgba(0, 0, 0, 0)";
+  }, iType));
+  await captureTableau("fiches-ligne-choisie");
+  if (process.env.CAPTURES) {
+    const mode = await page.evaluate(() => { const m = document.documentElement.dataset.mode ?? null; document.documentElement.dataset.mode = "sombre"; return m; });
+    await att(250);
+    await captureTableau("fiches-ligne-choisie-sombre");
+    await page.evaluate((m) => { if (m == null) delete document.documentElement.dataset.mode; else document.documentElement.dataset.mode = m; }, mode);
+  }
+  await page.keyboard.press("Delete");
+  const apresSuppr = await lignes();
+  cas("Suppr : la ligne Type part, le tableau garde les autres, « Ligne retirée. » avec Annuler", await toast(page, "Ligne retirée.")
+    && apresSuppr.length === avantLignes.length - 1 && JSON.stringify(apresSuppr) === JSON.stringify(avantLignes.filter((_, k) => k !== iType))
+    && await page.locator(".fp-ile-det .fp-tr").count() === avantLignes.length - 1 && await page.locator("#toast .toast-action").count() === 1);
+  cas("après Suppr, la ligne suivante est choisie", await page.evaluate((i) => +document.querySelector(".fp-ile-det .fp-tr-sel")?.dataset.i === Math.min(i, FICHES.ed.info.details.length - 1), iType));
+  await page.click("#toast .toast-action");
+  cas("Annuler : la ligne Type revient à sa place", JSON.stringify(await lignes()) === JSON.stringify(avantLignes) && await page.locator(".fp-ile-det .fp-tr").count() === avantLignes.length);
+  // Modifier une valeur : double-clic sur la valeur, taper, Entrée ; Échap annule ; un libellé vide n'est pas accepté.
+  const iVal = avantLignes.length > 1 ? 1 : 0;
+  await page.locator(`.fp-ile-det .fp-tr[data-i="${iVal}"] span`).nth(1).dblclick();
+  await att(250);
+  cas("double-clic sur la valeur : la ligne s'écrit sur place, un seul cadre (celui du tableau s'efface)", await page.evaluate(() => {
+    const t = document.querySelector(".fp-ile-det"), a = document.activeElement;
+    return a.classList.contains("fp-tr-champ") && a.dataset.champ === "1" && t.classList.contains("fp-ile-ecrit")
+      && getComputedStyle(t.querySelector(".fp-ile-part"), "::after").boxShadow === "none" && getComputedStyle(t.querySelector(".fp-ile-barre")).display === "none";
+  }));
+  await captureTableau("fiches-ligne-ecrite");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("12 pièces");
+  await page.keyboard.press("Enter");
+  const modif = await lignes();
+  cas("Entrée : la valeur changée, le libellé gardé, la ligne reste choisie", modif[iVal] === avantLignes[iVal].split(" : ")[0] + " : 12 pièces" && modif.length === avantLignes.length
+    && await page.evaluate((i) => !document.querySelector(".fp-tr-champ") && +document.querySelector(".fp-ile-det .fp-tr-sel")?.dataset.i === i, iVal));
+  cas("la ligne changée se lit dans le tableau", (await page.locator(`.fp-ile-det .fp-tr[data-i="${iVal}"]`).textContent()).includes("12 pièces"));
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Enter");
+  cas("un libellé vide : la ligne reste ouverte, en erreur", await page.evaluate(() => document.activeElement.dataset.champ === "0" && document.activeElement.getAttribute("aria-invalid") === "true"
+    && !!document.querySelector(".fp-tr-ed.fp-tr-ko")) && (await lignes())[iVal] === modif[iVal]);
+  await captureTableau("fiches-ligne-erreur");
+  await page.keyboard.press("Escape");
+  cas("Échap : rien ne change, la ligne reste choisie", JSON.stringify(await lignes()) === JSON.stringify(modif) && await page.evaluate(() => !document.querySelector(".fp-tr-champ") && !!document.querySelector(".fp-tr-sel")));
+  await page.keyboard.press("ControlOrMeta+z");
+  cas("Cmd+Z : la valeur d'avant revient", JSON.stringify(await lignes()) === JSON.stringify(avantLignes));
+  // Un clic ailleurs pendant l'écriture valide la ligne.
+  await page.locator(`.fp-ile-det .fp-tr[data-i="${iVal}"] span`).nth(1).dblclick();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Villa");
+  await page.locator("#fp-hote [data-bid]").first().click();
+  cas("clic ailleurs pendant l'écriture : la ligne est validée", await attendre(page, () => !document.querySelector(".fp-tr-champ"))
+    && (await lignes())[iVal] === avantLignes[iVal].split(" : ")[0] + " : Villa");
+  await page.keyboard.press("ControlOrMeta+z");
+  cas("Cmd+Z : la ligne d'avant", JSON.stringify(await lignes()) === JSON.stringify(avantLignes));
+  // Une touche tapée sur une ligne choisie ouvre la valeur, remplacée par ce caractère.
+  await page.locator(`.fp-ile-det .fp-tr[data-i="${iVal}"]`).click();
+  await page.keyboard.type("80");
+  const ouverte = await page.evaluate(() => document.activeElement.dataset.champ === "1" && document.activeElement.value === "80");
+  await page.keyboard.press("Enter");
+  cas("une touche sur une ligne choisie : la valeur s'ouvre, remplacée par ce qu'on tape", ouverte && (await lignes())[iVal] === avantLignes[iVal].split(" : ")[0] + " : 80");
+  await page.keyboard.press("ControlOrMeta+z");
+  // Alt+↓ déplace la ligne choisie, qui reste choisie.
+  await page.locator('.fp-ile-det .fp-tr[data-i="0"]').click();
+  await page.keyboard.press("Alt+ArrowDown");
+  const bouge = await lignes();
+  cas("Alt+↓ : la ligne descend d'un cran, toujours choisie, le tableau reste à sa place", bouge[1] === avantLignes[0] && bouge[0] === avantLignes[1] && bouge.length === avantLignes.length
+    && await page.evaluate(() => +document.querySelector(".fp-ile-det .fp-tr-sel")?.dataset.i === 1));
+  await page.keyboard.press("ControlOrMeta+z");
+  cas("Cmd+Z : l'ordre d'avant", JSON.stringify(await lignes()) === JSON.stringify(avantLignes));
+  // Cmd+X sur une ligne choisie : la ligne seule part ; collée sur une ligne choisie, elle revient dessous.
+  await page.locator(`.fp-ile-det .fp-tr[data-i="${iType}"]`).click();
+  const coupe = await page.evaluate(() => {
+    const dt = new DataTransfer();
+    document.activeElement.dispatchEvent(new ClipboardEvent("cut", { clipboardData: dt, bubbles: true, cancelable: true }));
+    return { html: dt.getData("text/html"), txt: dt.getData("text/plain") };
+  });
+  const apresCoupe = await lignes();
+  cas("Cmd+X sur une ligne : elle seule part, « Libellé Valeur » dans le presse-papiers", await page.locator(".fp-ile-det").count() === 1 && apresCoupe.length === avantLignes.length - 1
+    && JSON.stringify(apresCoupe) === JSON.stringify(avantLignes.filter((_, k) => k !== iType)) && coupe.txt === avantLignes[iType].replace(" : ", "\t"));
+  const sous = apresCoupe.length - 1;
+  await page.locator(`.fp-ile-det .fp-tr[data-i="${sous}"]`).click();
+  await page.evaluate(([html, txt]) => {
+    const dt = new DataTransfer();
+    dt.setData("text/html", html); dt.setData("text/plain", txt);
+    document.activeElement.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, [coupe.html, coupe.txt]);
+  const colleL = await lignes();
+  cas("coller sur une ligne choisie : la ligne vient dessous, choisie", colleL.length === avantLignes.length && colleL[sous + 1] === avantLignes[iType]
+    && await page.evaluate((i) => +document.querySelector(".fp-ile-det .fp-tr-sel")?.dataset.i === i, sous + 1));
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  cas("Cmd+Z deux fois : le tableau d'avant", JSON.stringify(await lignes()) === JSON.stringify(avantLignes));
+  // Le panneau PDF d'une fiche modifiée : « Enregistrer et télécharger », seul.
+  await page.click("#fp-pdf-bouton");
+  cas("Télécharger, fiche modifiée : « Enregistrer et télécharger » seul", await page.locator('#fp-pdf [data-a="fp-pdf-lancer"]').count() === 1
+    && (await page.textContent('#fp-pdf [data-a="fp-pdf-lancer"]')).trim() === "Enregistrer et télécharger" && !(await page.textContent("#fp-pdf")).includes("fiche enregistrée"));
+  await page.keyboard.press("Escape");
+  // Échap sur une ligne choisie : le tableau entier ; Suppr le retire.
+  await page.locator(".fp-ile-det .fp-tr").first().click();
+  await page.keyboard.press("Escape");
+  cas("Échap sur une ligne : le tableau entier reste choisi, plus de ligne", await page.evaluate(() => !!document.querySelector(".fp-ile-det.fp-ile-sel") && !document.querySelector(".fp-tr-sel")));
   await page.keyboard.press("Delete");
   cas("Suppr : « Tableau retiré. » avec Annuler", await toast(page, "Tableau retiré.") && await page.locator(".fp-ile-det").count() === 0
     && await page.evaluate(() => FICHES.ed.info.details.length === 0));
   await page.click("#toast .toast-action");
   cas("Annuler : le tableau revient à sa place", await page.locator(".fp-ile-det").count() === 1 && await page.evaluate(() => FICHES.ed.info.details.length > 0));
-  await page.locator(".fp-ile-det").click();
+  await page.locator(".fp-ile-det .fp-tr").first().click();
+  await page.keyboard.press("Escape");
   const presse = await page.evaluate(() => {
     const dt = new DataTransfer();
     document.activeElement.dispatchEvent(new ClipboardEvent("cut", { clipboardData: dt, bubbles: true, cancelable: true }));
@@ -364,7 +480,10 @@ try {
   cas("glisser par la poignée : le tableau se pose contre le paragraphe visé", o2.indexOf("det") !== o1.indexOf("det") && Math.abs(o2.indexOf("det") - o2.indexOf(P2)) === 1);
   await page.keyboard.press("ControlOrMeta+z");
   cas("Cmd+Z : le tableau revient où il était", (await ordre()).join("|") === o1.join("|"));
-  await page.locator(".fp-ile-det").click();
+  // Juste après un glisser, un clic ne choisit rien (vientDeGlisser, 60 ms) : on attend.
+  await att(100);
+  await page.locator(".fp-ile-det .fp-tr").first().click();
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Alt+ArrowDown");
   cas("Alt+↓ : la rubrique descend d'un cran", (await ordre()).indexOf("det") === o1.indexOf("det") + 1);
   await page.keyboard.press("Escape");
@@ -711,6 +830,7 @@ try {
   // Une nouvelle page en fin de texte, après les marques des deux tableaux retirés : enregistrée, puis rouverte, elle se
   // voit, la frappe la garde, Retirer (au clavier) la retire et ramène le curseur au début du bloc qui ouvrait la page.
   await page.locator(".fp-ile-det").click();
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Delete");
   await page.locator(".fp-ile-equip").click();
   await page.keyboard.press("Delete");
@@ -754,6 +874,23 @@ try {
   await tel.tap(`.fp-lb[data-v="${SLUG}"]`);
   await compose(tel);
   cas("iPhone : la page tient dans la largeur", await tel.evaluate(() => { const p = document.querySelector("#page-1").getBoundingClientRect(); return p.left >= 0 && p.right <= innerWidth; }));
+  {
+    // La version anonyme se choisit aussi sur iPhone (Greg, 21.12.2026) : l'aperçu la suit, Télécharger la propose.
+    const v = tel.locator('.fp-tel-outils [data-a="fp-version"]');
+    cas("iPhone : Avec coordonnées et Anonyme, sous la barre Titre, Texte, Puces", await v.count() === 2 && await tel.evaluate(() => {
+      const g = document.querySelector(".fp-tel-outils .fp-version").getBoundingClientRect(), r = document.querySelector(".fp-tel-ruban").getBoundingClientRect();
+      return g.top >= r.bottom + 16 && g.left >= 0 && g.right <= innerWidth;
+    }));
+    await tel.tap('.fp-tel-outils [data-a="fp-version"][data-v="anonyme"]');
+    await compose(tel);
+    await capture(tel, "fiches-anonyme-iphone");
+    cas("iPhone : Anonyme, l'aperçu sans le bandeau du logo", await tel.evaluate(() => FICHES.ed.version === "anonyme") && await tel.locator("#page-1 .fp-couv-logo").count() === 0);
+    await tel.tap('.fp-barre-tel [data-a="fp-pdf"]');
+    cas("iPhone : Télécharger suit la version de la barre, sans la redemander", await tel.evaluate(() => FICHES.ed.pdf?.version === "anonyme") && await tel.locator('#voile [data-v^="version:"]').count() === 0);
+    await tel.tap('#voile [data-a="fp-pdf-fermer"]');
+    await tel.tap('.fp-tel-outils [data-a="fp-version"][data-v="marque"]');
+    await compose(tel);
+  }
   cas("iPhone : Télécharger et Enregistrer dans la barre du bas", await tel.locator('.fp-barre-tel [data-a="fp-pdf"]').count() === 1 && await tel.locator('.fp-barre-tel [data-a="fp-enregistrer"]').count() === 1);
   await att(700);
   await capture(tel, "fiches-editeur-iphone");
@@ -775,6 +912,33 @@ try {
     return !!i && r.bottom <= i.getBoundingClientRect().top && [...b.querySelectorAll("button")].every((x) => x.getBoundingClientRect().height >= 39);
   }));
   const genre = await tel.evaluate(() => document.querySelector(".fp-ile-sel").classList.contains("fp-ile-det") ? "det" : "equip");
+  // Le tableau choisi, touché de nouveau : en plein écran, une ligne par libellé et valeur, à la taille du doigt ; une
+  // ligne se retire (corbeille), une valeur se corrige, OK fait un seul pas d'annulation.
+  if (genre === "det") {
+    const lignesTel = () => tel.evaluate(() => FICHES.ed.info.details.map((r) => r.join(" : ")));
+    const avantTel = await lignesTel();
+    const iTypeTel = Math.max(0, avantTel.findIndex((l) => l.startsWith("Type : ")));
+    await tel.locator(`.fp-ile-det .fp-tr[data-i="${iTypeTel}"]`).tap();
+    cas("iPhone : le tableau touché de nouveau s'ouvre en plein écran, une ligne par détail, à la taille du doigt", await tel.locator(".fp-ed-tel .fp-tab-l").count() === avantTel.length
+      && await tel.evaluate(() => [...document.querySelectorAll(".fp-tab-retirer")].every((b) => b.getBoundingClientRect().height >= 44)
+        && getComputedStyle(document.querySelector(".fp-tab-b")).fontSize === "17px"));
+    await capture(tel, "fiches-tableau-iphone");
+    await tel.tap(`.fp-tab-retirer[data-v="${iTypeTel}"]`);
+    const iV = 0;
+    await tel.fill(`.fp-tab-b[data-k="${iV}"]`, "Villa contemporaine");
+    await tel.fill(`.fp-tab-a[data-k="${iV}"]`, " ");
+    cas("iPhone : OK s'éteint tant qu'un libellé est vide", await tel.isDisabled('[data-a="fp-tab-ok"]'));
+    const lib = avantTel.filter((_, k) => k !== iTypeTel)[iV].split(" : ")[0];
+    await tel.fill(`.fp-tab-a[data-k="${iV}"]`, lib);
+    await tel.tap('[data-a="fp-tab-ok"]');
+    const apresTel = await lignesTel();
+    cas("iPhone : OK, la ligne Type partie, la valeur corrigée, « Tableau modifié. » avec Annuler", await toast(tel, "Tableau modifié.") && apresTel.length === avantTel.length - 1
+      && !apresTel.some((l) => l.startsWith("Type : ")) && apresTel[iV] === lib + " : Villa contemporaine" && await tel.locator(".fp-ed-tel").count() === 0
+      && await tel.locator(".fp-ile-det.fp-ile-sel").count() === 1);
+    await tel.tap("#toast .toast-action");
+    cas("iPhone : Annuler, le tableau d'avant", JSON.stringify(await lignesTel()) === JSON.stringify(avantTel));
+    await tel.locator(".fp-ile-det").tap();
+  }
   await tel.tap('.fp-ile-sel .fp-ile-barre [aria-label="Retirer"]');
   cas("iPhone : Retirer, avec Annuler", await toast(tel, genre === "det" ? "Tableau retiré." : "Équipements retirés.") && await tel.locator(`.fp-ile-${genre}`).count() === 0);
   await tel.tap('[data-a="fp-plein"][data-v="ajouter"]');
