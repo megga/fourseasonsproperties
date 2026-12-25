@@ -2,8 +2,7 @@ BEGIN:VCARD
 VERSION:3.0
 N:Lyonnet;Grégory;;;
 FN:Grégory Lyonnet
-ORG:Four Seasons Properties
-TITLE:Founder & Real Estate Advisor
+TITLE:Founder & Real Estate Advisor\, Four Seasons Properties
 item6.TEL;TYPE=CELL,VOICE,PREF:+41791252627
 item6.X-ABLabel:Mobile
 item7.EMAIL;TYPE=INTERNET,WORK,PREF:gl@fourseasonsgroup.ch
