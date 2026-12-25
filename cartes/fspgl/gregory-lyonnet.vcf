@@ -2,7 +2,7 @@ BEGIN:VCARD
 VERSION:3.0
 N:Lyonnet;Grégory;;;
 FN:Grégory Lyonnet
-TITLE:Founder & Real Estate Advisor\, Four Seasons Properties
+TITLE:Founder & Real Estate Advisor\nFour Seasons Properties
 item6.TEL;TYPE=CELL,VOICE,PREF:+41791252627
 item6.X-ABLabel:Mobile
 item7.EMAIL;TYPE=INTERNET,WORK,PREF:gl@fourseasonsgroup.ch
@@ -17,7 +17,7 @@ item3.URL:https://fspdubai.com/
 item3.X-ABLabel:Dubai
 item4.URL:https://www.fspgl.com/
 item4.X-ABLabel:Business card
-X-SOCIALPROFILE;TYPE=linkedin;x-user=linkedin.com/in/🇨🇭gregory-lyonnet🇨🇭-50653528:https://www.linkedin.com/in/%F0%9F%87%A8%F0%9F%87%ADgregory-lyonnet%F0%9F%87%A8%F0%9F%87%AD-50653528
+X-SOCIALPROFILE;TYPE=LinkedIn;x-user=linkedin.com/in/🇨🇭gregory-lyonnet🇨🇭-50653528:https://www.linkedin.com/in/%F0%9F%87%A8%F0%9F%87%ADgregory-lyonnet%F0%9F%87%A8%F0%9F%87%AD-50653528
 PHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQSkZJRgABAQAASABIAAD/4QBARXhpZgAATU0AKgAA
  AAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAABQKADAAQAAAABAAABQAAAAAD/7QA4UG
  hvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/+IB
