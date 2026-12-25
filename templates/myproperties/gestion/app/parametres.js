@@ -24,11 +24,6 @@ const PARAMETRES = [
     ["gestionnaires", "Gèrent les annonces par WhatsApp", "liste"],
     ["bloques", "Numéros bloqués", "liste"],
   ]],
-  ["Son intelligence", [
-    ["modele", "Modèle principal", [["claude-sonnet-5-5", "Claude Sonnet 5.5"], ["claude-opus-5-5", "Claude Opus 5.5"], ["claude-haiku-5-5", "Claude Haiku 5.5"]]],
-    ["secours", "Modèle de secours", [["deepseek-v4-pro", "DeepSeek"], ["claude-haiku-5-5", "Claude Haiku 5.5"], ["aucun", "Aucun"]]],
-    ["redaction", "Rédaction des annonces", [["gemini", "Gemini"], ["claude", "Claude"]]],
-  ]],
   ["Ce qu’elle fait seule", [
     ["creer", "Créer une annonce", ACTION], ["modifier", "Modifier un texte ou un prix", ACTION], ["photos", "Ranger les photos", ACTION],
     ["masquer", "Masquer ou remettre une annonce", ACTION], ["retirer", "Supprimer une annonce", ACTION], ["prive", "Envoyer le mot de passe d’un bien privé", ACTION],
@@ -65,7 +60,7 @@ const LISTE_INFO = { gestionnaires: ["Retirer", "Ajouter une personne", "Numéro
   souvenirs: ["Effacer", "Ajouter un souvenir", "Ce qu’Alix doit retenir", "Rien de retenu pour l’instant."], rappels: ["Annuler", "", "", "Aucun rappel programmé."],
   partenaires: ["Retirer", "Ajouter un partenaire", "Nom du partenaire", "Aucun partenaire."] };
 const PARAM = { vocal: "oui", ecrit: "liens", langue: "auto", longueur: "normale", humeur: "oui", reactions: "oui", attente: "oui", voix: "eleven_v4", vitesse: "1", ton: "1",
-  modele: "claude-sonnet-5-5", secours: "deepseek-v4-pro", redaction: "gemini", creer: "oui", modifier: "seule", photos: "seule", masquer: "seule", retirer: "oui", prive: "oui", fiche: "seule",
+  creer: "oui", modifier: "seule", photos: "seule", masquer: "seule", retirer: "oui", prive: "oui", fiche: "seule",
   formulaire: "oui", cartes: "10", partenaires: "oui", horsMarche: "accord", dossier: "toujours", budgetBas: "70", budgetHaut: "110", chambres: "1", surface: "85",
   recherche: "direct", demandes: "direct", bonjour: "08:00", veille: "non", memoire: "oui", visiteurs: "oui", calme: "non",
   accueil: "Bonjour, je suis Alix, l'assistante de Greg. Nous vous accompagnons dans vos projets d'achat, de location et de vente de biens de prestige à Genève, Dubaï, Marbella ainsi que dans les Alpes suisses et françaises.\n\nJe serais ravie de vous présenter une sélection de propriétés correspondant à vos attentes ou de vous mettre directement en relation avec Greg pour un échange personnalisé.\n\nSouhaitez-vous acheter, louer ou vendre un bien ?" };
@@ -78,8 +73,6 @@ const RELIES = {
   voix: ["voix_modele", (v) => v, (x) => x],
   vitesse: ["voix_vitesse", Number, String],
   ton: ["voix_stabilite", Number, String],
-  modele: ["modele", (v) => v, (x) => x],
-  secours: ["secours", (v) => (v === "aucun" ? null : v), (x) => (x == null ? "aucun" : x)],
   bonjour: ["bonjour", (v) => (v === "non" ? null : v), (x) => (x == null ? "non" : x)],
   accueil: ["accueil", (v) => v, (x) => x.fr],
 };

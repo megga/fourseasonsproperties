@@ -23,8 +23,6 @@ export const CHOIX = {
   voix_modele: ["eleven_v4", "eleven_multilingual_v2"],
   voix_vitesse: [0.8, 0.9, 1, 1.1],
   voix_stabilite: [0.3, 0.5, 0.7, 1],
-  modele: ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5"],
-  secours: ["deepseek-v4-pro", "claude-haiku-5-5", null],
   reactions: [true, false],
   humeur: ["complice", "aucune"],
   bonjour: ["07:30", "08:00", "09:00", null],
@@ -34,10 +32,15 @@ const ACCUEIL = [10, 1500];
 
 const COFFRE = coffre(CLE_REGLAGES, "alix-reglages");
 
+// Le modèle et son secours se règlent chez MEGGA seulement, dans l'atelier (25.12.2026) : une valeur posée ici avant ne
+// sort plus, ni vers la gestion ni vers Alix, et s'efface au prochain enregistrement.
+const RETIRES = ["modele", "secours"];
+
 /** Les réglages posés par Greg ({cle: valeur}), déchiffrés ; {} s'il n'y en a aucun. */
 export async function lireReglages(env) {
   const lu = await COFFRE.lire(env);
-  return lu && typeof lu === "object" && !Array.isArray(lu) ? lu : {};
+  if (!lu || typeof lu !== "object" || Array.isArray(lu)) return {};
+  return Object.fromEntries(Object.entries(lu).filter(([cle]) => !RETIRES.includes(cle)));
 }
 
 const paragraphes = (t) => String(t ?? "").replace(/\r/g, "").split(/\n\s*\n/).map((p) => p.replace(/\s+/g, " ").trim()).filter(Boolean);

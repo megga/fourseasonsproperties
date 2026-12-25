@@ -49,18 +49,24 @@ const alix = { Authorization: `Bearer ${CLE}`, "X-Gestion-Compte": "gl@fourseaso
 
 console.log("Les paramètres d'Alix");
 let r = await appel("GET", greg);
-cas("aucun réglage au départ : Alix garde sa version", r.status === 200 && JSON.stringify(r.corps.reglages) === "{}" && r.corps.choix.modele.length === 3);
-r = await appel("PUT", greg, { voix_vitesse: 0.9, reactions: false, humeur: "aucune", bonjour: null, modele: "claude-opus-5-5" });
+cas("aucun réglage au départ : Alix garde sa version", r.status === 200 && JSON.stringify(r.corps.reglages) === "{}" && r.corps.choix.bonjour.length === 4);
+r = await appel("PUT", greg, { voix_vitesse: 0.9, reactions: false, humeur: "aucune", bonjour: null, voix_modele: "eleven_v4" });
 cas("Greg les change", r.status === 200 && r.corps.reglages.voix_vitesse === 0.9 && r.corps.reglages.reactions === false && r.corps.reglages.bonjour === null);
-cas("rangés chiffrés dans R2", R2.objets.has("acces/alix-reglages.json") && !new TextDecoder().decode(R2.objets.get("acces/alix-reglages.json").octets).includes("opus"));
+cas("rangés chiffrés dans R2", R2.objets.has("acces/alix-reglages.json") && !new TextDecoder().decode(R2.objets.get("acces/alix-reglages.json").octets).includes("eleven"));
 r = await appel("GET", alix);
-cas("Alix les lit avec sa clé", r.status === 200 && r.corps.reglages.modele === "claude-opus-5-5");
+cas("Alix les lit avec sa clé", r.status === 200 && r.corps.reglages.voix_modele === "eleven_v4");
 cas("mais ne les change pas", (await appel("PUT", alix, { reactions: true })).status === 403);
 cas("un courtier ne les voit pas", (await appel("GET", lea)).status === 403);
 cas("une valeur hors des choix est refusée", (await appel("PUT", greg, { voix_vitesse: 3 })).status === 400);
 cas("un réglage inconnu est refusé", (await appel("PUT", greg, { couleur: "bleu" })).status === 400);
-r = await appel("PUT", greg, { modele: null });
-cas("null efface : Alix reprend sa version", r.status === 200 && !("modele" in r.corps.reglages) && r.corps.reglages.voix_vitesse === 0.9);
+r = await appel("PUT", greg, { voix_modele: null });
+cas("null efface : Alix reprend sa version", r.status === 200 && !("voix_modele" in r.corps.reglages) && r.corps.reglages.voix_vitesse === 0.9);
+// Le modèle se règle chez MEGGA seulement (25.12.2026) : ni choix, ni valeur posée avant, ni vers Greg ni vers Alix.
+const { coffre } = await import(pathToFileURL(path.join(SITE, "gestion", "coffre.mjs")));
+await coffre("acces/alix-reglages.json", "alix-reglages").ecrire(env(), { ...r.corps.reglages, modele: "claude-opus-5-5", secours: null });
+const lus = [await appel("GET", greg), await appel("GET", alix)];
+cas("le modèle et son secours ne sortent plus", lus.every((x) => x.status === 200 && x.corps.reglages.voix_vitesse === 0.9 && !/claude|deepseek|"(modele|secours)"/.test(JSON.stringify(x.corps))));
+cas("ils ne se règlent plus dans la gestion", (await appel("PUT", greg, { modele: "claude-opus-5-5" })).status === 400 && (await appel("PUT", greg, { secours: null })).status === 400);
 r = await appel("PUT", greg, { accueil: "Bonjour, je suis Alix.\n\nSouhaitez-vous acheter ?" });
 cas("l'accueil se traduit, paragraphe par paragraphe", r.status === 200 && r.corps.reglages.accueil.fr === "Bonjour, je suis Alix.\n\nSouhaitez-vous acheter ?"
   && r.corps.reglages.accueil.en === "EN: Bonjour, je suis Alix.\n\nEN: Souhaitez-vous acheter ?");

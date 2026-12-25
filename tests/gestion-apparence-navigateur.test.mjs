@@ -269,7 +269,7 @@ try {
     const attendus = { "Ses réponses": "Ses vocaux|Ses messages", "Ce qu’elle fait seule": "Ses gestes|Dans WhatsApp", "Les partenaires": "Accès de chaque partenaire|Ce qu’elle leur dit|Ce qu’elle leur propose",
       "Le suivi": "Ce qu’elle lui transmet|Ses rendez-vous et ses silences", "Sa mémoire": "Ce qu’elle a retenu|Rappels programmés" };
     for (const [t, b] of Object.entries(attendus)) { await partie(t); cas(`repensé : ${t}, ses blocs`, (await blocs()) === b, await blocs()); }
-    for (const t of ["Sa voix", "Les visiteurs des sites", "Qui lui parle", "Son intelligence"]) {
+    for (const t of ["Sa voix", "Les visiteurs des sites", "Qui lui parle"]) {
       await partie(t);
       cas(`harmonisé : ${t}, chaque réglage en ligne, commandes de 320 px`, await page.evaluate(() => { const c = [...document.querySelectorAll(".pa-ligne > .pa-cmd")]; return c.length > 0 && c.every((x) => Math.round(x.getBoundingClientRect().width) === 320); }));
     }
