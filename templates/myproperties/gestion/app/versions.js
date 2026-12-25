@@ -6,6 +6,14 @@
 // tirets (Julien, 26.11.2026).
 const VERSIONS = [
   {
+    numero: "V2.27.0",
+    date: "25 décembre 2026",
+    changements: [
+      ["Nouveauté", "Une recherche ajoutée dans Contacts arrive sur WhatsApp dans les minutes qui suivent, avec les biens de l'agence qui y répondent. S'il n'y en a aucun, Alix cherche sur les portails."],
+      ["Nouveauté", "Pour un bien de l'agence, Alix prépare le message au client. Il part après un « oui »."],
+    ],
+  },
+  {
     numero: "V2.26.0",
     date: "25 décembre 2026",
     changements: [
